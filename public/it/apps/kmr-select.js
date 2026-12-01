@@ -66,8 +66,28 @@
     return { get: () => val.slice(), set: (a) => { val = a.map(String); show(); } };
   }
 
+  /* <select data-pick-many>: tick several choices (search, Select all, Clear). The select keeps the choices; its .value reads "a, b, c"
+     (empty when none) and setting .value = "" clears it, so the app reads and resets it like any field. */
+  function enhanceMulti(s) {
+    if (s._ks) return; s._ks = 1; s.multiple = true;
+    const ph = (s.options[0] && !s.options[0].value ? s.options[0].text : "Choose…");
+    const opts = () => [...s.options].filter((o) => o.value && !o.disabled);
+    const b = document.createElement("button"); b.type = "button"; b.className = "ks-btn"; b.innerHTML = "<span></span><i>▼</i>";
+    const t = b.querySelector("span");
+    const sync = () => { const n = opts().filter((o) => o.selected); t.textContent = !n.length ? ph : n.length <= 2 ? n.map((o) => o.text).join(", ") : n.length + " selected"; b.classList.toggle("on", n.length > 0); b.disabled = s.disabled; };
+    const base = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+    Object.defineProperty(s, "value", { configurable: true,
+      get() { return opts().filter((o) => o.selected).map((o) => o.value).join(", "); },
+      set(v) { const want = String(v || "").split(/,\s*/).filter(Boolean); [...s.options].forEach((o) => (o.selected = want.includes(o.value))); if (!want.length) base.set.call(s, ""); sync(); } });
+    if (s.options[0] && !s.options[0].value) s.options[0].selected = false;
+    s.style.display = "none"; s.after(b); sync();
+    b.onclick = () => { if (pop) { close(); return; } openList(b, opts().map((o) => ({ v: o.value, l: o.text })), opts().filter((o) => o.selected).map((o) => o.value), true, (arr) => { opts().forEach((o) => (o.selected = arr.includes(o.value))); sync(); s.dispatchEvent(new Event("input", { bubbles: true })); s.dispatchEvent(new Event("change", { bubbles: true })); }); };
+    s.addEventListener("change", sync); new MutationObserver(sync).observe(s, { childList: true, subtree: true });
+  }
+
   /* ordinary <select>: same choices, plus a search box */
   function enhance(s) {
+    if (!s._ks && s.hasAttribute("data-pick-many") && !s.closest(".kmr-pop,.ks-pop")) return enhanceMulti(s);
     if (s._ks || s.multiple || s.hasAttribute("data-plain") || s.closest(".kmr-pop,.ks-pop") || s.options.length < 6) return;
     s._ks = 1;
     const b = document.createElement("button"); b.type = "button"; b.className = "ks-btn"; b.innerHTML = "<span></span><i>▼</i>";

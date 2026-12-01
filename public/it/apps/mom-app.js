@@ -13,7 +13,7 @@
   /* tick-box dropdown of the CFT team / users for a name field (chairperson, minute-taker); names already saved that are not in the list stay selectable */
   const pickSel = (id, cur, ph) => { const P = (S.load && S.load.people) || [], now = String(cur || "").split(/,\s*/).map((x) => x.trim()).filter(Boolean);
     const names = P.map((p) => p.name), extra = now.filter((n) => !names.includes(n));
-    return `<select id="${id}" data-multi><option value="">${ph}…</option>${extra.map((n) => `<option value="${esc(n)}" selected>${esc(n)}</option>`).join("")}${P.map((p) => `<option value="${esc(p.name)}" ${now.includes(p.name) ? "selected" : ""}>${esc(p.name)}${p.role ? " · " + esc(p.role) : ""}</option>`).join("")}</select>`; };
+    return `<select id="${id}" data-pick-many><option value="">${ph}…</option>${extra.map((n) => `<option value="${esc(n)}" selected>${esc(n)}</option>`).join("")}${P.map((p) => `<option value="${esc(p.name)}" ${now.includes(p.name) ? "selected" : ""}>${esc(p.name)}${p.role ? " · " + esc(p.role) : ""}</option>`).join("")}</select>`; };
   const opts = (arr, sel) => arr.map((x) => `<option${x === sel ? " selected" : ""}>${esc(x)}</option>`).join("");
   const langOpts = (sel) => LG.list.map((l) => `<option value="${l.tag}"${l.tag === sel ? " selected" : ""}>${esc(LG.label(l))}${l.voice ? "" : " (typing only)"}</option>`).join("");
   const lname = (t) => { const l = LG.byTag(t); return l ? l.name : (t || ""); };
@@ -123,7 +123,7 @@ ${bar}
       <div style="grid-column:1/-1"><label>Agenda</label><textarea id="h_agenda" rows="2"${ro}>${esc(m.agenda || "")}</textarea></div>
       <div style="grid-column:1/-1"><label>Distribution (who receives the minutes)</label><input id="h_dist" value="${esc(m.distribution || "")}" placeholder="e.g. All HODs, Customer quality, Purchase"${ro}></div></div></details><datalist id="h_dl">${people.map((p) => `<option value="${esc(p.name)}">`).join("")}</datalist>
       <h3 style="margin-top:14px">Who attended</h3><table id="atn"><thead><tr><th>Name</th><th>Function / role</th><th>E-mail</th><th>Present</th><th></th></tr></thead><tbody>${att.map((a, i) => attRow(a, i, w)).join("")}</tbody></table>
-      ${w ? `<div class="row" style="margin-top:8px"><button class="btn o s" id="atAdd">+ Add attendee</button><select id="atPick" data-multi style="max-width:320px"><option value="">Add from the CFT team / users…</option>${people.map((p) => `<option value="${esc(p.code)}">${esc(p.name)}${p.role ? " · " + esc(p.role) : ""}</option>`).join("")}</select><button class="btn o s" id="atPickGo">Add selected</button></div>` : ""}
+      ${w ? `<div class="row" style="margin-top:8px"><button class="btn o s" id="atAdd">+ Add attendee</button><select id="atPick" data-pick-many style="max-width:320px"><option value="">Add from the CFT team / users…</option>${people.map((p) => `<option value="${esc(p.code)}">${esc(p.name)}${p.role ? " · " + esc(p.role) : ""}</option>`).join("")}</select><button class="btn o s" id="atPickGo">Add selected</button></div>` : ""}
       ${w ? '<div class="row" style="margin-top:12px"><button class="btn" id="hsave">Save and continue →</button></div>' : ""}</div><div class="row noprint" style="margin-top:10px">${!w ? '<button class="btn" data-step="2">Next: Discuss →</button>' : ""}</div>`)}
     ${sp(2, `${capturePanel(m, w)}<div class="row noprint"><button class="btn o" data-step="1">← Back</button><button class="btn" data-step="3">Next: Points →</button></div>`)}
     ${sp(3, `    <div class="card"><div class="row"><h3 style="margin:0">Points · what was decided</h3><span class="grow"></span>${canTask() && D.points.some((p) => !["Done", "Dropped"].includes(p.status)) ? '<button class="btn o" id="ptAll" title="Give the open points to people as tasks in ActionTrack">→ Make tasks</button>' : ""}${w ? '<button class="btn" id="pnew2">+ Add point</button>' : ""}${hasF("mom.translation") && D.points.length ? '<button class="btn o" id="trAll">🌐 Translate all</button>' : ""}</div>
@@ -138,7 +138,7 @@ ${bar}
     const voiceOK = hasF("mom.voice-capture");
     return `<div class="vp${S.state === "listening" ? " rec" : ""}" id="vp"><div class="row"><h3 style="margin:0">🎙 Speak or type the discussion</h3><span class="grow"></span>${S.state === "listening" ? '<span><span class="dot"></span>Recording</span>' : ""}</div>
       ${!voiceOK ? '<div class="lock">Voice is not part of your plan. You can still type the discussion below.</div>' : !LG.supported ? '<div class="lock">Voice needs Chrome, Edge or Safari. You can still type the discussion below.</div>' : `
-      <div class="frm"><div><label>Language spoken (choose up to 3 if people switch languages)</label><select id="vlang" data-multi>${langOpts(S.vl || m.language || "en-IN")}</select></div>
+      <div class="frm"><div><label>Language spoken (choose up to 3 if people switch languages)</label><select id="vlang" data-pick-many>${langOpts(S.vl || m.language || "en-IN")}</select></div>
         <div><label>Who is speaking (optional)</label><select id="vspk"><option value="">Not specified</option>${(m.attendees || []).map((a) => `<option${a.name === S.lastSpeaker ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div></div>
       <div class="row" style="margin-top:10px"><button class="btn" id="vgo"${S.state === "listening" ? " disabled" : ""}>${S.state === "paused" ? "▶ Resume" : "● Start recording"}</button><button class="btn o" id="vpause"${S.state === "listening" ? "" : " disabled"}>⏸ Pause</button><button class="btn o" id="vstop"${S.state === "stopped" ? " disabled" : ""}>■ Stop</button><span class="mut" id="vstat">${vstat()}</span></div>
       <div class="live" id="live">${S.interim ? esc(S.interim) : '<i>Press “Start recording” and speak. Your words appear in the text below, in the language you spoke, and are saved automatically.</i>'}</div>
@@ -272,7 +272,7 @@ ${bar}
   /* ================= translation ================= */
   function translateDialog(ids) {
     open(`<h3>Translate ${ids.length === 1 ? "this point" : ids.length + " points"}</h3><p class="note">Choose one or more languages. The translation is stored with the point and can be printed. Machine translation — check important wording.</p>
-      <label class="lbl">Translate into</label><select id="t_to" data-multi><option value="">Choose languages…</option>${langOpts("")}</select>
+      <label class="lbl">Translate into</label><select id="t_to" data-pick-many><option value="">Choose languages…</option>${langOpts("")}</select>
       <div class="row" style="margin-top:12px"><button class="btn" id="t_ok">Translate</button><button class="btn o" id="t_x">Close</button></div><div id="t_st" class="note"></div>`);
     $("#t_x").onclick = closeM;
     $("#t_ok").onclick = async () => {
