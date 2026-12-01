@@ -4,7 +4,7 @@
   if (!window.__kmrText && !document.querySelector('script[src*="kmr-text.js"]')) { const t = document.createElement("script"); t.src = "/it/apps/kmr-text.js"; document.head.appendChild(t); }
   if (!window.__kmrSticky && !document.querySelector('script[src*="kmr-sticky.js"]')) { const t = document.createElement("script"); t.src = "/it/apps/kmr-sticky.js"; document.head.appendChild(t); }
   if (!window.KMRGuide && !document.querySelector('script[src*="kmr-guide.js"]')) { const t = document.createElement("script"); t.src = "/it/apps/kmr-guide.js"; document.head.appendChild(t); }
-  if (!window.__kmrSelect && !document.querySelector('script[src*="kmr-select.js"]')) { const t = document.createElement("script"); t.src = "/it/apps/kmr-select.js"; document.head.appendChild(t); }
+  if (!window.__kmrSelect && !document.querySelector('script[src*="kmr-select.js"]')) { const t = document.createElement("script"); t.src = "/it/apps/kmr-select.js?v=20261201a"; document.head.appendChild(t); }
   /* ---------- PDF viewer ---------- */
   function view(blob, name) {
     const url = URL.createObjectURL(blob), v = document.createElement("div");
