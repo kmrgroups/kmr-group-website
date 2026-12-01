@@ -39,6 +39,7 @@
     cad: { color: "#0369A1", desc: "Draw 2D engineering drawings the AutoCAD way — command line, snaps, layers, dimensions, hatches, blocks, title blocks, DXF in and out, print to PDF, with revision control.", demo: "/it/cad.html?demo=1" },
     mom: { color: "#7C3AED", desc: "Record every meeting by voice or typing, in Indian and international languages; one click turns the text into points; translate them and follow up the actions.", demo: "/it/mom.html?demo=1" },
     tlp: { color: "#0D9488", desc: "Plan tools from the production plan, watch tool life on every machine and keep a bin card of every tool receipt, issue and amendment.", demo: "/it/tlp.html?demo=1" },
+    jwk: { color: "#EA580C", desc: "Record material sent to job-work suppliers and received back from the phone, and see what is lying at every supplier, part and process." },
     csp: { color: "#CA8A04", desc: "Plan consumables from usage rules and production, issue to machines and keep a bin card of every receipt, issue and amendment.", demo: "/it/csp.html?demo=1" },
     mnt: { color: "#EA580C", desc: "Log every breakdown with root cause and action, track MTBF, MTTR and downtime, plan preventive maintenance and print the machine history card.", demo: "/it/mnt.html?demo=1" },
     mmd: { color: "#2563EB", desc: "Issue raw material with QR tags, follow every part machine by machine to finished goods, run supplier DC and GRN, and see rejection, rework and loss hours.", demo: "/it/mmd.html?demo=1" },
@@ -147,7 +148,7 @@
     location.href = path + (path.includes("?") ? "&" : "?") + "kmr=1" + (SLUG ? "&co=" + encodeURIComponent(SLUG) : "") + tail;
   }
 
-  const GROUPS = [["Quality & engineering", "#7C3AED", ["cad", "balloon", "pd", "apqp", "ppap", "calib", "msa", "spc", "d8", "aud", "qms"]], ["Planning & production", "#10B981", ["capacity", "sales", "crm", "rmp", "mmd", "dcg", "inv", "pnl", "bud", "ppl", "mlp", "mnt", "announce", "tlp", "csp", "layout"]], ["People & meetings", "#0EA5E9", ["hrms", "mom", "connect", "cctv", "tsk", "off", "dwm"]]];
+  const GROUPS = [["Quality & engineering", "#7C3AED", ["cad", "balloon", "pd", "apqp", "ppap", "calib", "msa", "spc", "d8", "aud", "qms"]], ["Planning & production", "#10B981", ["capacity", "sales", "crm", "rmp", "mmd", "dcg", "inv", "pnl", "bud", "ppl", "mlp", "mnt", "announce", "tlp", "csp", "jwk", "layout"]], ["People & meetings", "#0EA5E9", ["hrms", "mom", "connect", "cctv", "tsk", "off", "dwm"]]];
   function imgOf(r) { const m = media[r.product_code] || {}; return safeUrl(m.img) || (ART[r.product_code] ? `/img/kmr/app-${r.product_code}.svg` : ""); }
   function tile(r, locked) {
     const m = META[r.product_code] || {}, im = imgOf(r), st = stats[r.product_code] || {};

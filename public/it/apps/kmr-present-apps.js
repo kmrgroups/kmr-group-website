@@ -240,6 +240,22 @@
         { title: "Balance against safety stock", kind: "bar", kpi: "low", labels: top.map(function (i) { return i.name || i.code; }), series: [{ name: "Balance", values: top.map(function (i) { return +i.on_hand || 0; }) }, { name: "Safety stock", values: top.map(function (i) { return +i.min_qty || 0; }) }] }] };
   } };
 
+  KMRPA.jwk = { name: "Job Work In & Out", code: "jwk", std: "jwk", controls: function () { return []; }, load: async function (call) {
+    var L = await call("kmr_jw_load"), B = (L.bal || []).filter(function (b) { return +b.balance > 0; }), td = L.today, S = std,
+      from = new Date(Date.parse(td) - 29 * 864e5).toISOString().slice(0, 10), R = await call("kmr_jw_txns", { p_from: from, p_to: td, p_supplier: null }),
+      age = function (d) { return d ? Math.round((Date.parse(td) - Date.parse(String(d).slice(0, 10))) / 864e5) : 0; },
+      old = B.filter(function (b) { return age(b.last_out) > 30; }), sup = {}, sent = 0, ok = 0, rej = 0;
+    B.forEach(function (b) { sup[b.supplier] = (sup[b.supplier] || 0) + +b.balance; });
+    R.forEach(function (r) { if (r.kind === "out") sent += +r.qty; if (r.kind === "in") { ok += +r.qty; rej += +r.rej_qty; } });
+    return { period: "Live position · " + today(), kpis: [
+      { id: "sup", name: "Suppliers holding our material", value: Object.keys(sup).length, std: S("ISO 8.4", "ISO 8.5.3"), why: "Suppliers with a balance above nil." },
+      { id: "lines", name: "Part lines pending at suppliers", value: B.length, std: S("ISO 8.5.3", "ISO 8.5.2"), why: "Supplier × part × process with material still at the supplier." },
+      { id: "old", name: "Pending more than 30 days", value: old.length, target: 0, amber: 3, dir: "low", std: S("IATF 8.5.4.1", "IATF 8.4.2.4"), why: "Lines whose last despatch to the supplier is more than 30 days old." },
+      { id: "sent", name: "Sent, last 30 days", value: sent, std: S("ISO 8.4", "ISO 7.5.3"), why: "Quantity sent to job-work suppliers in the last 30 days." },
+      { id: "ok", name: "Received OK, last 30 days", value: ok, std: S("ISO 8.4", "ISO 7.5.3"), why: "Quantity received back OK in the last 30 days." },
+      { id: "rej", name: "Rejection at receipt %", value: ok + rej ? Math.round(rej / (ok + rej) * 1000) / 10 : 0, target: 0, amber: 1, dir: "low", unit: "%", std: S("IATF 8.4.2.4", "ISO 8.4"), why: "Received not OK ÷ all received, last 30 days." }],
+      charts: [barOf("Material at suppliers", sup, "Balance", "sup", 10)] };
+  } };
   KMRPA.csp = { name: "Consumables Plan", code: "csp", std: "csp", controls: function () { return []; }, load: async function (call) {
     var D = await call("kmr_stk_load", { p_store: "consumable" }), it = D.items || [], low = it.filter(function (i) { return (+i.on_hand || 0) < (+i.min_qty || 0); }), zero = it.filter(function (i) { return (+i.on_hand || 0) <= 0; }), S = std,
       fits = D.fits || [], due = fits.filter(function (f) { if (f.removed_at) return false; var t = it.filter(function (i) { return i.code === f.tool_code; })[0] || {}; return t.std_life > 0 && f.pcs / t.std_life >= 0.8; }).length,

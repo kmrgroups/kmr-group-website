@@ -240,6 +240,13 @@ tlp:[
 ['ISO','8.4','Control of externally provided products','Receipts are entered with the goods receipt reference so purchased tools can be traced to the supplier.'],
 ['IATF','8.5.1.1','Control plan','Tools of every operation are read from the Control Plan in Process Documents and linked to the Operations Master, so the tool plan follows the released control plan.'],
 ['VDA','P6','Process / service - resources','Tool availability and life monitoring support the resources element of the process audit.']],
+jwk:[
+['ISO','8.4','Control of externally provided processes','Material sent to each job-work supplier and received back is recorded with challan / GRN reference, so the balance lying at every supplier is known at any time.'],
+['IATF','8.4.2.4','Supplier monitoring','Rejection at receipt (received not OK) and age of material pending at the supplier are shown per supplier on the dashboard.'],
+['ISO','8.5.3','Property belonging to customers or external providers','Our material held at suppliers is tracked part by part and process by process until it comes back.'],
+['ISO','8.5.2','Identification and traceability','Each movement carries date, supplier, part, process, quantity, challan / GRN number and the person who entered it.'],
+['IATF','8.5.4.1','Preservation (stock rotation)','Material pending more than 30 days at a supplier is flagged so it can be followed up.'],
+['ISO','7.5.3','Control of documented information','Deletes need two confirmations and a reason; every save, amendment and delete is kept in a permanent log that cannot be changed.']],
 csp:[
 ['ISO','7.1.3','Infrastructure','Consumable requirement from usage rules and the production plan against the bin card balance and safety stock.'],
 ['ISO','7.5.3','Control of documented information','Stock changes only through a receipt, issue, return, scrap or amendment in the bin card, with reason, user and running balance.'],
