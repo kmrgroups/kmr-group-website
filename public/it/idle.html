@@ -1,0 +1,202 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/it/apps/sso.js"></script><script src="/it/apps/kmr-ui.js"></script><script src="/it/apps/standards.js"></script><script src="/it/company-config.js"></script>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Idle Machines"><meta name="theme-color" content="#0c1a3a">
+<title>Idle Machines · KMR Apps</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#dc2626;--b2:#7c3aed;--g:#16a34a;--a:#f59e0b;--r:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1020;--card:#141a2e;--ink:#e8ecf8;--mut:#93a0bd;--line:#26304d}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}button,input,select,label,a{touch-action:manipulation}
+body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:80px;overflow-x:hidden}
+.clogo{width:40px;height:40px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;font-size:14px;flex:none}.clogo img{max-width:34px;max-height:34px;object-fit:contain}.clogo[hidden]{display:none}
+header{display:flex;gap:12px;align-items:center;padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));background:#0c1a3a;color:#fff}header h1{font-size:17px;margin:0}header small{opacity:.75;display:block;font-size:12px}
+.tabs{display:flex;gap:4px;padding:10px 14px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tab{text-decoration:none;display:inline-block;padding:9px 14px;font-weight:600;color:var(--mut);border-radius:10px 10px 0 0;white-space:nowrap;flex:none}.tab.on{background:var(--card);color:var(--b1);box-shadow:0 -2px 0 var(--b1) inset}
+main{padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}.panel{background:var(--card);border:1px solid var(--line);border-radius:0 12px 12px 12px;padding:16px}
+input,select,textarea,button{font:inherit;color:inherit}input,select,textarea{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-width:0}
+input[type=checkbox]{width:22px;height:22px;padding:0;accent-color:var(--b1);flex:none;cursor:pointer}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--b1),var(--b2));cursor:pointer;text-decoration:none;display:inline-block}.btn.o{background:none;color:var(--b1);border:1px solid var(--b1)}.btn.s{padding:6px 10px;font-size:13px}.btn:disabled{opacity:.5}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.grow{flex:1}
+.mut{color:var(--mut)}.hide{display:none!important}.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;background:#fee2e2;color:#991b1b}.msg.ok{background:#dcfce7;color:#166534}
+.guide{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}@media(prefers-color-scheme:dark){.guide{background:#14213d;border-color:#26407a;color:#cfe0ff}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px;border-top:3px solid var(--c,var(--b1))}.kpi b{display:block;font-size:24px}.kpi span{color:var(--mut);font-size:12px}
+.sc{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{position:sticky;top:0;z-index:2;background:var(--bg);font-size:11px;text-transform:uppercase;color:var(--mut);white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:800;color:#fff;background:var(--c,#94a3b8)}
+.bars .b{display:grid;grid-template-columns:minmax(120px,38%) 1fr auto;gap:8px;align-items:center;margin:5px 0;font-size:13px}.bars i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--b1),var(--b2))}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}.cols h3{margin:6px 0;font-size:15px}
+/* shift entry (phone first, same on tablet and computer) */
+.ent{max-width:760px}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:90px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:10px 6px;font-weight:800;font-size:14px;cursor:pointer;line-height:1.2}.seg button small{display:block;font-weight:500;color:var(--mut);font-size:11px}
+.seg button.on{border-color:var(--b1);background:#fee2e2;color:#7f1d1d}.seg button.on small{color:#7f1d1d}
+label.l{display:block;font-size:12px;font-weight:700;color:var(--mut);margin:10px 0 3px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.sum{display:flex;justify-content:space-between;align-items:baseline;gap:8px;background:var(--bg);border-radius:10px;padding:8px 12px;margin:10px 0}.sum b{font-size:20px}
+.bulk{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.mlist{border:1px solid var(--line);border-radius:10px;max-height:58vh;max-height:58dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.m{border-bottom:1px solid var(--line);padding:8px 10px}.m:last-child{border:0}.m.on{background:#fef2f2}@media(prefers-color-scheme:dark){.m.on{background:#2a1520}}
+.m .h{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:36px}.m .h span{flex:1}.m .h small{color:var(--mut)}
+.m .f{display:grid;grid-template-columns:1.6fr .7fr;gap:6px;margin:6px 0 0 32px}.m .f .rem{grid-column:span 2}@media(max-width:480px){.m .f{margin-left:0}}
+.m select,.m input:not([type=checkbox]){padding:8px;font-size:15px}
+.tag{font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px;background:#dcfce7;color:#166534;white-space:nowrap}.tag.ch{background:#fef3c7;color:#92400e}
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bg);border-top:1px solid var(--line)}
+.savebar .btn{width:100%;max-width:760px;display:block;margin:0 auto;padding:14px;font-size:17px}
+.del{border:1px solid var(--r);color:var(--r);background:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;flex:none}
+@media(max-width:640px){.panel{padding:12px;border-radius:0 0 12px 12px}main{padding:0 8px}.tabs{padding:8px 8px 0}}
+.bd td.d{min-width:40px;text-align:center;font-size:12px;font-weight:800;padding:6px 3px}.bd td.d.x{background:#fee2e2;color:#991b1b}.bd td.d.x2{background:#fca5a5;color:#7f1d1d}.bd td.d.x3{background:#dc2626;color:#fff}
+.bd .sk{position:sticky;left:0;z-index:1;background:var(--card)}.bd th.sk{z-index:3;background:var(--bg)}
+@media(prefers-color-scheme:dark){.bd td.d.x{background:#3b1d22;color:#fecaca}}
+</style></head><body>
+<header><span class="clogo" id="clogo" hidden></span><div><h1>Idle Machines</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span></header>
+<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="ent" href="#go=ent">Shift entry</a><a class="tab" data-t="board" href="#go=board">Month board</a><a class="tab" data-t="reg" href="#go=reg">Register</a><a class="tab" data-t="log" href="#go=log">Log</a></div>
+<main><div class="panel"><div id="msg"></div>
+<section id="std"></section><section id="dash" class="hide"></section><section id="ent" class="hide"></section><section id="board" class="hide"></section><section id="reg" class="hide"></section><section id="log" class="hide"></section></div></main>
+<div class="savebar hide" id="sb"><button type="button" class="btn" id="go">Save</button></div>
+<script src="/it/kmr-lock.js"></script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/kmr-mobile.js"></script>
+<script>
+const {$,esc,say,call}=QP,APP='idl',TABS=['std','dash','ent','board','reg','log'];
+const S={L:null,date:'',shift:'',sel:{},saved:{},q:'',only:false,mon:'',bonly:true};
+const n=(v,d=1)=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:d});
+const hrs=(m)=>n((+m||0)/60);
+const ist=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+const addD=(d,k)=>new Date(Date.parse(d)+k*864e5).toISOString().slice(0,10);
+const dd=(d)=>d?String(d).slice(0,10).split('-').reverse().join('-'):'';
+const mm=(t)=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
+const hashGo=()=>{const m=location.hash.match(/go=([a-z]+)/);return m?m[1]:'std'};
+const shiftOf=(c)=>(S.L.shifts||[]).find(s=>s.code===c)||{};
+const reasonOf=(c)=>(S.L.reasons||[]).find(r=>r.code===c)||{};
+async function load(force){if(!S.L||force){S.L=await call('kmr_idl_load',{});$('#co').textContent=String(S.L.unit||'').replace('‑','-')+' · Idle machines shift-wise'}return S.L}
+/** the shift running now; a night shift after midnight belongs to the date it started */
+function curShift(){const L=S.L,t=mm(L.now||'00:00');for(const s of L.shifts||[]){const a=mm(s.start),b=mm(s.end);if(a<b?(t>=a&&t<b):(t>=a||t<b))return{code:s.code,date:a>b&&t<b?addD(L.today,-1):L.today}}return{code:(L.shifts[0]||{}).code||'',date:L.today}}
+async function route(){
+  const go=TABS.includes(hashGo())?hashGo():'std';say('');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===go));
+  TABS.forEach(s=>$('#'+s).classList.toggle('hide',s!==go));$('#sb').classList.add('hide');
+  if(go==='std'){KMRStd.draw($('#std'),APP);return}
+  try{await load();({dash,ent,board,reg,log})[go]()}catch(e){say(e.message)}
+}
+const tbl=(h,rows,num=[])=>`<div class="sc"><table><thead><tr>${h.map((x,i)=>`<th${num.includes(i)?' class="n"':''}>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${num.includes(i)?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const bars=(obj,fmt,lim=10)=>{const t=Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,lim),mx=t.length?t[0][1]:1;return t.length?`<div class="bars">${t.map(([k,v])=>`<div class="b"><span>${esc(k)}</span><i style="width:${Math.max(3,v/mx*100)}%"></i><b>${fmt(v)}</b></div>`).join('')}</div>`:'<p class="mut">No idle entries in these days.</p>'};
+/* ---------- dashboard ---------- */
+S.dr=S.dr||'7';S.dsh='';
+async function dash(){
+  const L=S.L,t=L.today,from=S.dr==='0'?t:S.dr==='m'?t.slice(0,8)+'01':addD(t,-(+S.dr-1)),R=(await call('kmr_idl_list',{p_from:from,p_to:t})).filter(r=>!S.dsh||r.shift_code===S.dsh);
+  const M=(L.machines||[]).length,sh=(L.shifts||[]).filter(s=>!S.dsh||s.code===S.dsh),nd=Math.round((Date.parse(t)-Date.parse(from))/864e5)+1,avail=M*nd*sh.reduce((a,s)=>a+ +s.avail_min,0);
+  const tot=R.reduce((a,r)=>a+ +r.idle_min,0),mac=new Set(R.map(r=>r.machine_code)),byR={},byM={},byS={};
+  R.forEach(r=>{byR[r.reason_name]=(byR[r.reason_name]||0)+ +r.idle_min;const mk=r.machine_code+(r.machine_name?' · '+r.machine_name:'');byM[mk]=(byM[mk]||0)+ +r.idle_min;const sk=r.shift_code+' · '+(shiftOf(r.shift_code).name||'');byS[sk]=(byS[sk]||0)+ +r.idle_min});
+  const top=Object.entries(byR).sort((a,b)=>b[1]-a[1])[0];
+  const T=R.filter(r=>r.entry_date===t),cur=curShift();
+  $('#dash').innerHTML=`<div class="row"><select id="dr" style="max-width:190px">${[['0','Today'],['7','Last 7 days'],['30','Last 30 days'],['m','This month']].map(([v,l])=>`<option value="${v}" ${S.dr===v?'selected':''}>${l}</option>`).join('')}</select><select id="dsh" style="max-width:220px"><option value="">All shifts</option>${(L.shifts||[]).map(s=>`<option value="${esc(s.code)}" ${S.dsh===s.code?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select><span class="grow"></span>${L.can_edit?`<a class="btn s" href="#go=ent">Enter idle machines of this shift</a>`:''}</div>
+  <div class="kpis"><div class="kpi"><span>Idle machine-shifts</span><b>${n(R.length,0)}</b></div><div class="kpi" style="--c:var(--b2)"><span>Idle hours</span><b>${hrs(tot)}</b></div>
+  <div class="kpi" style="--c:var(--a)"><span>Machines idle at least once</span><b>${mac.size} <span style="font-size:14px" class="mut">of ${M}</span></b></div>
+  <div class="kpi" style="--c:#ea580c"><span>Idle % of machine time</span><b>${avail?(tot/avail*100).toFixed(1):'0.0'}%</b></div>
+  <div class="kpi" style="--c:#0891b2"><span>Top reason</span><b style="font-size:15px">${top?esc(top[0])+' <span class="mut">('+hrs(top[1])+' h)</span>':'—'}</b></div></div>
+  <h3 style="margin:6px 0">Today, shift by shift</h3>${tbl(['Sl no','Shift','Time','Idle machines','Running (not idle)','Idle hours','Status'],(L.shifts||[]).map((s,i)=>{const x=T.filter(r=>r.shift_code===s.code),live=cur.code===s.code&&cur.date===t;return[i+1,`<b>${esc(s.code)}</b> · ${esc(s.name)}`,`${esc(s.start)}–${esc(s.end)}`,`<b>${x.length}</b> of ${M}`,M-x.length,hrs(x.reduce((a,r)=>a+ +r.idle_min,0)),live?'<span class="chip" style="--c:#16a34a">Running now</span>':x.length?'<span class="chip" style="--c:#64748b">Entered</span>':'<span class="mut">No idle entered</span>']}),[3,4,5])}
+  <p class="mut" style="font-size:12px;margin:6px 0 14px">Idle % = idle minutes ÷ (machines × days × working minutes of the shifts, break taken out). Machines not entered as idle are counted as running.</p>
+  <div class="cols"><div><h3>Idle hours by reason</h3>${bars(byR,hrs,12)}</div><div><h3>Machines with most idle hours (top 10)</h3>${bars(byM,hrs)}</div><div><h3>Idle hours by shift</h3>${bars(byS,hrs)}</div></div>`;
+  $('#dr').onchange=()=>{S.dr=$('#dr').value;dash()};$('#dsh').onchange=()=>{S.dsh=$('#dsh').value;dash()};
+}
+/* ---------- shift entry ---------- */
+async function ent(){
+  const L=S.L;
+  if(!L.can_edit){$('#ent').innerHTML='<p class="mut">You can view idle machines but not enter them. Ask your administrator for editor access.</p>';return}
+  if(!(L.machines||[]).length){$('#ent').innerHTML='<p class="mut">No machines in the machine master yet. Add them in KMR Apps › Operations Master › Machines.</p>';return}
+  if(!S.date){const c=curShift();S.date=c.date;S.shift=c.code}
+  $('#ent').innerHTML=`<div class="ent"><div class="guide">Choose the date and shift, tick every machine that stood <b>idle</b> in that shift and pick the reason. Idle minutes start at the full shift (break taken out); change them if the machine was idle only part of the shift. Machines you do not tick are counted as running.</div>
+  <div class="two"><div><label class="l">Date</label><input id="ed" type="date" max="${L.today}" value="${S.date}"></div><div><label class="l">Search machine</label><input id="eq" type="search" placeholder="Code or name…" autocomplete="off" value="${esc(S.q)}"></div></div>
+  <label class="l">Shift</label><div class="seg" id="eseg"></div>
+  <div class="sum"><span class="mut" id="esum1"></span><b id="esum2"></b></div>
+  <div class="bulk"><div><label class="l" style="margin-top:0">Same reason for all newly ticked machines</label><select id="eball">${ropts('')}</select></div><button type="button" class="btn o s" id="eapply">Apply</button></div>
+  <div class="row" style="margin-bottom:6px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="eonly" ${S.only?'checked':''}> Show ticked only</label><span class="grow"></span><button type="button" class="btn o s" id="eclr">Untick all not saved</button></div>
+  <div class="mlist" id="elist"></div></div>`;
+  $('#sb').classList.remove('hide');segs();await loadShift();
+}
+const ropts=(v)=>{const g={};(S.L.reasons||[]).forEach(r=>(g[r.group||'Other']=g[r.group||'Other']||[]).push(r));return`<option value="">Choose the reason…</option>`+Object.entries(g).map(([k,a])=>`<optgroup label="${esc(k)}">${a.map(r=>`<option value="${esc(r.code)}" ${r.code===v?'selected':''}>${esc(r.code)} · ${esc(r.name)}</option>`).join('')}</optgroup>`).join('')};
+function segs(){$('#eseg').innerHTML=(S.L.shifts||[]).map(s=>`<button type="button" data-sh="${esc(s.code)}" class="${s.code===S.shift?'on':''}">${esc(s.code)} · ${esc(s.name)}<small>${esc(s.start)}–${esc(s.end)} · ${n(s.avail_min/60)} h</small></button>`).join('')}
+async function loadShift(){
+  const R=(await call('kmr_idl_list',{p_from:S.date,p_to:S.date})).filter(r=>r.shift_code===S.shift);
+  S.saved={};S.sel={};R.forEach(r=>{S.saved[r.machine_code]=r;S.sel[r.machine_code]={reason:r.reason_code,mins:r.idle_min,rem:r.remarks||''}});
+  list();
+}
+function mrow(m){
+  const s=S.sel[m.code],sv=S.saved[m.code],av=shiftOf(S.shift).avail_min,ln=shiftOf(S.shift).len_min;
+  const ch=sv&&s&&(sv.reason_code!==s.reason||+sv.idle_min!==+s.mins||(sv.remarks||'')!==(s.rem||''));
+  return`<div class="m ${s?'on':''}" data-m="${esc(m.code)}"><label class="h"><input type="checkbox" data-tk="${esc(m.code)}" ${s?'checked':''}><span><b>${esc(m.code)}</b>${m.name?' · '+esc(m.name):''}${m.status&&m.status!=='Running'?` <small>(${esc(m.status)})</small>`:''}</span>${sv?(ch?'<span class="tag ch">changed</span>':'<span class="tag">saved</span>'):''}</label>
+  ${s?`<div class="f"><select data-rs="${esc(m.code)}">${ropts(s.reason)}</select><input data-mn="${esc(m.code)}" type="number" inputmode="numeric" min="1" max="${ln}" step="1" value="${s.mins}" title="Idle minutes (full shift ${av})" placeholder="min"><input class="rem" data-rm="${esc(m.code)}" maxlength="200" placeholder="${s.reason==='I99'?'Write the reason (required)':'Remarks (optional)'}" value="${esc(s.rem||'')}">${sv?`<div class="rem" style="text-align:right"><button type="button" class="del" data-del="${sv.id}">Delete saved entry</button></div>`:''}</div>`:''}</div>`;
+}
+function list(){
+  const q=S.q.trim().toLowerCase(),M=(S.L.machines||[]).filter(m=>(!q||m.code.toLowerCase().includes(q)||(m.name||'').toLowerCase().includes(q))&&(!S.only||S.sel[m.code]));
+  M.sort((a,b)=>(S.sel[b.code]?1:0)-(S.sel[a.code]?1:0));
+  $('#elist').innerHTML=M.map(mrow).join('')||'<div class="mut" style="padding:12px">No machine matches.</div>';summ();
+}
+function redraw(code){const m=(S.L.machines||[]).find(x=>x.code===code),el=document.querySelector(`.m[data-m="${CSS.escape(code)}"]`);if(m&&el)el.outerHTML=mrow(m);summ()}
+function pending(){return Object.entries(S.sel).filter(([c,s])=>{const sv=S.saved[c];return!sv||sv.reason_code!==s.reason||+sv.idle_min!==+s.mins||(sv.remarks||'')!==(s.rem||'')})}
+function summ(){const tot=(S.L.machines||[]).length,k=Object.keys(S.sel).length,p=pending().length,sh=shiftOf(S.shift);
+  $('#esum1').textContent=`${dd(S.date)} · shift ${S.shift} · idle of ${tot} machines`;$('#esum2').textContent=k;
+  $('#go').textContent=p?`Save ${p} idle machine${p>1?'s':''} · shift ${S.shift}`:'Nothing new to save';$('#go').disabled=!p;}
+async function save(){
+  const P=pending();if(!P.length)return;
+  const miss=P.filter(([,s])=>!s.reason);if(miss.length)return say(`Choose the reason for ${miss.map(x=>x[0]).join(', ')}.`);
+  const oth=P.filter(([,s])=>s.reason==='I99'&&!String(s.rem||'').trim());if(oth.length)return say(`Write the reason in remarks for ${oth.map(x=>x[0]).join(', ')} (Others).`);
+  const ln=shiftOf(S.shift).len_min,bad=P.filter(([,s])=>!(+s.mins>=1&&+s.mins<=ln));if(bad.length)return say(`Idle minutes must be between 1 and ${ln} (${bad.map(x=>x[0]).join(', ')}).`);
+  $('#go').disabled=true;
+  try{const r=await call('kmr_idl_save',{p:{date:S.date,shift:S.shift,items:P.map(([c,s])=>({machine:c,reason:s.reason,idle_min:+s.mins,remarks:s.rem||''}))}});
+    say(`Saved ${r.saved} idle machine${r.saved===1?'':'s'} for ${dd(S.date)}, shift ${S.shift}.`,true);await loadShift();window.scrollTo({top:0})}catch(x){say(x.message);summ()}
+}
+/* ---------- month board ---------- */
+async function board(){
+  const L=S.L;S.mon=S.mon||L.today.slice(0,7);const[y,mo]=S.mon.split('-').map(Number),nd=new Date(y,mo,0).getDate(),days=Array.from({length:nd},(_,i)=>`${S.mon}-${String(i+1).padStart(2,'0')}`);
+  const R=await call('kmr_idl_list',{p_from:days[0],p_to:days[nd-1]}),by={};R.forEach(r=>{((by[r.machine_code]=by[r.machine_code]||{})[r.entry_date]=by[r.machine_code][r.entry_date]||[]).push(r)});
+  const M=(L.machines||[]).filter(m=>!S.bonly||by[m.code]),ns=(L.shifts||[]).length;S.brows={M,by,days};
+  $('#board').innerHTML=`<div class="row"><input id="bm" type="month" value="${S.mon}" style="max-width:170px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="bo" ${S.bonly?'checked':''}> Only machines idle this month</label><span class="grow"></span><button class="btn o s" id="bx">Download Excel</button></div>
+  <p class="mut" style="font-size:13px;margin:0 0 8px">Each cell shows the shifts in which the machine was idle (darker = more shifts that day). Point at a cell to see the reasons.</p>
+  <div class="sc"><table class="bd"><thead><tr><th class="sk">Sl no</th><th class="sk" style="left:52px;min-width:170px">Machine</th>${days.map(x=>`<th class="n" style="text-align:center">${x.slice(8)}<br><span style="font-weight:400">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(x+'T00:00:00').getDay()]}</span></th>`).join('')}<th class="n">Idle shifts</th><th class="n">Idle hours</th></tr></thead><tbody>
+  ${M.length?M.map((m,i)=>{const b=by[m.code]||{},all=Object.values(b).flat();return`<tr><td class="sk">${i+1}</td><td class="sk" style="left:52px;min-width:170px"><b>${esc(m.code)}</b>${m.name?'<br><span class="mut">'+esc(m.name)+'</span>':''}</td>${days.map(d=>{const x=b[d];if(!x)return'<td class="d mut">·</td>';const k=x.length>=ns?3:x.length>=2?2:1;return`<td class="d ${k===1?'x':'x'+k}" title="${esc(x.map(r=>r.shift_code+': '+r.reason_name+' ('+r.idle_min+' min)').join('\n'))}">${x.map(r=>esc(r.shift_code)).sort().join(' ')}</td>`}).join('')}<td class="n"><b>${all.length}</b></td><td class="n">${hrs(all.reduce((a,r)=>a+ +r.idle_min,0))}</td></tr>`}).join(''):`<tr><td colspan="${nd+4}" class="mut">No idle machines entered in this month.</td></tr>`}
+  </tbody></table></div>`;
+  $('#bm').onchange=()=>{S.mon=$('#bm').value||L.today.slice(0,7);board()};$('#bo').onchange=()=>{S.bonly=$('#bo').checked;board()};
+  $('#bx').onclick=()=>{const{M,by,days}=S.brows;xls('Idle machines month board '+S.mon,['Sl no','Machine code','Machine name',...days.map(d=>d.slice(8)),'Idle shifts','Idle hours'],M.map((m,i)=>{const b=by[m.code]||{},all=Object.values(b).flat();return[i+1,m.code,m.name||'',...days.map(d=>(b[d]||[]).map(r=>r.shift_code+' '+r.reason_name).join('; ')),all.length,(all.reduce((a,r)=>a+ +r.idle_min,0)/60).toFixed(1)]}))};
+}
+/* ---------- register ---------- */
+async function reg(){
+  const L=S.L,t=L.today,f0=t.slice(0,8)+'01';
+  $('#reg').innerHTML=`<div class="row"><label class="mut">From</label><input id="rf" type="date" value="${f0}" style="max-width:170px"><label class="mut">To</label><input id="rt" type="date" value="${t}" style="max-width:170px"><select id="rs" style="max-width:200px"><option value="">All shifts</option>${(L.shifts||[]).map(s=>`<option value="${esc(s.code)}">${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select><select id="rr" style="max-width:280px"><option value="">All reasons</option>${(L.reasons||[]).map(r=>`<option value="${esc(r.code)}">${esc(r.code)} · ${esc(r.name)}</option>`).join('')}</select><input id="rm" type="search" placeholder="Machine…" style="max-width:180px"><button class="btn s" id="rg">Show</button><span class="grow"></span><button class="btn o s" id="rx">Download Excel</button></div><div id="rtb" class="mut">Loading…</div>`;
+  const go=async()=>{const sh=$('#rs').value,rr=$('#rr').value,q=$('#rm').value.trim().toLowerCase();
+    const R=(await call('kmr_idl_list',{p_from:$('#rf').value,p_to:$('#rt').value})).filter(r=>(!sh||r.shift_code===sh)&&(!rr||r.reason_code===rr)&&(!q||r.machine_code.toLowerCase().includes(q)||(r.machine_name||'').toLowerCase().includes(q)));S.regRows=R;
+    $('#rtb').innerHTML=R.length?`<p class="mut" style="margin:0 0 8px">${R.length} entries · ${hrs(R.reduce((a,r)=>a+ +r.idle_min,0))} idle hours</p>`+tbl(['Sl no','Date','Shift','Machine','Reason','Group','Idle min','Remarks','By',''],R.map((x,i)=>[i+1,dd(x.entry_date),esc(x.shift_code),`<b>${esc(x.machine_code)}</b>${x.machine_name?'<br><span class="mut">'+esc(x.machine_name)+'</span>':''}`,esc(x.reason_name),esc(x.reason_group||''),n(x.idle_min,0),esc(x.remarks||''),esc(String(x.updated_by||x.created_by||'').split('@')[0])+'<br><span class="mut">'+new Date(x.updated_at||x.created_at).toLocaleString('en-IN')+'</span>',L.can_edit?`<button class="btn o s" data-op="${esc(x.entry_date)}|${esc(x.shift_code)}">Open</button> <button class="del" data-del="${x.id}">Delete</button>`:'']),[6]):'<p class="mut">No idle entries for this choice.</p>'};
+  $('#rg').onclick=go;await go();
+  $('#rx').onclick=()=>xls('Idle machines register',['Sl no','Date','Shift','Machine code','Machine name','Reason code','Reason','Group','Idle minutes','Remarks','Entered by','Entered at'],(S.regRows||[]).map((x,i)=>[i+1,dd(x.entry_date),x.shift_code,x.machine_code,x.machine_name||'',x.reason_code,x.reason_name,x.reason_group||'',x.idle_min,x.remarks||'',x.updated_by||x.created_by||'',new Date(x.updated_at||x.created_at).toLocaleString('en-IN')]));
+}
+/* ---------- log ---------- */
+async function log(){const R=await call('kmr_idl_log',{}),AN={save:['Saved','#16a34a'],update:['Changed','#7c3aed'],delete:['Deleted','#dc2626']};
+  $('#log').innerHTML=`<div class="guide">Every save, change and delete with date, time, user and reason. This log cannot be changed or deleted.</div>`+(R.length?tbl(['Sl no','When','User','Action','Date','Shift','Machine','Reason','Idle min','Before','Why deleted'],R.map((l,i)=>{const d=l.detail||{},a=AN[l.action]||[l.action,'#64748b'],w=d.was;return[i+1,new Date(l.at).toLocaleString('en-IN'),esc(l.email||''),`<span class="chip" style="--c:${a[1]}">${esc(a[0])}</span>`,dd(d.date),esc(d.shift||''),esc(d.machine||''),esc(d.reason||''),d.idle_min!=null?n(d.idle_min,0):'',w?esc(w.reason+' · '+w.idle_min+' min'):'',esc(l.reason||'')]}),[8]):'<p class="mut">No entries yet.</p>');}
+/* ---------- Excel download (opens in Excel; every table starts with Sl no) ---------- */
+function xls(title,h,rows){const u=String(S.L.unit||'').replace('‑','-'),e=(v)=>String(v??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const html=`<html><head><meta charset="utf-8"></head><body><table border="1"><tr><th colspan="${h.length}">${e(u)} · ${e(title)} · ${new Date().toLocaleString('en-IN')}</th></tr><tr>${h.map(x=>`<th>${e(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${e(c)}</td>`).join('')}</tr>`).join('')}</table></body></html>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+html],{type:'application/vnd.ms-excel'}));a.download=`${u} ${title} ${ist()}.xls`;a.click();}
+/* ---------- events ---------- */
+async function leaveOk(){return!pending().length||await KMRDlg.yes('Some ticked machines are not saved yet.\nLeave them unsaved?')}
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('a[href^="#go="]');if(a&&e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();history.replaceState(null,'',location.pathname+location.search+a.getAttribute('href'));route();return}
+  const sh=e.target.closest('[data-sh]');if(sh){if(sh.dataset.sh===S.shift||!await leaveOk())return;S.shift=sh.dataset.sh;segs();say('');await loadShift();return}
+  if(e.target.id==='go'){save();return}
+  if(e.target.id==='eapply'){const v=$('#eball').value;if(!v)return say('Choose the reason to apply.');const k=Object.keys(S.sel).filter(c=>!S.saved[c]);if(!k.length)return say('Tick the idle machines first (saved machines keep their own reason; change it in the row).');k.forEach(c=>S.sel[c].reason=v);say('');list();return}
+  if(e.target.id==='eclr'){Object.keys(S.sel).forEach(c=>{if(!S.saved[c])delete S.sel[c];else S.sel[c]={reason:S.saved[c].reason_code,mins:S.saved[c].idle_min,rem:S.saved[c].remarks||''}});list();return}
+  const op=e.target.closest('[data-op]');if(op){const[d,s]=op.dataset.op.split('|');S.date=d;S.shift=s;history.replaceState(null,'',location.pathname+location.search+'#go=ent');route();return}
+  const d=e.target.closest('[data-del]');if(d){
+    if(!await KMRDlg.yes('DELETE this idle entry?\nThe machine will be counted as running in that shift.'))return;
+    if(!await KMRDlg.yes('FINAL WARNING: are you really sure?\nThe deletion is kept in the log with your name, date and time and cannot be undone.'))return;
+    const why=await KMRDlg.ask('Reason for deleting (required):','');if(why===null||why.trim().length<3){say('A reason is required. Nothing was deleted.');return}
+    try{await call('kmr_idl_delete',{p_id:d.dataset.del,p_reason:why.trim()});say('Deleted.',true);if(hashGo()==='ent')await loadShift();else await route()}catch(x){say(x.message)}return}
+});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.dataset.tk){const c=t.dataset.tk;if(t.checked){const sv=S.saved[c];S.sel[c]=sv?{reason:sv.reason_code,mins:sv.idle_min,rem:sv.remarks||''}:{reason:$('#eball').value||'',mins:shiftOf(S.shift).avail_min,rem:''}}else{if(S.saved[c]){t.checked=true;say(`${c} is saved as idle. Use “Delete saved entry” to remove it.`);return}delete S.sel[c]}redraw(c);return}
+  if(t.dataset.rs){S.sel[t.dataset.rs].reason=t.value;redraw(t.dataset.rs);return}
+  if(t.id==='ed'){if(!t.value||t.value>S.L.today){t.value=S.date;return}if(!await leaveOk()){t.value=S.date;return}S.date=t.value;say('');await loadShift();return}
+  if(t.id==='eonly'){S.only=t.checked;list();return}
+});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='eq'){S.q=t.value;list();return}
+  if(t.dataset.mn&&S.sel[t.dataset.mn]){S.sel[t.dataset.mn].mins=t.value;summ();return}
+  if(t.dataset.rm&&S.sel[t.dataset.rm]){S.sel[t.dataset.rm].rem=t.value;summ();return}
+});
+window.addEventListener('hashchange',route);
+(async()=>{try{await QP.init(APP);if(!QP.ctx)return;await route()}catch(e){say(e.message)}})();
+</script><script src="/it/apps/back.js"></script><script src="/it/apps/kmr-present-link.js"></script></body></html>

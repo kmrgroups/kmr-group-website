@@ -240,6 +240,23 @@
         { title: "Balance against safety stock", kind: "bar", kpi: "low", labels: top.map(function (i) { return i.name || i.code; }), series: [{ name: "Balance", values: top.map(function (i) { return +i.on_hand || 0; }) }, { name: "Safety stock", values: top.map(function (i) { return +i.min_qty || 0; }) }] }] };
   } };
 
+  KMRPA.idl = { name: "Idle Machines", code: "idl", std: "idl", controls: function () { return []; }, load: async function (call) {
+    var L = await call("kmr_idl_load"), td = L.today, from = new Date(Date.parse(td) - 6 * 864e5).toISOString().slice(0, 10), S = std,
+      R = await call("kmr_idl_list", { p_from: from, p_to: td }), M = (L.machines || []).length,
+      avail = M * 7 * (L.shifts || []).reduce(function (a, s) { return a + (+s.avail_min || 0); }, 0),
+      tot = 0, mac = {}, byR = {}, byM = {}, byS = {}, today0 = 0;
+    R.forEach(function (r) { var h = (+r.idle_min || 0) / 60; tot += +r.idle_min || 0; mac[r.machine_code] = 1; if (r.entry_date === td) today0++;
+      byR[r.reason_name] = (byR[r.reason_name] || 0) + h; byM[r.machine_code] = (byM[r.machine_code] || 0) + h; byS["Shift " + r.shift_code] = (byS["Shift " + r.shift_code] || 0) + h; });
+    var r1 = function (v) { return Math.round(v * 10) / 10; };
+    Object.keys(byR).forEach(function (k) { byR[k] = r1(byR[k]); }); Object.keys(byM).forEach(function (k) { byM[k] = r1(byM[k]); }); Object.keys(byS).forEach(function (k) { byS[k] = r1(byS[k]); });
+    return { period: "Last 7 days · " + today(), kpis: [
+      { id: "pct", name: "Idle % of machine time", value: avail ? Math.round(tot / avail * 1000) / 10 : 0, unit: "%", target: 5, tol: 5, dir: "low", std: S("ISO 7.1.3", "IATF 8.5.1.5", "ISO 9.1.1"), why: "Idle minutes ÷ (machines × 7 days × working minutes of all shifts)." },
+      { id: "hrs", name: "Idle hours, last 7 days", value: r1(tot / 60), std: S("ISO 9.1.1", "IATF 8.5.1.5"), why: "Sum of idle minutes of all machines and shifts in the last 7 days." },
+      { id: "ms", name: "Idle machine-shifts, last 7 days", value: R.length, std: S("ISO 7.1.3", "ISO 9.1.1"), why: "Machine × shift entries recorded as idle." },
+      { id: "mac", name: "Machines idle at least once", value: Object.keys(mac).length, std: S("ISO 7.1.3"), why: "Of " + M + " machines in the machine master." },
+      { id: "td", name: "Idle machine-shifts today", value: today0, std: S("ISO 9.1.1"), why: "Entries for today across all shifts." }],
+      charts: [barOf("Idle hours by reason", byR, "Idle hours", "hrs", 10), barOf("Machines with most idle hours", byM, "Idle hours", "hrs", 10), barOf("Idle hours by shift", byS, "Idle hours", "hrs", 6)] };
+  } };
   KMRPA.jwk = { name: "Job Work In & Out", code: "jwk", std: "jwk", controls: function () { return []; }, load: async function (call) {
     var L = await call("kmr_jw_load"), B = (L.bal || []).filter(function (b) { return +b.balance > 0; }), td = L.today, S = std,
       from = new Date(Date.parse(td) - 29 * 864e5).toISOString().slice(0, 10), R = await call("kmr_jw_txns", { p_from: from, p_to: td, p_supplier: null }),

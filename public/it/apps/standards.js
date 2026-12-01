@@ -240,6 +240,14 @@ tlp:[
 ['ISO','8.4','Control of externally provided products','Receipts are entered with the goods receipt reference so purchased tools can be traced to the supplier.'],
 ['IATF','8.5.1.1','Control plan','Tools of every operation are read from the Control Plan in Process Documents and linked to the Operations Master, so the tool plan follows the released control plan.'],
 ['VDA','P6','Process / service - resources','Tool availability and life monitoring support the resources element of the process audit.']],
+idl:[
+['ISO','7.1.3','Infrastructure','Every machine is accounted for in every shift: idle machines are recorded with the reason, the rest are counted as running, so the use of process equipment is known.'],
+['IATF','8.5.1.5','Total productive maintenance','Idle time from breakdowns and maintenance is separated from other reasons and summed by machine, giving the availability input for TPM objectives.'],
+['IATF','6.3.2.1','Contingency plans','Idle hours by reason (power, material, manpower, utilities) show which interruptions recur and need a contingency plan.'],
+['ISO','9.1.1','Monitoring, measurement, analysis and evaluation','Idle hours and idle % of machine time are shown by reason, machine and shift for any period.'],
+['ISO','10.2','Nonconformity and corrective action','The reasons with most idle hours are ranked so corrective actions can be aimed at them.'],
+['VDA','P6','Process / service - resources','Machine availability by shift supports the resources element of the process audit.'],
+['ISO','7.5.3','Control of documented information','Changes and deletes need a reason; every save, change and delete is kept in a permanent log that cannot be changed.']],
 jwk:[
 ['ISO','8.4','Control of externally provided processes','Material sent to each job-work supplier and received back is recorded with challan / GRN reference, so the balance lying at every supplier is known at any time.'],
 ['IATF','8.4.2.4','Supplier monitoring','Rejection at receipt (received not OK) and age of material pending at the supplier are shown per supplier on the dashboard.'],
