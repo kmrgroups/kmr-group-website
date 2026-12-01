@@ -39,6 +39,7 @@ input.big{font-size:24px;font-weight:700;text-align:right}
 .back{position:fixed;left:12px;bottom:12px;z-index:6}
 @media(max-width:640px){.panel{padding:12px;border-radius:0 0 12px 12px}main{padding:0 8px}.tabs{padding:8px 8px 0}}
 .mg td.d{min-width:52px;text-align:right;line-height:1.15;font-size:12px}.mg .o{color:#ea580c;font-weight:700}.mg .i{color:#16a34a;font-weight:700}.mg .rj{color:#dc2626}.mg .sk{position:sticky;left:0;z-index:1;background:var(--card)}.mg th.sk{z-index:3;background:var(--bg)}.mg tr.sel td{background:#e0f2fe;color:#000}.box{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}.frm{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}
+html.mob .seg{display:grid!important;grid-template-columns:1fr 1fr!important}html.mob .seg button{width:100%}html.mob .tabs,html.mob .kmr-present-link,html.mob a[href*='present.html']{display:none!important}
 </style></head><body>
 <header><span class="clogo" id="clogo" hidden></span><div><h1>Job Work In &amp; Out</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span></header>
 <div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="ent" href="#go=ent">Entry (sent / received)</a><a class="tab" data-t="month" href="#go=month">In &amp; Out (month)</a><a class="tab" data-t="bal" href="#go=bal">At supplier</a><a class="tab" data-t="reg" href="#go=reg">Register</a><a class="tab" data-t="erp" href="#go=erp">From ERP challans</a><a class="tab" data-t="log" href="#go=log">Log</a></div>
@@ -55,7 +56,9 @@ const dd=(d)=>d?String(d).slice(0,10).split('-').reverse().join('-'):'';
 const days=(d)=>d?Math.round((Date.parse(ist())-Date.parse(String(d).slice(0,10)))/864e5):null;
 const KN={out:'Sent',in:'Received',opening:'Opening',amend:'Amendment'};
 const PROC=['Plating','Zinc nickel plating','Heat treatment','Induction hardening','Coating','Grinding','Machining','Regrinding','Painting','Blackening'];
-const hashGo=()=>{const m=location.hash.match(/go=([a-z]+)/);return m?m[1]:'std'};
+/* Mobile / tablet in portrait: only the entry screen (sent / received). Opening, amendments and the other screens are on the desktop. */
+const MOB=matchMedia('(max-width:820px)').matches;if(MOB)document.documentElement.classList.add('mob');
+const hashGo=()=>{if(MOB)return'ent';const m=location.hash.match(/go=([a-z]+)/);return m?m[1]:'std'};
 async function load(force){if(!S.L||force){S.L=await call('kmr_jw_load',{});$('#co').textContent=String(S.L.unit||'').replace('‑','-')+' · Job work in & out'}return S.L}
 async function route(){
   const go=TABS.includes(hashGo())?hashGo():'std';say('');
@@ -83,7 +86,7 @@ function balNow(){const b=(S.L.bal||[]).find(x=>x.supplier===S.sup&&x.part_code=
 function ent(){
   const L=S.L;
   if(!L.can_edit){$('#ent').innerHTML='<p class="mut">You can view job work but not enter it. Ask your administrator for editor access.</p>';return}
-  $('#ent').innerHTML=`<div class="ent"><div class="seg">${['out','in','opening','amend'].map(k=>`<button type="button" data-k="${k}">${k==='out'?'⬆ Sent':k==='in'?'⬇ Received':k==='opening'?'Opening':'Amend'}</button>`).join('')}</div>
+  $('#ent').innerHTML=`<div class="ent"><div class="seg">${(MOB?['out','in']:['out','in','opening','amend']).map(k=>`<button type="button" data-k="${k}">${k==='out'?'⬆ Sent':k==='in'?'⬇ Received':k==='opening'?'Opening':'Amend'}</button>`).join('')}</div>
   <label class="l">Supplier</label><div id="spick" class="pick hide"></div><div id="ssr"><input id="sq" type="search" placeholder="Type to search supplier…" autocomplete="off" enterkeyhint="search"><div class="lst" id="slst"></div></div>
   <label class="l">Part</label><div id="ppick" class="pick hide"></div><div id="psr"><input id="pq" type="search" placeholder="Type part number or name…" autocomplete="off" enterkeyhint="search"><div class="lst" id="plst"></div></div>
   <label class="l">Process at supplier</label><input id="proc" list="pdl" placeholder="e.g. Plating" autocomplete="off"><datalist id="pdl"></datalist><div class="chips" id="pch"></div>
