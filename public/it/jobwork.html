@@ -38,15 +38,16 @@ input.big{font-size:24px;font-weight:700;text-align:right}
 .tr{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}.del{border:1px solid var(--r);color:var(--r);background:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;flex:none;align-self:center}
 .back{position:fixed;left:12px;bottom:12px;z-index:6}
 @media(max-width:640px){.panel{padding:12px;border-radius:0 0 12px 12px}main{padding:0 8px}.tabs{padding:8px 8px 0}}
+.mg td.d{min-width:52px;text-align:right;line-height:1.15;font-size:12px}.mg .o{color:#ea580c;font-weight:700}.mg .i{color:#16a34a;font-weight:700}.mg .rj{color:#dc2626}.mg .sk{position:sticky;left:0;z-index:1;background:var(--card)}.mg th.sk{z-index:3;background:var(--bg)}.mg tr.sel td{background:#e0f2fe;color:#000}.box{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}.frm{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}
 </style></head><body>
 <header><span class="clogo" id="clogo" hidden></span><div><h1>Job Work In &amp; Out</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span></header>
-<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="ent" href="#go=ent">Entry (sent / received)</a><a class="tab" data-t="bal" href="#go=bal">At supplier</a><a class="tab" data-t="reg" href="#go=reg">Register</a><a class="tab" data-t="erp" href="#go=erp">From ERP challans</a><a class="tab" data-t="log" href="#go=log">Log</a></div>
+<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="ent" href="#go=ent">Entry (sent / received)</a><a class="tab" data-t="month" href="#go=month">In &amp; Out (month)</a><a class="tab" data-t="bal" href="#go=bal">At supplier</a><a class="tab" data-t="reg" href="#go=reg">Register</a><a class="tab" data-t="erp" href="#go=erp">From ERP challans</a><a class="tab" data-t="log" href="#go=log">Log</a></div>
 <main><div class="panel"><div id="msg"></div>
-<section id="std"></section><section id="dash" class="hide"></section><section id="ent" class="hide"></section><section id="bal" class="hide"></section><section id="reg" class="hide"></section><section id="erp" class="hide"></section><section id="log" class="hide"></section></div></main>
+<section id="std"></section><section id="dash" class="hide"></section><section id="ent" class="hide"></section><section id="month" class="hide"></section><section id="bal" class="hide"></section><section id="reg" class="hide"></section><section id="erp" class="hide"></section><section id="log" class="hide"></section></div></main>
 <div class="savebar hide" id="sb"><button type="button" class="btn" id="go">Save sent</button></div>
 <script src="/it/kmr-lock.js"></script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/kmr-mobile.js"></script>
 <script>
-const {$,esc,say,call}=QP,APP='jwk',TABS=['std','dash','ent','bal','reg','erp','log'];
+const {$,esc,say,call}=QP,APP='jwk',TABS=['std','dash','ent','month','bal','reg','erp','log'];
 const S={L:null,kind:'out',sup:'',part:'',partName:'',proc:'',qs:'',qp:'',erp:null};
 const n=(v)=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:3});
 const ist=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
@@ -61,7 +62,7 @@ async function route(){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===go));
   TABS.forEach(s=>$('#'+s).classList.toggle('hide',s!==go));$('#sb').classList.add('hide');
   if(go==='std'){KMRStd.draw($('#std'),APP);return}
-  try{await load();({dash,ent,bal,reg,erp,log})[go]()}catch(e){say(e.message)}
+  try{await load();({dash,ent,month,bal,reg,erp,log})[go]()}catch(e){say(e.message)}
 }
 /* ---------- dashboard ---------- */
 async function dash(){
@@ -133,6 +134,33 @@ async function save(){
     say(`Saved. Now at ${S.sup}: ${n(r.balance)}.`,true);await load(true);resetForm();await today()}catch(x){say(x.message)}
   $('#go').disabled=false;
 }
+/* ---------- month in / out (like Raw material Daily stock) ---------- */
+S.mon=S.mon||ist().slice(0,7);S.msup='';S.mrow=null;S.medit=null;
+async function month(){
+  const M=await call('kmr_jw_month',{p_month:S.mon}),[y,mo]=S.mon.split('-').map(Number),nd=new Date(y,mo,0).getDate(),days=Array.from({length:nd},(_,i)=>`${S.mon}-${String(i+1).padStart(2,'0')}`);
+  S.M=M;const sups=[...new Set(M.rows.map(r=>r.supplier))].sort(),rows=M.rows.filter(r=>!S.msup||r.supplier===S.msup),key=(r)=>r.supplier+'|'+r.part_code+'|'+r.process;
+  const cell=(x)=>{if(!x)return'<td class="d mut">·</td>';const o=+x.out||0,i=+x.in||0,r=+x.rej||0,a=+x.adj||0;return`<td class="d">${o?`<span class="o">+${n(o)}</span>`:''}${o&&(i||r)?'<br>':''}${i?`<span class="i">−${n(i)}</span>`:''}${r?`<br><span class="rj">rej ${n(r)}</span>`:''}${a?`<br><span class="mut">adj ${a>0?'+':''}${n(a)}</span>`:''}</td>`};
+  $('#month').innerHTML=`<div class="row"><b>${esc(String(M.unit||'').replace('‑','-'))} · Job work in &amp; out</b><input id="mm" type="month" value="${S.mon}" style="max-width:170px"><select id="ms" style="max-width:320px"><option value="">All suppliers (${sups.length})</option>${sups.map(x=>`<option ${x===S.msup?'selected':''}>${esc(x)}</option>`).join('')}</select><span class="grow"></span><a class="btn o s" href="#go=ent">Mobile entry screen</a><button class="btn o s" id="mx">Download Excel</button></div>
+  <p class="mut" style="font-size:13px;margin:0 0 8px">Orange = sent to the supplier, green = received back OK, red = rejected. Opening = balance at the supplier at the start of the month; Closing = opening + sent − received OK − rejected ± amendments. Click a line to see, edit or delete its entries.</p>
+  <div class="sc"><table class="mg"><thead><tr><th class="sk">Sl no</th><th class="sk" style="left:52px">Supplier / Part / Process</th><th>Unit</th><th class="n">Opening</th>${days.map(x=>`<th class="n">${x.slice(8)}<br><span style="font-weight:400">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(x+'T00:00:00').getDay()]}</span></th>`).join('')}<th class="n">Sent</th><th class="n">Recd OK</th><th class="n">Rejected</th><th class="n">Closing</th><th class="n">Balance now</th></tr></thead><tbody>
+  ${rows.length?rows.map((r,i)=>{const by={};(r.days||[]).forEach(x=>by[String(x.d).slice(0,10)]=x);const cl=+r.opening+ +r.sent-+r.recd-+r.rej+ +r.adj;const k=key(r);return`<tr data-mr="${esc(k)}" class="${S.mrow===k?'sel':''}" style="cursor:pointer"><td class="sk">${i+1}</td><td class="sk" style="left:52px;min-width:220px"><b>${esc(r.supplier)}</b><br>${esc(r.part_code)}${r.part_name?' <span class="mut">'+esc(r.part_name)+'</span>':''}${r.process?'<br><span class="mut">'+esc(r.process)+'</span>':''}</td><td>${esc(r.uom)}</td><td class="n">${n(r.opening)}</td>${days.map(d=>cell(by[d])).join('')}<td class="n o">${n(r.sent)}</td><td class="n i">${n(r.recd)}</td><td class="n rj">${n(r.rej)}</td><td class="n"><b>${n(cl)}</b></td><td class="n"><b class="${+r.current<0?'neg':''}">${n(r.current)}</b></td></tr>`}).join(''):`<tr><td colspan="${days.length+9}" class="mut">Nothing in this month. Enter opening balances and sent / received in Entry.</td></tr>`}
+  </tbody></table></div><div id="mdet"></div>`;
+  $('#mm').onchange=()=>{S.mon=$('#mm').value||ist().slice(0,7);S.mrow=null;month()};$('#ms').onchange=()=>{S.msup=$('#ms').value;month()};
+  $('#mx').onclick=()=>xls('Job work in and out '+S.mon,['Sl no','Supplier','Part','Part name','Process','Unit','Opening',...days.map(d=>d.slice(8)),'Sent','Received OK','Rejected','Closing','Balance now'],rows.map((r,i)=>{const by={};(r.days||[]).forEach(x=>by[String(x.d).slice(0,10)]=x);return[i+1,r.supplier,r.part_code,r.part_name||'',r.process||'',r.uom,r.opening,...days.map(d=>{const x=by[d];if(!x)return'';const p=[];if(+x.out)p.push('+'+x.out);if(+x.in)p.push('-'+x.in);if(+x.rej)p.push('rej '+x.rej);return p.join(' ')}),r.sent,r.recd,r.rej,+r.opening+ +r.sent-+r.recd-+r.rej+ +r.adj,r.current]}));
+  await mdetail();
+}
+async function mdetail(){
+  const box=$('#mdet');if(!box)return;if(!S.mrow){box.innerHTML='';return}
+  const [sup,part,proc]=S.mrow.split('|'),[y,mo]=S.mon.split('-').map(Number),to=`${S.mon}-${String(new Date(y,mo,0).getDate()).padStart(2,'0')}`;
+  const T=(await call('kmr_jw_txns',{p_from:S.mon+'-01',p_to:to,p_supplier:sup})).filter(t=>t.part_code===part&&(t.process||'')===proc);S.mtx=T;
+  const can=S.M.can_edit,e=S.medit;
+  box.innerHTML=`<div class="box"><div class="row" style="margin:0 0 8px"><h3 style="margin:0;font-size:15px">${esc(sup)} · ${esc(part)}${proc?' · '+esc(proc):''} — entries in ${esc(S.mon)}</h3><span class="grow"></span>${can?`<a class="btn s" href="#go=ent">+ New entry</a>`:''}</div>
+  ${e?`<div class="frm" style="margin-bottom:10px"><div><label class="l">Date</label><input id="me_d" type="date" max="${ist()}" value="${String(e.txn_date).slice(0,10)}"></div><div><label class="l">${e.kind==='in'?'Received OK':e.kind==='amend'?'Correction (+/−)':'Quantity'}</label><input id="me_q" type="number" step="any" value="${e.qty}"></div>${e.kind==='in'?`<div><label class="l">Rejected</label><input id="me_r" type="number" step="any" min="0" value="${e.rej_qty}"></div>`:''}<div><label class="l">DC / GRN no.</label><input id="me_f" value="${esc(e.ref||'')}"></div><div><label class="l">Remarks</label><input id="me_m" value="${esc(e.remarks||'')}"></div><div><button class="btn" id="me_s">Save changes</button> <button class="btn o" id="me_c">Cancel</button></div></div>`:''}
+  ${T.length?tbl(['Sl no','Date','Type','Qty','Rejected','Unit','DC / GRN no.','Remarks','Entered by',''],T.map((x,i)=>[i+1,dd(x.txn_date),`<span class="chip k-${x.kind}">${KN[x.kind]}</span>`,n(x.qty),+x.rej_qty?n(x.rej_qty):'',esc(x.uom),esc(x.ref||'')+(x.erp_ref?' <span class="mut">(ERP)</span>':''),esc(x.remarks||''),esc(String(x.created_by||'').split('@')[0]),can?`<button class="btn o s" data-me="${x.id}">Edit</button> <button class="del" data-del="${x.id}">Delete</button>`:'']),[3,4]):'<p class="mut">No entries for this line in this month.</p>'}</div>`;
+  if(e){$('#me_c').onclick=()=>{S.medit=null;mdetail()};$('#me_s').onclick=async()=>{const why=await KMRDlg.ask('Reason for the change (required):','');if(why===null||why.trim().length<3){say('A reason is required. Nothing was changed.');return}
+    try{await call('kmr_jw_update',{p_id:e.id,p:{txn_date:$('#me_d').value,qty:$('#me_q').value,rej_qty:$('#me_r')?$('#me_r').value:'0',ref:$('#me_f').value,remarks:$('#me_m').value},p_reason:why.trim()});S.medit=null;say('Changed. The change is kept in the log.',true);await load(true);await month()}catch(x){say(x.message)}}}
+}
+
 /* ---------- balance at supplier ---------- */
 function bal(){
   const B=(S.L.bal||[]).filter(b=>+b.balance!==0),sp=[...new Set(B.map(b=>b.supplier))].sort();
@@ -176,6 +204,8 @@ document.addEventListener('click',async e=>{
   if(e.target.closest('[data-chp]')){S.part='';S.partName='';state();lists();return}
   const pc=e.target.closest('[data-pc]');if(pc){$('#proc').value=pc.dataset.pc;S.proc=pc.dataset.pc;state();return}
   if(e.target.id==='go'){save();return}
+  const mr=e.target.closest('[data-mr]');if(mr){S.mrow=S.mrow===mr.dataset.mr?null:mr.dataset.mr;S.medit=null;document.querySelectorAll('[data-mr]').forEach(t=>t.classList.toggle('sel',t.dataset.mr===S.mrow));await mdetail();if(S.mrow)$('#mdet').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+  const me=e.target.closest('[data-me]');if(me){S.medit=(S.mtx||[]).find(t=>t.id===me.dataset.me)||null;await mdetail();return}
   const ea=e.target.closest('[data-ea]');if(ea){const x=S.erp[+ea.dataset.ea];ea.disabled=true;try{const r=await call('kmr_jw_save',{p:{kind:x.kind,supplier:x.supplier,part_code:x.part_code,part_name:x.part_name,process:$('#ep').value.trim(),qty:x.qty,rej_qty:x.rej_qty,uom:x.uom,ref:x.ref,txn_date:x.date,erp_ref:x.erp_ref,remarks:'From ERP'}});say(`Added. Now at ${x.supplier}: ${n(r.balance)}.`,true);await load(true);ea.closest('tr').remove()}catch(er){say(er.message);ea.disabled=false}return}
   const d=e.target.closest('[data-del]');if(d){
     if(!await KMRDlg.yes('DELETE this entry?\nThe balance at the supplier will change.'))return;
