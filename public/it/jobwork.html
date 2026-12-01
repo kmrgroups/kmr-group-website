@@ -181,10 +181,10 @@ async function reg(){
 }
 /* ---------- ERP challans ---------- */
 async function erp(){
-  $('#erp').innerHTML=`<div class="guide">Job-work delivery challans (sent) and challan returns (received) made in the ERP. Press <b>Add</b> to put a line into the job work register; a line can be added only once. Choose the process before adding.</div>
+  $('#erp').innerHTML=`<div class="guide">Job-work delivery challans (DC, sent) and goods receipt notes (GRN, received) made in the ERP after the opening stock date — parts only (tools, dies, gauges, bins and consumables are left out). Press <b>Add</b> to put a line into the job work register; a line can be added only once. The process comes from the DC; type one here only to change it.</div>
   <div class="row"><select id="ed" style="max-width:200px"><option value="7">Last 7 days</option><option value="15">Last 15 days</option><option value="30">Last 30 days</option><option value="60">Last 60 days</option></select><input id="ep" list="pdl2" placeholder="Process for added lines (e.g. Plating)" style="max-width:280px"><datalist id="pdl2">${[...new Set([...(S.L.processes||[]),...PROC])].map(p=>`<option value="${esc(p)}">`).join('')}</datalist><span class="grow"></span></div><div id="etb" class="mut">Loading…</div>`;
   const go=async()=>{const R=await call('kmr_jw_erp',{p_days:+$('#ed').value});S.erp=R;
-    $('#etb').innerHTML=R.length?tbl(['Sl no','Date','Type','DC / GRN no.','Supplier','Part','Qty','Rejected','Unit',''],R.map((x,i)=>[i+1,dd(x.date),`<span class="chip k-${x.kind}">${KN[x.kind]}</span>`,esc(x.ref),esc(x.supplier),esc(x.part_code)+(x.part_name&&x.part_name!==x.part_code?'<br><span class="mut">'+esc(x.part_name)+'</span>':''),n(x.qty),+x.rej_qty?n(x.rej_qty):'',esc(x.uom),S.L.can_edit?`<button class="btn s" data-ea="${i}">Add</button>`:'']),[6,7]):'<p class="mut">No ERP job-work challans waiting in these days.</p>'};
+    $('#etb').innerHTML=R.length?tbl(['Sl no','Date','Type','DC / GRN no.','Supplier name','Part code','Part name','Process name','Qty','Rejected','Unit',''],R.map((x,i)=>[i+1,dd(x.date),`<span class="chip k-${x.kind}">${KN[x.kind]}</span>`,esc(x.ref),esc(x.supplier),esc(x.part_code),esc(x.part_name||''),esc(x.process||'—'),n(x.qty),+x.rej_qty?n(x.rej_qty):'',esc(x.uom),S.L.can_edit?`<button class="btn s" data-ea="${i}">Add</button>`:'']),[8,9]):'<p class="mut">No ERP job-work challans waiting in these days.</p>'};
   $('#ed').onchange=go;await go();
 }
 /* ---------- log ---------- */
@@ -206,7 +206,7 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='go'){save();return}
   const mr=e.target.closest('[data-mr]');if(mr){S.mrow=S.mrow===mr.dataset.mr?null:mr.dataset.mr;S.medit=null;document.querySelectorAll('[data-mr]').forEach(t=>t.classList.toggle('sel',t.dataset.mr===S.mrow));await mdetail();if(S.mrow)$('#mdet').scrollIntoView({behavior:'smooth',block:'nearest'});return}
   const me=e.target.closest('[data-me]');if(me){S.medit=(S.mtx||[]).find(t=>t.id===me.dataset.me)||null;await mdetail();return}
-  const ea=e.target.closest('[data-ea]');if(ea){const x=S.erp[+ea.dataset.ea];ea.disabled=true;try{const r=await call('kmr_jw_save',{p:{kind:x.kind,supplier:x.supplier,part_code:x.part_code,part_name:x.part_name,process:$('#ep').value.trim(),qty:x.qty,rej_qty:x.rej_qty,uom:x.uom,ref:x.ref,txn_date:x.date,erp_ref:x.erp_ref,remarks:'From ERP'}});say(`Added. Now at ${x.supplier}: ${n(r.balance)}.`,true);await load(true);ea.closest('tr').remove()}catch(er){say(er.message);ea.disabled=false}return}
+  const ea=e.target.closest('[data-ea]');if(ea){const x=S.erp[+ea.dataset.ea];ea.disabled=true;try{const r=await call('kmr_jw_save',{p:{kind:x.kind,supplier:x.supplier,part_code:x.part_code,part_name:x.part_name,process:$('#ep').value.trim()||x.process||'',qty:x.qty,rej_qty:x.rej_qty,uom:x.uom,ref:x.ref,txn_date:x.date,erp_ref:x.erp_ref,remarks:'From ERP'}});say(`Added. Now at ${x.supplier}: ${n(r.balance)}.`,true);await load(true);ea.closest('tr').remove()}catch(er){say(er.message);ea.disabled=false}return}
   const d=e.target.closest('[data-del]');if(d){
     if(!await KMRDlg.yes('DELETE this entry?\nThe balance at the supplier will change.'))return;
     if(!await KMRDlg.yes('FINAL WARNING: are you really sure?\nThe deletion is kept in the log with your name, date and time and cannot be undone.'))return;
