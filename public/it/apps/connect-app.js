@@ -61,6 +61,13 @@
   }
   const sessTable = (rows) => `<table><thead><tr><th>S.No</th><th>Device</th><th>Worked by</th><th>Started</th><th>Time</th><th>Note</th></tr></thead><tbody>${rows.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.device_name || "")}</td><td>${esc(s.started_by)}</td><td>${dt(s.started_at)}</td><td>${s.ended_at ? dur(s.started_at, s.ended_at) : '<span class="chip a">open</span>'}</td><td>${esc(s.note || "")}</td></tr>`).join("")}</tbody></table>`;
 
+  /* invitation mails: every attendee gets an invitation, an "updated" mail when date/time/place/link changes, and "cancelled" when the meeting is deleted */
+  async function invite(id, cancel) {
+    if (DEMO) return { sent: 0 };
+    try { const ss = await QP.sb.auth.getSession(), tk = ss && ss.data && ss.data.session && ss.data.session.access_token;
+      const r = await fetch("/it/console/api/connect/invite", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (tk || "") }, body: JSON.stringify({ slug: QP.slug, meeting_id: id, cancel: !!cancel }) });
+      return await r.json(); } catch (e) { return { ok: false, error: e.message }; }
+  }
   /* ================= meetings list + form ================= */
   function drawList() {
     const M = S.load.meetings;
@@ -79,6 +86,7 @@
       <div><label class="lbl">Where</label><select id="f_p"><option value="kmr">KMR video room (free, inside this app)</option><option value="teams">Microsoft Teams link</option><option value="meet">Google Meet link</option></select></div>
       <div id="f_uw" class="hide"><label class="lbl">Meeting link (paste it here)</label><input id="f_u" value="${esc(m && m.ext_url || "")}" placeholder="https://…"><div class="note"><a id="f_mk" target="_blank" rel="noopener">Create a new meeting</a>, then copy its link and paste it above.</div></div>
       <div style="grid-column:1/-1"><label class="lbl">Who should attend</label><div>${ppl.map((p) => `<label class="pill"><input type="checkbox" class="f_a" value="${esc(p.email)}" ${sel.has(p.email) ? "checked" : ""} style="width:auto"> ${esc(p.email)}</label>`).join("") || '<span class="mut">No company users yet.</span>'}</div></div>
+      <div style="grid-column:1/-1"><label class="lbl">Other people (e-mail ids, separated by comma)</label><input id="f_x" value="${esc((m && m.attendees || []).map((a) => a.email).filter((e) => !ppl.some((p) => p.email === e)).join(", "))}" placeholder="e.g. supplier@abc.com, customer@xyz.com"><div class="note">Everyone ticked above and typed here gets an invitation mail with the date, time and the join link.${"" }</div></div>
       <div style="grid-column:1/-1"><label class="lbl">Agenda (optional)</label><textarea id="f_g" rows="3">${esc(m && m.agenda || "")}</textarea></div></div>
       <div class="row" style="margin-top:12px"><button class="btn" id="f_s">Save</button><button class="btn o" id="f_c">Cancel</button></div>`);
     if (m) $("#f_p").value = m.provider;
@@ -86,9 +94,13 @@
     $("#f_p").onchange = sync; sync(); $("#f_c").onclick = closeM;
     $("#f_s").onclick = async () => {
       try {
-        const att = [...document.querySelectorAll(".f_a:checked")].map((x) => ({ email: x.value }));
+        const ext = V("f_x").split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean), bad = ext.filter((x) => !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x));
+        if (bad.length) { alert("Check these e-mail ids: " + bad.join(", ")); return; }
+        const att = [...new Set([...document.querySelectorAll(".f_a:checked")].map((x) => x.value).concat(ext))].map((e) => ({ email: e }));
         const r = await call("kmr_cn_meeting_save", { p: { id: m && m.id, title: V("f_t"), scheduled_at: new Date(V("f_d")).toISOString(), language: V("f_l"), provider: V("f_p"), ext_url: V("f_u"), attendees: att, agenda: V("f_g") } });
-        closeM(); say("Saved " + r.meeting_no, true); go("go=meet&m=" + r.id);
+        closeM(); say("Saved " + r.meeting_no + " · sending invitation mails…", true);
+        const iv = await invite(r.id); say(iv && iv.ok ? `Saved ${r.meeting_no}` + (iv.sent ? ` · invitation mail sent to ${iv.sent} ${iv.sent === 1 ? "person" : "people"}` : "") + (iv.failed ? ` · ${iv.failed} mail(s) could not be sent` : "") : `Saved ${r.meeting_no} · mails not sent: ${(iv && iv.error) || "server did not answer"}`, !!(iv && iv.ok && !iv.failed));
+        go("go=meet&m=" + r.id);
       } catch (e) { alert(e.message); }
     };
   }
@@ -110,7 +122,7 @@
       <div id="tr"></div>
       <div id="rc"></div>`;
     const b = $("#me"); if (b) b.onclick = () => meetForm(m);
-    const x = $("#mx"); if (x) x.onclick = async () => { if (!confirm("Delete this meeting from the list?")) return; try { await call("kmr_cn_meeting_void", { p_id: m.id }); go("go=meet"); } catch (e) { alert(e.message); } };
+    const x = $("#mx"); if (x) x.onclick = async () => { if (!confirm("Delete this meeting from the list?")) return; if (!confirm("Are you sure? Everyone invited gets a cancellation mail.")) return; try { await call("kmr_cn_meeting_void", { p_id: m.id }); await invite(m.id, true); go("go=meet"); } catch (e) { alert(e.message); } };
     const j = $("#mj"); if (j) j.onclick = () => (m.provider === "kmr" ? joinRoom() : startExt());
     if (S.room) drawRoomUI(); else if (S.ext) drawExtUI();
     drawTranscript(); drawRecs();
