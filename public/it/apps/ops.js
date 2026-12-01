@@ -347,8 +347,8 @@
           const q = qrcode(0, "M"); q.addData(url); q.make(); const n = q.getModuleCount(), S = 40, c = S / n, qx = x + 4.5, qy = y + (H - S) / 2;
           doc.setFillColor(0, 0, 0); for (let rr = 0; rr < n; rr++) for (let cc = 0; cc < n; cc++) if (q.isDark(rr, cc)) doc.rect(qx + cc * c, qy + rr * c, c + 0.02, c + 0.02, "F");
           const tx = x + 48, tw = W - 48 - 4;
-          const dy = logo ? 6.5 : 0; if (logo) { const lh = Math.min(7, tw / logo.r), lw = lh * logo.r; try { doc.addImage(logo.src, "PNG", tx, y + 3, lw, lh); } catch (e) { /* logo not usable */ } }
-          doc.setTextColor(14, 116, 144); doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); doc.text(doc.splitTextToSize(A(unit ? unit + " | " + company : company), tw)[0] || "", tx, y + 7.5 + dy);
+          const dy = logo ? 8.5 : 0; if (logo) { const lh = Math.min(9.5, tw / logo.r), lw = lh * logo.r; try { doc.addImage(logo.src, "PNG", tx, y + 3, lw, lh); } catch (e) { /* logo not usable */ } }
+          doc.setTextColor(14, 116, 144); doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); doc.text(doc.splitTextToSize(A(logo ? unit || company : unit ? unit + " | " + company : company), tw)[0] || "", tx, y + 7.5 + dy);
           doc.setTextColor(100); doc.setFont("helvetica", "normal"); doc.setFontSize(6); doc.text("ASSET NO.", tx, y + 13 + dy * 0.8);
           doc.setTextColor(0); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text(A(d.asset_no), tx, y + 18.5 + dy * 0.7, { maxWidth: tw });
           doc.setTextColor(100); doc.setFont("helvetica", "normal"); doc.setFontSize(6); doc.text((kindName + " code").toUpperCase(), tx, y + 24 + dy * 0.5);
