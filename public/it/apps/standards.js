@@ -241,6 +241,8 @@ tlp:[
 ['IATF','8.5.1.1','Control plan','Tools of every operation are read from the Control Plan in Process Documents and linked to the Operations Master, so the tool plan follows the released control plan.'],
 ['VDA','P6','Process / service - resources','Tool availability and life monitoring support the resources element of the process audit.']],
 idl:[
+['ISO','7.5.3','Control of documented information / identification','Every machine and equipment has a unique asset number with a QR card; scanning it records the stopped machine with date, time and user, and the running-again time, in a log that cannot be changed.'],
+['IATF','8.5.1.5','Total productive maintenance','Stopped machines are reported to Telegram the moment the scan list is saved (total, stopped, running and the list), so maintenance can react at once.'],
 ['ISO','7.1.3','Infrastructure','Every machine is accounted for in every shift: idle machines are recorded with the reason, the rest are counted as running, so the use of process equipment is known.'],
 ['IATF','8.5.1.5','Total productive maintenance','Idle time from breakdowns and maintenance is separated from other reasons and summed by machine, giving the availability input for TPM objectives.'],
 ['IATF','6.3.2.1','Contingency plans','Idle hours by reason (power, material, manpower, utilities) show which interruptions recur and need a contingency plan.'],
