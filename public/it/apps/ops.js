@@ -385,6 +385,7 @@
       const okIds = (() => { try { return new Set(JSON.parse(localStorage.getItem("kmr-dup-ok-" + ctx.slug) || "[]")); } catch (e) { return new Set(); } })(), dups = kind === "machines" ? this.dupGroups(rows).filter((g) => !g.rows.every((r) => okIds.has(r.id))) : [], dupIds = new Set(); dups.forEach((g) => g.rows.forEach((r) => dupIds.add(r.id)));
       const dupWhy = (r) => { const s = new Set(); dups.forEach((g) => { if (g.rows.includes(r)) (g.why.get(r.id) || []).forEach((w) => s.add(w)); }); return [...s].join(", "); };
       const shown = [["code", K.code], ...(K.kind === "machines" || K.kind === "assets" ? [["asset_no", "Asset no."]] : []), ["name", K.name], ...K.fields.filter((f) => f.k !== "asset_no").slice(0, K.kind === "machines" ? 5 : 4).map((f) => [f.k, f.l])];
+      const QRK = K.kind === "machines" || K.kind === "assets", qsel = new Set(); let shownRows = rows;
       ctx.main.innerHTML = `<p><button class="btn ghost" id="opsBack" style="height:36px">← Operations Master</button></p>
         <h1>${K.icon} ${esc(K.label)}</h1><p class="sub">${rows.length} records</p>
         ${note ? `<div class="card" style="border-color:#1E7B4A;background:#E7F8EF;margin-bottom:12px">${note}</div>` : ""}
@@ -393,26 +394,29 @@
           <input id="opsQ" placeholder="Search…" style="height:42px;border-radius:12px;border:1px solid #D3DBE6;padding:0 14px;min-width:240px;flex:1">
           ${K.kind === "parts" && window.KMRDrawings ? `<button class="btn ghost" id="opsDrawLib" style="height:42px">📐 Drawing library</button>` : ""}${edit ? `<button class="btn" id="opsAdd" style="height:42px">+ Add</button><label class="btn ghost" style="height:42px;cursor:pointer">Import CSV<input type="file" id="opsImp" accept=".csv,text/csv" hidden></label>` : ""}
           ${edit && K.std ? `<button class="btn ghost" id="opsStd" style="height:42px">Add standard ${esc(K.label.toLowerCase())}</button>` : ""}
-          <button class="btn ghost" id="opsExp" style="height:42px">Export CSV</button>${K.kind === "machines" || K.kind === "assets" ? `<button class="btn ghost" id="opsQR" style="height:42px" title="Pocket-size cards (85.6 × 54 mm, 10 per A4 page): QR code, asset no., machine code and name. Scanning the QR code opens this machine in the Idle Machines app.">🔳 Download all QR cards (PDF)</button>` : ""}
+          <button class="btn ghost" id="opsExp" style="height:42px">Export CSV</button>${K.kind === "machines" || K.kind === "assets" ? `<button class="btn ghost" id="opsQR" style="height:42px" title="Pocket-size cards (85.6 × 54 mm, 10 per A4 page): QR code, asset no., machine code and name. Scanning the QR code opens this machine in the Idle Machines app.">🔳 Download all QR cards (PDF)</button><button class="btn ghost" id="opsQRs" style="height:42px" disabled title="Tick the machines in the list (first column), then press this to make QR cards only for them">🔳 QR cards of ticked (0)</button>` : ""}
           ${ctx.role === "admin" && ctx.dev ? `<span style="flex:1"></span>${rows.some((r) => r.sample)
             ? `<button class="btn ghost" id="opsKFlush" style="height:42px;color:#B00E28">Flush sample ${esc(K.label.toLowerCase())} (${rows.filter((r) => r.sample).length})</button>`
             : ctx.sampleOk === false ? "" : `<button class="btn ghost" id="opsKLoad" style="height:42px">Load sample ${esc(K.label.toLowerCase())}</button>`}` : ""}
         </div>
         <div class="card" style="padding:0;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">
-          <thead><tr style="background:#F5F7FB;text-align:left">${shown.map((c) => `<th style="padding:10px 12px;white-space:nowrap">${esc(c[1])}</th>`).join("")}${K.file ? '<th style="padding:10px 12px">File</th>' : ""}${K.kind === "parts" && window.KMRDrawings ? '<th style="padding:10px 12px">Drawings</th>' : ""}<th></th></tr></thead>
+          <thead><tr style="background:#F5F7FB;text-align:left">${QRK ? `<th style="padding:10px 8px;width:34px" title="Tick machines to make QR cards only for them"><input type="checkbox" id="qrAll" style="width:18px;height:18px"></th>` : ""}${shown.map((c) => `<th style="padding:10px 12px;white-space:nowrap">${esc(c[1])}</th>`).join("")}${K.file ? '<th style="padding:10px 12px">File</th>' : ""}${K.kind === "parts" && window.KMRDrawings ? '<th style="padding:10px 12px">Drawings</th>' : ""}<th></th></tr></thead>
           <tbody id="opsBody"></tbody></table></div>`;
       const body = ctx.main.querySelector("#opsBody");
       const cname = {};
       if (K.fields.some((f) => f.k === "customer") && K.kind !== "customers") { const cr = await ctx.sb.rpc("kmr_ops_list", { p_slug: ctx.slug, p_kind: "customers" }); const cl = Array.isArray(cr.data) ? cr.data : ((cr.data && cr.data.records) || []); cl.forEach((x) => { cname[x.code] = x.name; }); }
       const val = (r, k) => (k === "code" ? r.code : k === "name" ? r.name : k === "customer" ? (cname[(r.data || {}).customer] || (r.data || {}).customer) : (r.data || {})[k]);
       let dcount = {}; if (K.kind === "parts" && window.KMRDrawings) { try { dcount = await KMRDrawings.counts({ sb: ctx.sb, slug: ctx.slug }); } catch (e) { /* no access */ } }
+      const qsUpd = () => { const b = ctx.main.querySelector("#opsQRs"), a = ctx.main.querySelector("#qrAll"); if (b) { b.textContent = `🔳 QR cards of ticked (${qsel.size})`; b.disabled = !qsel.size; } if (a) { const n = shownRows.filter((r) => qsel.has(r.id)).length; a.checked = n > 0 && n === shownRows.length; a.indeterminate = n > 0 && n < shownRows.length; } };
       const draw = (q) => {
         const f = rows.filter((r) => !q || JSON.stringify([r.code, r.name, r.data, val(r, "customer")]).toLowerCase().includes(q.toLowerCase()));
-        body.innerHTML = f.map((r) => `<tr style="border-top:1px solid var(--line)${r.active === false ? ";opacity:.5" : ""}${dupIds.has(r.id) ? ";background:#FFF1CC" : ""}">${shown.map((c) => `<td style="padding:9px 12px">${c[0] === "code" ? `<b>${esc(val(r, c[0]))}</b>${r.sample ? ' <span class="pill">Sample</span>' : ""}${dupIds.has(r.id) ? ' <span class="pill" style="background:#D97706;color:#fff">Duplicate?</span>' : ""}` : esc(val(r, c[0]) ?? "")}</td>`).join("")}
+        shownRows = f; body.innerHTML = f.map((r) => `<tr style="border-top:1px solid var(--line)${r.active === false ? ";opacity:.5" : ""}${dupIds.has(r.id) ? ";background:#FFF1CC" : ""}">${QRK ? `<td style="padding:9px 8px"><input type="checkbox" data-qs="${r.id}" ${qsel.has(r.id) ? "checked" : ""} style="width:18px;height:18px"></td>` : ""}${shown.map((c) => `<td style="padding:9px 12px">${c[0] === "code" ? `<b>${esc(val(r, c[0]))}</b>${r.sample ? ' <span class="pill">Sample</span>' : ""}${dupIds.has(r.id) ? ' <span class="pill" style="background:#D97706;color:#fff">Duplicate?</span>' : ""}` : esc(val(r, c[0]) ?? "")}</td>`).join("")}
           ${K.file ? `<td style="padding:9px 12px">${r.data && r.data.file_path ? `<button class="btn ghost" data-file="${esc(r.data.file_path)}" style="height:32px">Open</button>` : '<small style="color:var(--muted)">—</small>'}</td>` : ""}
           ${K.kind === "parts" && window.KMRDrawings ? `<td style="padding:9px 12px"><button class="btn ghost" data-dr="${r.id}" style="height:32px">📐 ${dcount[window.KMRDrawings.key(r.code)] || 0}</button></td>` : ""}
           <td style="padding:9px 12px;text-align:right"><button class="btn ghost" data-id="${r.id}" style="height:32px">${edit ? "Edit" : "View"}</button></td></tr>`).join("") || `<tr><td colspan="9" style="padding:18px;color:var(--muted)">${rows.length ? "No match." : "No records yet."}</td></tr>`;
         body.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => this.edit(ctx, K, rows.find((r) => r.id === b.dataset.id))));
+        body.querySelectorAll("[data-qs]").forEach((b) => (b.onchange = () => { if (b.checked) qsel.add(b.dataset.qs); else qsel.delete(b.dataset.qs); qsUpd(); }));
+        qsUpd();
         body.querySelectorAll("[data-dr]").forEach((b) => (b.onclick = () => this.edit(ctx, K, rows.find((r) => r.id === b.dataset.dr))));
         body.querySelectorAll("[data-file]").forEach((b) => (b.onclick = async () => { const s = await ctx.sb.storage.from("kmr-docs").createSignedUrl(b.dataset.file, 300); if (s.data) window.open(s.data.signedUrl, "_blank"); }));
       };
@@ -450,6 +454,10 @@
         this.list(ctx, K.kind, `<b>${add.length} standard ${esc(K.label.toLowerCase())} added.</b> Edit them to match your plant; every KMR app uses this list.`);
       };
       if (ctx.main.querySelector("#opsQR")) ctx.main.querySelector("#opsQR").onclick = (e) => this.qrCards(ctx, K, rows.filter((r) => r.active !== false), e.currentTarget);
+      if (ctx.main.querySelector("#opsQRs")) {
+        ctx.main.querySelector("#opsQRs").onclick = (e) => { const b = e.currentTarget, lab = b.textContent; this.qrCards(ctx, K, rows.filter((r) => qsel.has(r.id)), b).then(() => setTimeout(qsUpd, 2600)); };
+        ctx.main.querySelector("#qrAll").onchange = (e) => { shownRows.forEach((r) => (e.target.checked ? qsel.add(r.id) : qsel.delete(r.id))); body.querySelectorAll("[data-qs]").forEach((x) => (x.checked = qsel.has(x.dataset.qs))); qsUpd(); };
+      }
       ctx.main.querySelector("#opsExp").onclick = () => {
         const cs = cols(K); const lines = [cs.map((c) => csvCell(c[1])).join(",")].concat(rows.map((r) => cs.map((c) => csvCell(val(r, c[0]))).join(",")));
         const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv" })); a.download = `${K.kind}.csv`; a.click();
