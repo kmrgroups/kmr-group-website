@@ -361,14 +361,14 @@
         setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 2500);
       } catch (e) { alert(e.message || e); btn.textContent = old; btn.disabled = false; }
     },
-    /** machines that look like the same machine entered twice: same code ignoring spaces/dashes/case, same name, same asset no. or same serial no. */
+    /** machines that look like the same machine entered twice: same code ignoring spaces/dashes/case, same asset no. or same serial no. */
     dupGroups(rows) {
       const norm = (s) => String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]+/g, "");
       const live = rows.filter((r) => r.active !== false), par = new Map(), why = new Map();
       const find = (x) => { while (par.get(x) !== x) { par.set(x, par.get(par.get(x))); x = par.get(x); } return x; };
       live.forEach((r) => par.set(r.id, r.id));
       const link = (key, label) => { const m = new Map(); live.forEach((r) => { const k = key(r); if (!k) return; (m.get(k) || m.set(k, []).get(k)).push(r); }); m.forEach((g) => { if (g.length < 2) return; g.forEach((r) => { par.set(find(r.id), find(g[0].id)); const w = why.get(r.id) || new Set(); w.add(label); why.set(r.id, w); }); }); };
-      link((r) => norm(r.code), "same code"); link((r) => norm(r.name), "same name"); link((r) => norm((r.data || {}).asset_no), "same asset no."); link((r) => norm((r.data || {}).serial_no), "same serial no.");
+      link((r) => norm(r.code), "same code"); /* same name alone is not a duplicate: many different machines are simply called "CNC" or "Bench" */ link((r) => norm((r.data || {}).asset_no), "same asset no."); link((r) => norm((r.data || {}).serial_no), "same serial no.");
       const groups = new Map(); live.forEach((r) => { if (!why.has(r.id)) return; const k = find(r.id); (groups.get(k) || groups.set(k, []).get(k)).push(r); });
       return [...groups.values()].filter((g) => g.length > 1).map((g) => ({ rows: g, why: why }));
     },
