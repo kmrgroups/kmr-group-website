@@ -36,7 +36,7 @@ label.l{display:block;font-size:12px;font-weight:700;color:var(--mut);margin:10p
 .m .f{display:grid;grid-template-columns:1.6fr .7fr;gap:6px;margin:6px 0 0 32px}.m .f .rem{grid-column:span 2}@media(max-width:480px){.m .f{margin-left:0}}
 .m select,.m input:not([type=checkbox]){padding:8px;font-size:15px}
 .tag{font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px;background:#dcfce7;color:#166534;white-space:nowrap}.tag.ch{background:#fef3c7;color:#92400e}
-.savebar{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bg);border-top:1px solid var(--line)}
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:9000;box-shadow:0 -6px 16px -10px rgba(0,0,0,.25);padding:8px max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bg);border-top:1px solid var(--line)}
 .savebar .btn{width:100%;max-width:760px;display:block;margin:0 auto;padding:14px;font-size:17px}
 .del{border:1px solid var(--r);color:var(--r);background:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;flex:none}
 @media(max-width:640px){.panel{padding:12px;border-radius:0 0 12px 12px}main{padding:0 8px}.tabs{padding:8px 8px 0}}
@@ -197,6 +197,12 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.mn&&S.sel[t.dataset.mn]){S.sel[t.dataset.mn].mins=t.value;summ();return}
   if(t.dataset.rm&&S.sel[t.dataset.rm]){S.sel[t.dataset.rm].rem=t.value;summ();return}
 });
+/** keep the save bar just above the KMR footer (its back button is taller than the footer strip) */
+function placeBar(){const f=document.querySelector('.kmr-foot'),sb=$('#sb');let h=0;
+  if(f&&getComputedStyle(f).display!=='none'){const tops=[f,...f.querySelectorAll('*')].map(e=>e.getBoundingClientRect()).filter(r=>r.height>0).map(r=>r.top);if(tops.length)h=Math.max(0,Math.ceil(innerHeight-Math.min(...tops))+4)}
+  sb.style.bottom=h+'px';document.body.style.paddingBottom=(sb.classList.contains('hide')?h+20:h+sb.offsetHeight+20)+'px'}
+new MutationObserver(placeBar).observe(document.body,{childList:true});new MutationObserver(placeBar).observe($('#sb'),{attributes:true,attributeFilter:['class']});
+window.addEventListener('resize',placeBar);window.addEventListener('load',()=>{placeBar();setTimeout(placeBar,500)});
 window.addEventListener('hashchange',route);
 (async()=>{try{await QP.init(APP);if(!QP.ctx)return;await route()}catch(e){say(e.message)}})();
 </script><script src="/it/apps/back.js"></script><script src="/it/apps/kmr-present-link.js"></script></body></html>
