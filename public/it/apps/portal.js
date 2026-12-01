@@ -375,14 +375,14 @@
   const NT_ROWS = [
     ["mail", "digest", "Daily management report", "KPIs and dashboards of all apps", "08:20", [1, 2, 3, 4, 5, 6]],
     ["mail", "finance", "Finance report", "Sales, receivables, payables, cash (Profit & Loss admins only)", "09:00", [1, 2, 3, 4, 5, 6]],
-    ["telegram", "evening", "Evening unit report", "Customer schedule, raw material stock, work in progress (pictures)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
+    ["telegram", "evening", "Evening unit report", "Customer schedule, raw material stock, work in progress, job work, idle machines (pictures)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
     ["telegram", "sales", "Product wise sales report", "Day's invoices part by part with tax (picture)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
     ["whatsapp", "evening", "Evening unit report", "Same pictures, for people who have not linked Telegram", "09:30", [1, 2, 3, 4, 5, 6, 7]]];
   const NT_CH = { mail: ["Mail", "Sent to e-mail addresses."], telegram: ["Telegram", "Sent as pictures to people who linked Telegram and to the unit's Telegram group."], whatsapp: ["WhatsApp", "Sent as pictures to mobile numbers of people who have not linked Telegram."] };
   const NT_PARTS = {
     digest: DG_SECTIONS.map((x) => [x[0], x[2].split(" (")[0]]),
     finance: [["sales", "Sales value"], ["receivables", "Receivables (money to collect)"], ["payables", "Payables (money to pay)"], ["expenses", "Expenses against budget"], ["pnl", "Profit and loss"], ["cash", "Cash movement"]],
-    evening: [["customer", "Customer-wise schedule"], ["slug", "Material for forging slug"], ["rm", "Raw material stock"], ["wip", "Stage-wise stock (work in progress)"], ["jw", "Material at job-work suppliers"]] };
+    evening: [["customer", "Customer-wise schedule"], ["slug", "Material for forging slug"], ["rm", "Raw material stock"], ["wip", "Stage-wise stock (work in progress)"], ["jw", "Material at job-work suppliers"], ["idl", "Idle machines (yesterday, shift-wise)"]] };
   const NT_DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [7, "Sun"]];
   async function notifView() {
     setView("notif");
@@ -513,7 +513,7 @@
   }
 
   // ---- WhatsApp evening report: switch on / off, and for every person which units and which sheets they receive (company administrators map; unit administrators switch their unit) ----
-  const WA_SHEETS = [["dispatch", "Dispatch", "Sales value, invoices & dispatch status"], ["customer", "Customer", "Customer-wise schedule"], ["slug", "Slug", "Forging slug stock"], ["rm", "RM", "Daily raw material stock"], ["wip", "WIP", "Stage-wise stock"], ["jw", "Job work", "Material at job-work suppliers"]];
+  const WA_SHEETS = [["dispatch", "Dispatch", "Sales value, invoices & dispatch status"], ["customer", "Customer", "Customer-wise schedule"], ["slug", "Slug", "Forging slug stock"], ["rm", "RM", "Daily raw material stock"], ["wip", "WIP", "Stage-wise stock"], ["jw", "Job work", "Material at job-work suppliers"], ["idl", "Idle", "Idle machines, shift-wise"]];
   /* WhatsApp groups (any size): the company links its own report WhatsApp number once (gateway token, kept on the server only); then for this unit
      every WhatsApp group that number is in can be ticked for the daily unit report and/or the Product wise sales report. They go out with the Telegram reports. */
   async function wagView() {
