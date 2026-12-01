@@ -43,6 +43,7 @@ label.l{display:block;font-size:12px;font-weight:700;color:var(--mut);margin:10p
 .bd td.d{min-width:40px;text-align:center;font-size:12px;font-weight:800;padding:6px 3px}.bd td.d.x{background:#fee2e2;color:#991b1b}.bd td.d.x2{background:#fca5a5;color:#7f1d1d}.bd td.d.x3{background:#dc2626;color:#fff}
 .bd .sk{position:sticky;left:0;z-index:1;background:var(--card)}.bd th.sk{z-index:3;background:var(--bg)}
 @media(prefers-color-scheme:dark){.bd td.d.x{background:#3b1d22;color:#fecaca}}
+html.scanonly .tabs,html.scanonly .kmr-foot,html.scanonly .kmr-back,html.scanonly .kmr-present-link,html.scanonly a[href*='present.html'],html.scanonly #role,html.scanonly .kmr-plantsel{display:none!important}html.scanonly .panel{border-radius:12px;margin-top:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 </style></head><body>
 <header><span class="clogo" id="clogo" hidden></span><div><h1>Idle Machines</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span></header>
@@ -61,7 +62,9 @@ const addD=(d,k)=>new Date(Date.parse(d)+k*864e5).toISOString().slice(0,10);
 const dd=(d)=>d?String(d).slice(0,10).split('-').reverse().join('-'):'';
 const mm=(t)=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const MOB=matchMedia('(max-width:820px)').matches;
-const hashGo=()=>{const m=location.hash.match(/go=([a-z]+)/);return m?m[1]:(MOB||new URLSearchParams(location.search).get('asset')?'scan':'std')};
+/* Opened from the mobile scan link (#go=scan or the QR card) or on a phone: scan screen only — no tabs, no way back to KMR Apps or other screens */
+const SCANONLY=MOB||/go=scan/.test(location.hash)||new URLSearchParams(location.search).has('asset');if(SCANONLY)document.documentElement.classList.add('scanonly');
+const hashGo=()=>{if(SCANONLY)return'scan';const m=location.hash.match(/go=([a-z]+)/);return m?m[1]:(MOB||new URLSearchParams(location.search).get('asset')?'scan':'std')};
 const shiftOf=(c)=>(S.L.shifts||[]).find(s=>s.code===c)||{};
 const reasonOf=(c)=>(S.L.reasons||[]).find(r=>r.code===c)||{};
 async function load(force){if(!S.L||force){S.L=await call('kmr_idl_load',{});$('#co').textContent=String(S.L.unit||'').replace('‑','-')+' · Idle machines shift-wise'}return S.L}
