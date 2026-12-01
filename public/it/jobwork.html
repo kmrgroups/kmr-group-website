@@ -1,0 +1,189 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/it/apps/sso.js"></script><script src="/it/apps/kmr-ui.js"></script><script src="/it/apps/standards.js"></script><script src="/it/company-config.js"></script>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Job Work"><meta name="theme-color" content="#0c1a3a">
+<title>Job Work In &amp; Out · KMR Apps</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#0891b2;--b2:#7c3aed;--g:#16a34a;--a:#f59e0b;--r:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1020;--card:#141a2e;--ink:#e8ecf8;--mut:#93a0bd;--line:#26304d}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}button,input,select,label,a{touch-action:manipulation}
+body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:80px;overflow-x:hidden}
+.clogo{width:40px;height:40px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;font-size:14px;flex:none}.clogo img{max-width:34px;max-height:34px;object-fit:contain}.clogo[hidden]{display:none}
+header{display:flex;gap:12px;align-items:center;padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));background:#0c1a3a;color:#fff}header h1{font-size:17px;margin:0}header small{opacity:.75;display:block;font-size:12px}
+.tabs{display:flex;gap:4px;padding:10px 14px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tab{text-decoration:none;display:inline-block;padding:9px 14px;font-weight:600;color:var(--mut);border-radius:10px 10px 0 0;white-space:nowrap;flex:none}.tab.on{background:var(--card);color:var(--b1);box-shadow:0 -2px 0 var(--b1) inset}
+main{padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}.panel{background:var(--card);border:1px solid var(--line);border-radius:0 12px 12px 12px;padding:16px}
+input,select,textarea,button{font:inherit;color:inherit}input,select,textarea{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-width:0}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--b1),var(--b2));cursor:pointer;text-decoration:none;display:inline-block}.btn.o{background:none;color:var(--b1);border:1px solid var(--b1)}.btn.s{padding:6px 10px;font-size:13px}.btn:disabled{opacity:.5}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.grow{flex:1}
+.mut{color:var(--mut)}.hide{display:none!important}.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;background:#fee2e2;color:#991b1b}.msg.ok{background:#dcfce7;color:#166534}
+.guide{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}@media(prefers-color-scheme:dark){.guide{background:#14213d;border-color:#26407a;color:#cfe0ff}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px;border-top:3px solid var(--c,var(--b1))}.kpi b{display:block;font-size:24px}.kpi span{color:var(--mut);font-size:12px}
+.sc{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{position:sticky;top:0;z-index:2;background:var(--bg);font-size:11px;text-transform:uppercase;color:var(--mut);white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:800;color:#fff;background:var(--c,#94a3b8)}.k-out{--c:#ea580c}.k-in{--c:var(--g)}.k-opening{--c:#64748b}.k-amend{--c:var(--b2)}
+.neg{color:var(--r);font-weight:700}.old{color:var(--r);font-weight:700}
+.bars .b{display:grid;grid-template-columns:minmax(120px,38%) 1fr auto;gap:8px;align-items:center;margin:5px 0;font-size:13px}.bars i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--b1),var(--b2))}
+/* entry (phone first, same on tablet and computer) */
+.ent{max-width:620px}.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.seg button{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:12px 4px;font-weight:800;font-size:15px;cursor:pointer}
+.seg button.on[data-k=out]{border-color:#ea580c;background:#ffedd5;color:#7c2d12}.seg button.on[data-k=in]{border-color:var(--g);background:#dcfce7;color:#14532d}.seg button.on[data-k=opening]{border-color:#64748b;background:#e2e8f0;color:#0f172a}.seg button.on[data-k=amend]{border-color:var(--b2);background:#ede9fe;color:#3b0764}
+label.l{display:block;font-size:12px;font-weight:700;color:var(--mut);margin:10px 0 3px}
+.lst{max-height:26vh;max-height:26dvh;min-height:90px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;margin-top:6px}
+.it{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:46px;padding:8px 12px;border:0;border-bottom:1px solid var(--line);background:var(--card);text-align:left;font-size:15px;cursor:pointer}.it:last-child{border:0}.it small{color:var(--mut);white-space:nowrap}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#e0f2fe;color:#0c4a6e;border-radius:10px;padding:10px 12px;font-weight:700}.pick button{border:0;background:none;color:#0369a1;font-weight:700;font-size:15px;cursor:pointer}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.chips button{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 12px;font-size:13px;cursor:pointer}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}.three{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:8px;align-items:end}@media(max-width:420px){.three{grid-template-columns:1fr 1fr}.three>:last-child{grid-column:span 2}}
+input.big{font-size:24px;font-weight:700;text-align:right}
+.bal{display:flex;justify-content:space-between;align-items:baseline;background:var(--bg);border-radius:10px;padding:8px 12px;margin-top:8px}.bal b{font-size:20px}
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bg);border-top:1px solid var(--line)}
+.savebar .btn{width:100%;max-width:620px;display:block;margin:0 auto;padding:14px;font-size:17px}
+.tr{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}.del{border:1px solid var(--r);color:var(--r);background:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;flex:none;align-self:center}
+.back{position:fixed;left:12px;bottom:12px;z-index:6}
+@media(max-width:640px){.panel{padding:12px;border-radius:0 0 12px 12px}main{padding:0 8px}.tabs{padding:8px 8px 0}}
+</style></head><body>
+<header><span class="clogo" id="clogo" hidden></span><div><h1>Job Work In &amp; Out</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span></header>
+<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="ent" href="#go=ent">Entry (sent / received)</a><a class="tab" data-t="bal" href="#go=bal">At supplier</a><a class="tab" data-t="reg" href="#go=reg">Register</a><a class="tab" data-t="erp" href="#go=erp">From ERP challans</a><a class="tab" data-t="log" href="#go=log">Log</a></div>
+<main><div class="panel"><div id="msg"></div>
+<section id="std"></section><section id="dash" class="hide"></section><section id="ent" class="hide"></section><section id="bal" class="hide"></section><section id="reg" class="hide"></section><section id="erp" class="hide"></section><section id="log" class="hide"></section></div></main>
+<div class="savebar hide" id="sb"><button type="button" class="btn" id="go">Save sent</button></div>
+<script src="/it/kmr-lock.js"></script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/kmr-mobile.js"></script>
+<script>
+const {$,esc,say,call}=QP,APP='jwk',TABS=['std','dash','ent','bal','reg','erp','log'];
+const S={L:null,kind:'out',sup:'',part:'',partName:'',proc:'',qs:'',qp:'',erp:null};
+const n=(v)=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:3});
+const ist=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+const dd=(d)=>d?String(d).slice(0,10).split('-').reverse().join('-'):'';
+const days=(d)=>d?Math.round((Date.parse(ist())-Date.parse(String(d).slice(0,10)))/864e5):null;
+const KN={out:'Sent',in:'Received',opening:'Opening',amend:'Amendment'};
+const PROC=['Plating','Zinc nickel plating','Heat treatment','Induction hardening','Coating','Grinding','Machining','Regrinding','Painting','Blackening'];
+const hashGo=()=>{const m=location.hash.match(/go=([a-z]+)/);return m?m[1]:'std'};
+async function load(force){if(!S.L||force){S.L=await call('kmr_jw_load',{});$('#co').textContent=String(S.L.unit||'').replace('‑','-')+' · Job work in & out'}return S.L}
+async function route(){
+  const go=TABS.includes(hashGo())?hashGo():'std';say('');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===go));
+  TABS.forEach(s=>$('#'+s).classList.toggle('hide',s!==go));$('#sb').classList.add('hide');
+  if(go==='std'){KMRStd.draw($('#std'),APP);return}
+  try{await load();({dash,ent,bal,reg,erp,log})[go]()}catch(e){say(e.message)}
+}
+/* ---------- dashboard ---------- */
+async function dash(){
+  const L=S.L,B=L.bal||[],t=ist(),from=new Date(Date.parse(t)-29*864e5).toISOString().slice(0,10),R=await call('kmr_jw_txns',{p_from:from,p_to:t,p_supplier:null});
+  const pend=B.filter(b=>+b.balance>0),sups=new Set(pend.map(b=>b.supplier)),old=pend.filter(b=>days(b.last_out)>30);
+  const sent=R.filter(r=>r.kind==='out').reduce((a,r)=>a+ +r.qty,0),ok=R.filter(r=>r.kind==='in').reduce((a,r)=>a+ +r.qty,0),rej=R.filter(r=>r.kind==='in').reduce((a,r)=>a+ +r.rej_qty,0);
+  const bySup={};pend.forEach(b=>bySup[b.supplier]=(bySup[b.supplier]||0)+ +b.balance);const top=Object.entries(bySup).sort((a,b)=>b[1]-a[1]).slice(0,10),mx=top.length?top[0][1]:1;
+  $('#dash').innerHTML=`<div class="guide">Everything here is worked out from the entries in <b>Entry</b> (and ERP challans you add). Balance at supplier = opening + sent − received OK − received rejected ± amendments.</div>
+  <div class="kpis"><div class="kpi"><span>Suppliers holding our material</span><b>${sups.size}</b></div><div class="kpi"><span>Part lines pending at suppliers</span><b>${pend.length}</b></div>
+  <div class="kpi" style="--c:var(--r)"><span>Pending more than 30 days</span><b>${old.length}</b></div><div class="kpi" style="--c:#ea580c"><span>Sent, last 30 days</span><b>${n(sent)}</b></div>
+  <div class="kpi" style="--c:var(--g)"><span>Received OK, last 30 days</span><b>${n(ok)}</b></div><div class="kpi" style="--c:var(--a)"><span>Rejection at receipt, last 30 days</span><b>${ok+rej?(rej/(ok+rej)*100).toFixed(1):'0.0'}%</b></div></div>
+  <h3 style="margin:6px 0">Material lying at suppliers (top 10)</h3><div class="bars">${top.map(([s,v])=>`<div class="b"><span>${esc(s)}</span><i style="width:${Math.max(3,v/mx*100)}%"></i><b>${n(v)}</b></div>`).join('')||'<p class="mut">Nothing pending at any supplier.</p>'}</div>
+  <h3 style="margin:14px 0 6px">Oldest pending (more than 30 days since sent)</h3>${old.length?tbl(['Sl no','Supplier','Part','Process','Balance','Last sent','Days'],old.sort((a,b)=>days(b.last_out)-days(a.last_out)).slice(0,15).map((b,i)=>[i+1,esc(b.supplier),esc(b.part_code)+(b.part_name?'<br><span class="mut">'+esc(b.part_name)+'</span>':''),esc(b.process||'—'),`<span class="n">${n(b.balance)} ${esc(b.uom)}</span>`,dd(b.last_out),`<span class="old">${days(b.last_out)}</span>`])):'<p class="mut">None.</p>'}`;
+}
+const tbl=(h,rows,num=[])=>`<div class="sc"><table><thead><tr>${h.map((x,i)=>`<th${num.includes(i)?' class="n"':''}>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${num.includes(i)?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+/* ---------- entry ---------- */
+function balNow(){const b=(S.L.bal||[]).find(x=>x.supplier===S.sup&&x.part_code===S.part&&(x.process||'')===S.proc);return b?+b.balance:0}
+function ent(){
+  const L=S.L;
+  if(!L.can_edit){$('#ent').innerHTML='<p class="mut">You can view job work but not enter it. Ask your administrator for editor access.</p>';return}
+  $('#ent').innerHTML=`<div class="ent"><div class="seg">${['out','in','opening','amend'].map(k=>`<button type="button" data-k="${k}">${k==='out'?'⬆ Sent':k==='in'?'⬇ Received':k==='opening'?'Opening':'Amend'}</button>`).join('')}</div>
+  <label class="l">Supplier</label><div id="spick" class="pick hide"></div><div id="ssr"><input id="sq" type="search" placeholder="Type to search supplier…" autocomplete="off" enterkeyhint="search"><div class="lst" id="slst"></div></div>
+  <label class="l">Part</label><div id="ppick" class="pick hide"></div><div id="psr"><input id="pq" type="search" placeholder="Type part number or name…" autocomplete="off" enterkeyhint="search"><div class="lst" id="plst"></div></div>
+  <label class="l">Process at supplier</label><input id="proc" list="pdl" placeholder="e.g. Plating" autocomplete="off"><datalist id="pdl"></datalist><div class="chips" id="pch"></div>
+  <div class="bal" id="bnow"></div>
+  <div class="three"><div><label class="l" id="lq">Quantity sent</label><input id="qty" class="big" type="number" inputmode="decimal" step="any" placeholder="0"></div>
+  <div id="rejw"><label class="l">Rejected (not OK)</label><input id="rej" class="big" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+  <div><label class="l">Unit</label><select id="uom"><option>Nos</option><option>kg</option><option>Set</option></select></div></div>
+  <div class="two"><div><label class="l" id="lr">Delivery challan no.</label><input id="ref" maxlength="60" autocomplete="off"></div><div><label class="l">Date</label><input id="dt" type="date" max="${ist()}" value="${ist()}"></div></div>
+  <label class="l" id="lrem">Remarks (optional)</label><input id="rem" maxlength="200" autocomplete="off">
+  <h3 style="margin:16px 0 4px;font-size:15px">Today’s entries</h3><div id="today" class="mut">Loading…</div></div>`;
+  $('#sb').classList.remove('hide');state();lists();today();
+}
+function lists(){
+  const qs=S.qs.trim().toLowerCase(),qp=S.qp.trim().toLowerCase(),L=S.L;
+  const sups=(L.suppliers||[]).filter(s=>!qs||s.name.toLowerCase().includes(qs)).slice(0,80);
+  $('#slst').innerHTML=sups.map(s=>`<button type="button" class="it" data-s="${esc(s.name)}"><span>${esc(s.name)}</span></button>`).join('')+(qs&&!sups.some(s=>s.name.toLowerCase()===qs)?`<button type="button" class="it" data-s="${esc(S.qs.trim().toUpperCase())}"><span>Use “${esc(S.qs.trim().toUpperCase())}” (new supplier)</span></button>`:'')||'<div class="mut" style="padding:10px">Type the supplier name.</div>';
+  const atSup=new Set((L.bal||[]).filter(b=>b.supplier===S.sup).map(b=>b.part_code));
+  const parts=(L.parts||[]).filter(p=>!qp||p.code.toLowerCase().includes(qp)||(p.name||'').toLowerCase().includes(qp)).sort((a,b)=>(atSup.has(b.code)?1:0)-(atSup.has(a.code)?1:0)).slice(0,100);
+  $('#plst').innerHTML=parts.map(p=>`<button type="button" class="it" data-p="${esc(p.code)}" data-pn="${esc(p.name||'')}"><span>${esc(p.code)}${p.name?' · <span class="mut">'+esc(p.name)+'</span>':''}</span>${atSup.has(p.code)?'<small>at this supplier</small>':''}</button>`).join('')+(qp&&!parts.length?`<button type="button" class="it" data-p="${esc(S.qp.trim())}" data-pn=""><span>Use “${esc(S.qp.trim())}” (not in the parts list)</span></button>`:'')||'<div class="mut" style="padding:10px">Type the part number.</div>';
+  const used=[...new Set([...(L.bal||[]).filter(b=>b.supplier===S.sup&&b.part_code===S.part).map(b=>b.process).filter(Boolean),...(L.processes||[]),...PROC])];
+  $('#pdl').innerHTML=used.map(p=>`<option value="${esc(p)}">`).join('');
+  const atp=(L.bal||[]).filter(b=>b.supplier===S.sup&&b.part_code===S.part&&b.process).map(b=>b.process);
+  $('#pch').innerHTML=(atp.length?atp:used.slice(0,6)).map(p=>`<button type="button" data-pc="${esc(p)}">${esc(p)}</button>`).join('');
+}
+function state(){
+  const k=S.kind,inn=k==='in';
+  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+  $('#spick').classList.toggle('hide',!S.sup);$('#ssr').classList.toggle('hide',!!S.sup);if(S.sup)$('#spick').innerHTML=`<span>${esc(S.sup)}</span><button type="button" data-chs="1">Change</button>`;
+  $('#ppick').classList.toggle('hide',!S.part);$('#psr').classList.toggle('hide',!!S.part);if(S.part)$('#ppick').innerHTML=`<span>${esc(S.part)}${S.partName?' · '+esc(S.partName):''}</span><button type="button" data-chp="1">Change</button>`;
+  $('#bnow').classList.toggle('hide',!(S.sup&&S.part));if(S.sup&&S.part){const b=balNow();$('#bnow').innerHTML=`<span class="mut">At ${esc(S.sup)} now${S.proc?' ('+esc(S.proc)+')':''}</span><b class="${b<0?'neg':''}">${n(b)}</b>`}
+  $('#rejw').classList.toggle('hide',!inn);
+  $('#lq').textContent=k==='out'?'Quantity sent':k==='in'?'Received OK':k==='opening'?'Opening balance at supplier':'Correction (+ / −)';
+  $('#lr').textContent=k==='out'?'Delivery challan no.':k==='in'?'Supplier DC / our GRN no.':'Reference (optional)';
+  $('#lrem').textContent=k==='amend'?'Reason for the amendment (required)':'Remarks (optional)';
+  $('#qty').min=k==='amend'?'':'0';$('#go').textContent=k==='out'?'Save sent':k==='in'?'Save received':k==='opening'?'Save opening balance':'Save amendment';
+}
+async function today(){const t=ist(),R=await call('kmr_jw_txns',{p_from:t,p_to:t,p_supplier:null});
+  $('#today').innerHTML=R.length?R.map(x=>`<div class="tr"><div><span class="chip k-${x.kind}">${KN[x.kind]}</span> <b>${esc(x.part_code)}</b> · ${esc(x.supplier)}${x.process?' · '+esc(x.process):''}<br><span class="mut">${n(x.qty)} ${esc(x.uom)}${+x.rej_qty?' · rejected '+n(x.rej_qty):''}${x.ref?' · '+esc(x.ref):''}${x.erp_ref?' · from ERP':''}</span></div>${S.L.can_edit?`<button class="del" data-del="${x.id}">Delete</button>`:''}</div>`).join(''):'No entries yet today.'}
+function resetForm(){S.part='';S.partName='';S.qp='';['qty','rej','ref','rem'].forEach(i=>$('#'+i).value='');$('#pq').value='';$('#dt').value=ist();state();lists();window.scrollTo({top:0})}
+async function save(){
+  const q=$('#qty').value===''?null:Number($('#qty').value),rj=Number($('#rej').value||0);
+  if(!S.sup)return say('Choose the supplier.');if(!S.part)return say('Choose the part.');
+  if(S.kind==='amend'?!q:!(q>0||(S.kind==='in'&&rj>0)))return say('Type the quantity.');
+  if(S.kind==='amend'&&!$('#rem').value.trim())return say('Write the reason for the amendment.');
+  if(S.kind==='in'&&q+rj>balNow()&&!await KMRDlg.yes(`Only ${n(balNow())} is at ${S.sup} for this part${S.proc?' and process':''}.\nSave ${n(q+rj)} received anyway?`))return;
+  $('#go').disabled=true;
+  try{const r=await call('kmr_jw_save',{p:{kind:S.kind,supplier:S.sup,part_code:S.part,part_name:S.partName,process:$('#proc').value.trim(),qty:q,rej_qty:rj,uom:$('#uom').value,ref:$('#ref').value,remarks:$('#rem').value,txn_date:$('#dt').value}});
+    say(`Saved. Now at ${S.sup}: ${n(r.balance)}.`,true);await load(true);resetForm();await today()}catch(x){say(x.message)}
+  $('#go').disabled=false;
+}
+/* ---------- balance at supplier ---------- */
+function bal(){
+  const B=(S.L.bal||[]).filter(b=>+b.balance!==0),sp=[...new Set(B.map(b=>b.supplier))].sort();
+  $('#bal').innerHTML=`<div class="row"><select id="bs" style="max-width:340px"><option value="">All suppliers (${sp.length})</option>${sp.map(s=>`<option>${esc(s)}</option>`).join('')}</select><input id="bf" type="search" placeholder="Search part…" style="max-width:240px"><span class="grow"></span><button class="btn o s" id="bx">Download Excel</button></div><div id="bt"></div>`;
+  const draw=()=>{const s=$('#bs').value,f=$('#bf').value.trim().toLowerCase(),R=B.filter(b=>(!s||b.supplier===s)&&(!f||b.part_code.toLowerCase().includes(f)||(b.part_name||'').toLowerCase().includes(f)));
+    S.balRows=R;$('#bt').innerHTML=R.length?tbl(['Sl no','Supplier','Part','Part name','Process','Opening','Sent','Received OK','Rejected','Amended','Balance at supplier','Last sent','Last received','Days since sent'],R.map((b,i)=>[i+1,esc(b.supplier),esc(b.part_code),esc(b.part_name||''),esc(b.process||'—'),n(b.opening),n(b.sent),n(b.recd_ok),n(b.recd_rej),n(b.amended),`<b class="${+b.balance<0?'neg':''}">${n(b.balance)} ${esc(b.uom)}</b>`,dd(b.last_out),dd(b.last_in),`<span class="${days(b.last_out)>30?'old':''}">${b.last_out?days(b.last_out):''}</span>`]),[5,6,7,8,9,10,13]):'<p class="mut">Nothing at any supplier. Enter opening balances and sent / received in <a href="#go=ent">Entry</a>.</p>'};
+  $('#bs').onchange=draw;$('#bf').oninput=draw;draw();
+  $('#bx').onclick=()=>xls('Job work balance at supplier',['Sl no','Supplier','Part','Part name','Process','Opening','Sent','Received OK','Rejected','Amended','Balance','Unit','Last sent','Last received'],S.balRows.map((b,i)=>[i+1,b.supplier,b.part_code,b.part_name||'',b.process||'',b.opening,b.sent,b.recd_ok,b.recd_rej,b.amended,b.balance,b.uom,dd(b.last_out),dd(b.last_in)]));
+}
+/* ---------- register ---------- */
+async function reg(){
+  const t=ist(),f0=t.slice(0,8)+'01';
+  $('#reg').innerHTML=`<div class="row"><label class="mut">From</label><input id="rf" type="date" value="${f0}" style="max-width:170px"><label class="mut">To</label><input id="rt" type="date" value="${t}" style="max-width:170px"><select id="rs" style="max-width:300px"><option value="">All suppliers</option>${[...new Set((S.L.suppliers||[]).map(s=>s.name))].slice(0,400).map(s=>`<option>${esc(s)}</option>`).join('')}</select><button class="btn s" id="rg">Show</button><span class="grow"></span><button class="btn o s" id="rx">Download Excel</button></div><div id="rtb" class="mut">Loading…</div>`;
+  const go=async()=>{const R=await call('kmr_jw_txns',{p_from:$('#rf').value,p_to:$('#rt').value,p_supplier:$('#rs').value||null});S.regRows=R;
+    $('#rtb').innerHTML=R.length?tbl(['Sl no','Date','Type','Supplier','Part','Process','Qty','Rejected','Unit','DC / GRN no.','Remarks','By',''],R.map((x,i)=>[i+1,dd(x.txn_date),`<span class="chip k-${x.kind}">${KN[x.kind]}</span>`,esc(x.supplier),esc(x.part_code)+(x.part_name?'<br><span class="mut">'+esc(x.part_name)+'</span>':''),esc(x.process||'—'),n(x.qty),+x.rej_qty?n(x.rej_qty):'',esc(x.uom),esc(x.ref||'')+(x.erp_ref?' <span class="mut">(ERP)</span>':''),esc(x.remarks||''),esc(String(x.created_by||'').split('@')[0])+'<br><span class="mut">'+new Date(x.created_at).toLocaleString('en-IN')+'</span>',S.L.can_edit?`<button class="del" data-del="${x.id}">Delete</button>`:'']),[6,7]):'<p class="mut">No entries in these dates.</p>'};
+  $('#rg').onclick=go;await go();
+  $('#rx').onclick=()=>xls('Job work register',['Sl no','Date','Type','Supplier','Part','Part name','Process','Qty','Rejected','Unit','DC / GRN no.','Remarks','By','Entered at'],(S.regRows||[]).map((x,i)=>[i+1,dd(x.txn_date),KN[x.kind],x.supplier,x.part_code,x.part_name||'',x.process||'',x.qty,x.rej_qty,x.uom,x.ref||'',x.remarks||'',x.created_by||'',new Date(x.created_at).toLocaleString('en-IN')]));
+}
+/* ---------- ERP challans ---------- */
+async function erp(){
+  $('#erp').innerHTML=`<div class="guide">Job-work delivery challans (sent) and challan returns (received) made in the ERP. Press <b>Add</b> to put a line into the job work register; a line can be added only once. Choose the process before adding.</div>
+  <div class="row"><select id="ed" style="max-width:200px"><option value="7">Last 7 days</option><option value="15">Last 15 days</option><option value="30">Last 30 days</option><option value="60">Last 60 days</option></select><input id="ep" list="pdl2" placeholder="Process for added lines (e.g. Plating)" style="max-width:280px"><datalist id="pdl2">${[...new Set([...(S.L.processes||[]),...PROC])].map(p=>`<option value="${esc(p)}">`).join('')}</datalist><span class="grow"></span></div><div id="etb" class="mut">Loading…</div>`;
+  const go=async()=>{const R=await call('kmr_jw_erp',{p_days:+$('#ed').value});S.erp=R;
+    $('#etb').innerHTML=R.length?tbl(['Sl no','Date','Type','DC / GRN no.','Supplier','Part','Qty','Rejected','Unit',''],R.map((x,i)=>[i+1,dd(x.date),`<span class="chip k-${x.kind}">${KN[x.kind]}</span>`,esc(x.ref),esc(x.supplier),esc(x.part_code)+(x.part_name&&x.part_name!==x.part_code?'<br><span class="mut">'+esc(x.part_name)+'</span>':''),n(x.qty),+x.rej_qty?n(x.rej_qty):'',esc(x.uom),S.L.can_edit?`<button class="btn s" data-ea="${i}">Add</button>`:'']),[6,7]):'<p class="mut">No ERP job-work challans waiting in these days.</p>'};
+  $('#ed').onchange=go;await go();
+}
+/* ---------- log ---------- */
+async function log(){const R=await call('kmr_jw_log',{});
+  $('#log').innerHTML=`<div class="guide">Every save, amendment and delete with date, time, user and reason. This log cannot be changed or deleted.</div>`+(R.length?tbl(['Sl no','When','User','Action','Supplier','Part','Qty','Balance after','Reason'],R.map((l,i)=>{const d=l.detail||{};return[i+1,new Date(l.at).toLocaleString('en-IN'),esc(l.email||''),l.action==='delete'?'<span class="chip" style="--c:var(--r)">Deleted</span>':`<span class="chip k-${l.action}">${KN[l.action]||esc(l.action)}</span>`,esc(d.supplier||''),esc(d.part||d.part_code||''),n(d.qty),d.balance!=null?n(d.balance):'',esc(l.reason||'')]}),[6,7]):'<p class="mut">No entries yet.</p>');}
+/* ---------- Excel download (opens in Excel; every table starts with Sl no) ---------- */
+function xls(title,h,rows){const u=String(S.L.unit||'').replace('‑','-'),e=(v)=>String(v??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const html=`<html><head><meta charset="utf-8"></head><body><table border="1"><tr><th colspan="${h.length}">${e(u)} · ${e(title)} · ${new Date().toLocaleString('en-IN')}</th></tr><tr>${h.map(x=>`<th>${e(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${e(c)}</td>`).join('')}</tr>`).join('')}</table></body></html>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+html],{type:'application/vnd.ms-excel'}));a.download=`${u} ${title} ${ist()}.xls`;a.click();}
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('a[href^="#go="]');if(a&&e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();history.replaceState(null,'',location.pathname+location.search+a.getAttribute('href'));route();return}
+  const k=e.target.closest('[data-k]');if(k){S.kind=k.dataset.k;state();return}
+  const s=e.target.closest('[data-s]');if(s){S.sup=s.dataset.s;S.qs='';$('#sq').value='';state();lists();return}
+  const p=e.target.closest('[data-p]');if(p){S.part=p.dataset.p;S.partName=p.dataset.pn||'';S.qp='';$('#pq').value='';const at=(S.L.bal||[]).find(b=>b.supplier===S.sup&&b.part_code===S.part&&b.process);if(at&&!$('#proc').value){$('#proc').value=at.process;S.proc=at.process}if(at)$('#uom').value=at.uom||'Nos';state();lists();$('#qty').focus({preventScroll:true});return}
+  if(e.target.closest('[data-chs]')){S.sup='';state();lists();return}
+  if(e.target.closest('[data-chp]')){S.part='';S.partName='';state();lists();return}
+  const pc=e.target.closest('[data-pc]');if(pc){$('#proc').value=pc.dataset.pc;S.proc=pc.dataset.pc;state();return}
+  if(e.target.id==='go'){save();return}
+  const ea=e.target.closest('[data-ea]');if(ea){const x=S.erp[+ea.dataset.ea];ea.disabled=true;try{const r=await call('kmr_jw_save',{p:{kind:x.kind,supplier:x.supplier,part_code:x.part_code,part_name:x.part_name,process:$('#ep').value.trim(),qty:x.qty,rej_qty:x.rej_qty,uom:x.uom,ref:x.ref,txn_date:x.date,erp_ref:x.erp_ref,remarks:'From ERP'}});say(`Added. Now at ${x.supplier}: ${n(r.balance)}.`,true);await load(true);ea.closest('tr').remove()}catch(er){say(er.message);ea.disabled=false}return}
+  const d=e.target.closest('[data-del]');if(d){
+    if(!await KMRDlg.yes('DELETE this entry?\nThe balance at the supplier will change.'))return;
+    if(!await KMRDlg.yes('FINAL WARNING: are you really sure?\nThe deletion is kept in the log with your name, date and time and cannot be undone.'))return;
+    const why=await KMRDlg.ask('Reason for deleting (required):','');if(why===null||why.trim().length<3){say('A reason is required. Nothing was deleted.');return}
+    try{await call('kmr_jw_delete',{p_id:d.dataset.del,p_reason:why.trim()});say('Deleted.',true);await load(true);await route()}catch(x){say(x.message)}return}
+});
+document.addEventListener('input',e=>{if(e.target.id==='sq'){S.qs=e.target.value;lists()}else if(e.target.id==='pq'){S.qp=e.target.value;lists()}else if(e.target.id==='proc'){S.proc=e.target.value.trim();state()}});
+window.addEventListener('hashchange',route);
+(async()=>{try{await QP.init(APP);if(!QP.ctx)return;await route()}catch(e){say(e.message)}})();
+</script><script src="/it/apps/back.js"></script><script src="/it/apps/kmr-present-link.js"></script></body></html>
