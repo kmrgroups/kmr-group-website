@@ -324,8 +324,9 @@
         if (!list.length) throw new Error("No asset numbers yet. Open and save a machine once, or reload the page.");
         let portal = {}; try { portal = JSON.parse(localStorage.getItem("kmr-portal") || "{}") || {}; } catch (e) {}
         const plant = (Array.isArray(portal.plants) ? portal.plants.find((x) => x.slug === ctx.slug) : null) || {}, unit = String(plant.main ? "Main" : plant.code || "").replace(/\u2011/g, "-"), company = String(plant.name || portal.name || "").split(/\s[\u2013-]\s/).pop();
-        let logo = null; const ls = (window.KMRReport && window.KMRReport.logoSrc && window.KMRReport.logoSrc()) || portal.logo;
-        if (ls) { try { const b = await (await fetch(ls)).blob(); logo = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(b); }); } catch (e) { logo = null; } }
+        let logo = null; let ls = null; try { const br = await ctx.sb.rpc("kmr_portal_brand", { p_slug: ctx.slug }); const b0 = Array.isArray(br.data) ? br.data[0] : br.data; ls = b0 && b0.logo_url; } catch (e) { ls = null; }
+        ls = ls || (window.KMRReport && window.KMRReport.logoSrc && window.KMRReport.logoSrc()) || portal.logo;
+        if (ls) { try { const bm = await createImageBitmap(await (await fetch(ls)).blob()), cv = document.createElement("canvas"); cv.width = bm.width; cv.height = bm.height; cv.getContext("2d").drawImage(bm, 0, 0); logo = { src: cv.toDataURL("image/png"), r: bm.width / bm.height }; } catch (e) { logo = null; } }   // the company logo (any picture type) on every card and page
         const A = (t) => String(t == null ? "" : t).replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\u00b7/g, "|").replace(/[^\x20-\x7E]/g, ""); // PDF standard font: plain characters only
         const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: "mm", format: "a4" }), W = 85.6, H = 54, X0 = (210 - 2 * W) / 2, Y0 = 14, per = 10, pages = Math.ceil(list.length / per);
         const now = new Date(), stamp = now.getFullYear() + String(now.getMonth() + 1).padStart(2, "0") + String(now.getDate()).padStart(2, "0") + String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0");
@@ -334,7 +335,7 @@
           if (i % per === 0) {
             if (i) doc.addPage();
             const pg = i / per + 1;
-            if (logo) { try { doc.addImage(logo, 4, 3, 0, 8); } catch (e) { /* logo format not supported */ } }
+            if (logo) { try { doc.addImage(logo.src, "PNG", 4, 3, Math.min(40, 8 * logo.r), Math.min(40, 8 * logo.r) / logo.r); } catch (e) { /* logo not usable */ } }
             doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text(A(`${company}${unit ? " | " + unit : ""} - ${kindName} QR cards`), 105, 8, { align: "center" });
             doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.text("Ref. " + ref, 206, 8, { align: "right" });
             doc.text(A(`Format F-OPS-QR-01 | Rev 00 | 01-12-2026 | Printed ${now.toLocaleString("en-IN")} | Cut along the grey lines | Page ${pg} of ${pages}`), 105, 292, { align: "center" });
@@ -346,13 +347,14 @@
           const q = qrcode(0, "M"); q.addData(url); q.make(); const n = q.getModuleCount(), S = 40, c = S / n, qx = x + 4.5, qy = y + (H - S) / 2;
           doc.setFillColor(0, 0, 0); for (let rr = 0; rr < n; rr++) for (let cc = 0; cc < n; cc++) if (q.isDark(rr, cc)) doc.rect(qx + cc * c, qy + rr * c, c + 0.02, c + 0.02, "F");
           const tx = x + 48, tw = W - 48 - 4;
-          doc.setTextColor(14, 116, 144); doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); doc.text(doc.splitTextToSize(A(unit ? unit + " | " + company : company), tw)[0] || "", tx, y + 7.5);
-          doc.setTextColor(100); doc.setFont("helvetica", "normal"); doc.setFontSize(6); doc.text("ASSET NO.", tx, y + 13);
-          doc.setTextColor(0); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text(A(d.asset_no), tx, y + 18.5, { maxWidth: tw });
-          doc.setTextColor(100); doc.setFont("helvetica", "normal"); doc.setFontSize(6); doc.text((kindName + " code").toUpperCase(), tx, y + 24);
-          doc.setTextColor(0); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text(doc.splitTextToSize(A(r.code), tw)[0], tx, y + 28.5);
-          doc.setTextColor(100); doc.setFont("helvetica", "normal"); doc.setFontSize(6); doc.text((kindName + " name").toUpperCase(), tx, y + 34);
-          doc.setTextColor(0); doc.setFontSize(8); doc.text(doc.splitTextToSize(A(r.name), tw).slice(0, 2), tx, y + 38);
+          const dy = logo ? 6.5 : 0; if (logo) { const lh = Math.min(7, tw / logo.r), lw = lh * logo.r; try { doc.addImage(logo.src, "PNG", tx, y + 3, lw, lh); } catch (e) { /* logo not usable */ } }
+          doc.setTextColor(14, 116, 144); doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); doc.text(doc.splitTextToSize(A(unit ? unit + " | " + company : company), tw)[0] || "", tx, y + 7.5 + dy);
+          doc.setTextColor(100); doc.setFont("helvetica", "normal"); doc.setFontSize(6); doc.text("ASSET NO.", tx, y + 13 + dy * 0.8);
+          doc.setTextColor(0); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text(A(d.asset_no), tx, y + 18.5 + dy * 0.7, { maxWidth: tw });
+          doc.setTextColor(100); doc.setFont("helvetica", "normal"); doc.setFontSize(6); doc.text((kindName + " code").toUpperCase(), tx, y + 24 + dy * 0.5);
+          doc.setTextColor(0); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text(doc.splitTextToSize(A(r.code), tw)[0], tx, y + 28.5 + dy * 0.5);
+          doc.setTextColor(100); doc.setFont("helvetica", "normal"); doc.setFontSize(6); doc.text((kindName + " name").toUpperCase(), tx, y + 34 + dy * 0.3);
+          doc.setTextColor(0); doc.setFontSize(8); doc.text(doc.splitTextToSize(A(r.name), tw).slice(0, 2), tx, y + 38 + dy * 0.3);
           doc.setTextColor(120); doc.setFontSize(5.5); doc.text("Scan when the machine stops (Idle Machines app)", tx, y + H - 5, { maxWidth: tw });
           doc.setTextColor(0);
         });
