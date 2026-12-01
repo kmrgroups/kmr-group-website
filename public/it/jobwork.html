@@ -40,6 +40,7 @@ input.big{font-size:24px;font-weight:700;text-align:right}
 @media(max-width:640px){.panel{padding:12px;border-radius:0 0 12px 12px}main{padding:0 8px}.tabs{padding:8px 8px 0}}
 .mg td.d{min-width:52px;text-align:right;line-height:1.15;font-size:12px}.mg .o{color:#ea580c;font-weight:700}.mg .i{color:#16a34a;font-weight:700}.mg .rj{color:#dc2626}.mg .sk{position:sticky;left:0;z-index:1;background:var(--card)}.mg th.sk{z-index:3;background:var(--bg)}.mg tr.sel td{background:#e0f2fe;color:#000}.box{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}.frm{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}
 html.mob .seg{display:grid!important;grid-template-columns:1fr 1fr!important}html.mob .seg button{width:100%}html.mob .tabs,html.mob .kmr-present-link,html.mob a[href*='present.html']{display:none!important}
+.dtw{display:flex;gap:6px;align-items:center}.dtw .dv{flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-weight:600;white-space:nowrap}.dtw button{border:1px solid var(--b1);color:var(--b1);background:none;border-radius:10px;padding:9px 10px;font-weight:700;white-space:nowrap}.dtw input{flex:1}[hidden]{display:none!important}
 </style></head><body>
 <header><span class="clogo" id="clogo" hidden></span><div><h1>Job Work In &amp; Out</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span></header>
 <div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="ent" href="#go=ent">Entry (sent / received)</a><a class="tab" data-t="month" href="#go=month">In &amp; Out (month)</a><a class="tab" data-t="bal" href="#go=bal">At supplier</a><a class="tab" data-t="reg" href="#go=reg">Register</a><a class="tab" data-t="erp" href="#go=erp">From ERP challans</a><a class="tab" data-t="log" href="#go=log">Log</a></div>
@@ -94,7 +95,7 @@ function ent(){
   <div class="three"><div><label class="l" id="lq">Quantity sent</label><input id="qty" class="big" type="number" inputmode="decimal" step="any" placeholder="0"></div>
   <div id="rejw"><label class="l">Rejected (not OK)</label><input id="rej" class="big" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
   <div><label class="l">Unit</label><select id="uom"><option>Nos</option><option>kg</option><option>Set</option></select></div></div>
-  <div class="two"><div><label class="l" id="lr">Delivery challan no.</label><input id="ref" maxlength="60" autocomplete="off"></div><div><label class="l">Date</label><input id="dt" type="date" max="${ist()}" value="${ist()}"></div></div>
+  <div class="two"><div><label class="l" id="lr">Delivery challan no.</label><input id="ref" maxlength="60" autocomplete="off"></div><div><label class="l">Date</label><div class="dtw"><div class="dv" id="dv">Today</div><button type="button" id="dchg">Change</button><input id="dt" type="date" max="${ist()}" value="${ist()}" hidden></div></div></div>
   <label class="l" id="lrem">Remarks (optional)</label><input id="rem" maxlength="200" autocomplete="off">
   <h3 style="margin:16px 0 4px;font-size:15px">Today’s entries</h3><div id="today" class="mut">Loading…</div></div>`;
   $('#sb').classList.remove('hide');state();lists();today();
@@ -125,7 +126,9 @@ function state(){
 }
 async function today(){const t=ist(),R=await call('kmr_jw_txns',{p_from:t,p_to:t,p_supplier:null});
   $('#today').innerHTML=R.length?R.map(x=>`<div class="tr"><div><span class="chip k-${x.kind}">${KN[x.kind]}</span> <b>${esc(x.part_code)}</b> · ${esc(x.supplier)}${x.process?' · '+esc(x.process):''}<br><span class="mut">${n(x.qty)} ${esc(x.uom)}${+x.rej_qty?' · rejected '+n(x.rej_qty):''}${x.ref?' · '+esc(x.ref):''}${x.erp_ref?' · from ERP':''}</span></div>${S.L.can_edit?`<button class="del" data-del="${x.id}">Delete</button>`:''}</div>`).join(''):'No entries yet today.'}
-function resetForm(){S.part='';S.partName='';S.qp='';['qty','rej','ref','rem'].forEach(i=>$('#'+i).value='');$('#pq').value='';$('#dt').value=ist();state();lists();window.scrollTo({top:0})}
+/* date: today by default, like the Raw material stock app — Change asks first, no future dates */
+function setDate(v,unlocked){$('#dt').value=v;$('#dt').hidden=!unlocked;$('#dv').hidden=unlocked;$('#dchg').hidden=unlocked;$('#dv').textContent=v===ist()?'Today':v.split('-').reverse().join('-')}
+function resetForm(){S.part='';S.partName='';S.qp='';['qty','rej','ref','rem'].forEach(i=>$('#'+i).value='');$('#pq').value='';setDate(ist(),false);state();lists();window.scrollTo({top:0})}
 async function save(){
   const q=$('#qty').value===''?null:Number($('#qty').value),rj=Number($('#rej').value||0);
   if(!S.sup)return say('Choose the supplier.');if(!S.part)return say('Choose the part.');
@@ -199,6 +202,7 @@ function xls(title,h,rows){const u=String(S.L.unit||'').replace('‑','-'),e=(v)
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+html],{type:'application/vnd.ms-excel'}));a.download=`${u} ${title} ${ist()}.xls`;a.click();}
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{
+  if(e.target.id==='dchg'){if(await KMRDlg.yes('Change the date? Entries are normally made for today.'))setDate($('#dt').value,true);return}
   const a=e.target.closest('a[href^="#go="]');if(a&&e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();history.replaceState(null,'',location.pathname+location.search+a.getAttribute('href'));route();return}
   const k=e.target.closest('[data-k]');if(k){S.kind=k.dataset.k;state();return}
   const s=e.target.closest('[data-s]');if(s){S.sup=s.dataset.s;S.qs='';$('#sq').value='';state();lists();return}
