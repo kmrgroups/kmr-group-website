@@ -185,7 +185,7 @@
         ${plants.length > 1 ? `<label style="display:block;padding:6px 10px"><small style="display:block;opacity:.7;margin-bottom:3px">Plant</small><select id="plantSel" style="width:100%;padding:6px;border-radius:8px">${plants.map((x) => `<option value="${esc(x.slug)}"${x.slug === SLUG ? " selected" : ""}>${esc(x.is_main ? "Main · " + x.name : x.plant_code + " · " + x.name.split(" – ").pop())}</option>`).join("")}${plants[0].is_all ? `<option value="__all"${view === "plants" ? " selected" : ""}>★ All plants · dashboard</option>` : ""}</select></label>` : ""}
         <h4>Your apps</h4>${mine.map((r) => `<a href="${appHref(r.product_code)}" data-open="${r.product_code}"><i style="background:${META[r.product_code]?.color || "#999"}"></i>${esc(r.product_name)}${r.ok ? "" : '<span class="lock">Paused</span>'}</a>`).join("") || `<small style="padding:0 10px;opacity:.6">No apps yet</small>`}
         ${ops || isAdmin ? `<h4>Masters</h4>` : ""}${ops ? `<a href="${viewHref("ops")}" data-ops="1"><i style="background:#0EA5E9"></i>Operations Master</a>` : ""}${isAdmin ? `<a href="${viewHref("data")}" data-datam="1"><i style="background:#0EA5E9"></i>Data Master</a><a href="${viewHref("grand")}" data-grand="1"><i style="background:#B45309"></i>Grand Master</a>` : ""}
-        ${isAdmin ? `<h4>Administration</h4><a href="${viewHref("company")}" data-admin="company"><i style="background:#F3C55A"></i>Company details &amp; logo</a><a href="${viewHref("users")}" data-admin="users"><i style="background:#F3C55A"></i>Users &amp; access</a><a href="${viewHref("notif")}" data-admin="notif"><i style="background:#F3C55A"></i>Notification settings</a><a href="${viewHref("digest")}" data-admin="digest" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Management mail: content</a><a href="${viewHref("wa")}" data-admin="wa" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Evening report: people &amp; sheets</a><a href="${viewHref("finance")}" data-admin="finance" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Finance mail: content</a><a href="${viewHref("backup")}" data-admin="backup"><i style="background:#F3C55A"></i>Daily backup mail</a><a href="${viewHref("invoices")}" data-admin="invoices"><i style="background:#F3C55A"></i>Invoices &amp; payments</a>` : ""}
+        ${isAdmin ? `<h4>Administration</h4><a href="${viewHref("company")}" data-admin="company"><i style="background:#F3C55A"></i>Company details &amp; logo</a><a href="${viewHref("users")}" data-admin="users"><i style="background:#F3C55A"></i>Users &amp; access</a><a href="${viewHref("notif")}" data-admin="notif"><i style="background:#F3C55A"></i>Notification settings</a><a href="${viewHref("digest")}" data-admin="digest" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Management mail: content</a><a href="${viewHref("wa")}" data-admin="wa" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Evening report: people &amp; sheets</a><a href="${viewHref("wagroups")}" data-admin="wagroups" style="padding-left:34px;font-size:.93em"><i style="background:#25D366"></i>WhatsApp groups</a><a href="${viewHref("finance")}" data-admin="finance" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Finance mail: content</a><a href="${viewHref("backup")}" data-admin="backup"><i style="background:#F3C55A"></i>Daily backup mail</a><a href="${viewHref("invoices")}" data-admin="invoices"><i style="background:#F3C55A"></i>Invoices &amp; payments</a>` : ""}
         <h4>More KMR apps</h4>${others.map((r) => `<a href="${appHref(r.product_code)}" data-open="${r.product_code}"><i style="background:${META[r.product_code]?.color || "#999"}"></i>${esc(r.product_name)}<span class="lock">Try</span></a>`).join("")}
         ${SOON.map(([k, n]) => `<button data-soon="${k}" data-name="${esc(n)}"><i style="background:#64748b"></i>${esc(n)}<span class="lock">Soon</span></button>`).join("")}
         <a href="/it/digital-records.html" id="drn" target="_blank" rel="noopener"><i style="background:#14B8A6"></i>Digital records notice</a>
@@ -211,7 +211,7 @@
       mn.querySelectorAll("[data-name]").forEach((t) => { if (t.closest(".tb")) return; t.style.display = !q || (t.dataset.name + " " + t.textContent.toLowerCase()).includes(q) ? "" : "none"; });
       mn.querySelectorAll(".grp:not(.pane)").forEach((g) => { g.style.display = [...g.querySelectorAll("[data-name]")].some((t) => t.style.display !== "none") ? "" : "none"; }); }; }
     onLink("[data-open]", (b) => open(b.dataset.open));
-    onLink("[data-admin]", (b) => (b.dataset.admin === "company" ? companyView() : b.dataset.admin === "invoices" ? invoicesView() : b.dataset.admin === "notif" ? notifView() : b.dataset.admin === "digest" ? digestView() : b.dataset.admin === "wa" ? waView() : b.dataset.admin === "backup" ? backupView() : b.dataset.admin === "finance" ? financeView() : usersView()));
+    onLink("[data-admin]", (b) => (b.dataset.admin === "company" ? companyView() : b.dataset.admin === "invoices" ? invoicesView() : b.dataset.admin === "notif" ? notifView() : b.dataset.admin === "digest" ? digestView() : b.dataset.admin === "wa" ? waView() : b.dataset.admin === "wagroups" ? wagView() : b.dataset.admin === "backup" ? backupView() : b.dataset.admin === "finance" ? financeView() : usersView()));
     onLink("[data-datam]", () => dataView());
     onLink("[data-grand]", () => grandView());
     onLink("[data-ops]", () => opsView());
@@ -512,6 +512,46 @@
 
   // ---- WhatsApp evening report: switch on / off, and for every person which units and which sheets they receive (company administrators map; unit administrators switch their unit) ----
   const WA_SHEETS = [["dispatch", "Dispatch", "Sales value, invoices & dispatch status"], ["customer", "Customer", "Customer-wise schedule"], ["slug", "Slug", "Forging slug stock"], ["rm", "RM", "Daily raw material stock"], ["wip", "WIP", "Stage-wise stock"]];
+  /* WhatsApp groups (any size): the company links its own report WhatsApp number once (gateway token, kept on the server only); then for this unit
+     every WhatsApp group that number is in can be ticked for the daily unit report and/or the Product wise sales report. They go out with the Telegram reports. */
+  async function wagView() {
+    setView("wagroups");
+    const m = mainEl(), T0 = "WhatsApp groups", S0 = "The 9:30 AM reports of this unit are also posted to the WhatsApp groups you tick here. Any group size. They are sent from your company's report WhatsApp number.";
+    const api = async (body) => { const ss = await sb.auth.getSession(), tk = ss && ss.data && ss.data.session && ss.data.session.access_token;
+      const r = await fetch("/it/console/api/wa-groups", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (tk || "") }, body: JSON.stringify({ slug: SLUG, ...body }) });
+      const j = await r.json().catch(() => ({ ok: false, error: "No answer from the server." })); return j; };
+    m.innerHTML = adminHead(T0, S0) + `<p class="msg">Loading…</p>`; bindBack();
+    const g = await api({ action: "load" });
+    if (!g.ok) { m.querySelector(".msg").textContent = g.error || "Could not load."; return; }
+    const on = (id, r) => (g.map || []).some((x) => x.wa_group === id && x.report === r);
+    const th = (t, w) => `<th style="${w ? "width:" + w + ";" : ""}text-align:left;padding:8px;font-size:13px;position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line)">${t}</th>`;
+    const td = (t, x) => `<td style="padding:8px;border-bottom:1px solid var(--line);${x || ""}">${t}</td>`;
+    const status = !g.linked ? `<b style="color:#dc2626">Report number not linked yet.</b>` : g.health && g.health.ok ? `<b style="color:#16a34a">● Connected${g.health.name ? " · " + esc(g.health.name) : ""}${g.health.number ? " (+" + esc(g.health.number) + ")" : ""}</b>` : `<b style="color:#d97706">● Not connected: ${esc((g.health && g.health.status) || "")}. Open your gateway account and scan the QR code again with the report number's WhatsApp.</b>`;
+    const groups = g.groups || [];
+    m.innerHTML = adminHead(T0, S0) + `
+      <div style="width:100%">
+        <h3 style="margin:4px 0 6px">1 · Report WhatsApp number</h3>
+        <p style="margin:0 0 8px">${status}</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input id="wgTok" type="password" autocomplete="off" style="flex:1;min-width:260px;padding:8px 10px" placeholder="${g.linked ? "Linked. Paste a new token only to change the number" : "Paste the API token from your Whapi.Cloud account"}"><button class="btn" id="wgTokSave">${g.linked ? "Change" : "Link number"}</button></div>
+        <p style="font-size:13px;color:var(--muted);margin:6px 0 16px">Use a separate SIM only for reports (not the business number or a personal number). In Whapi.Cloud scan the QR code with that number's WhatsApp (Linked devices), then copy the API token here. One number serves all units of the company.</p>
+        <h3 style="margin:4px 0 6px">2 · Groups for this unit</h3>
+        ${!g.linked ? `<p class="msg">Link the report number first.</p>` : !groups.length ? `<p class="msg">The report number is not in any WhatsApp group yet. Add it to your groups from any phone (make it admin if only admins can send), then open this screen again.</p>` : `
+        <div style="overflow:auto;max-height:60vh"><table style="border-collapse:collapse;width:100%;table-layout:fixed"><thead><tr>${th("Sl no", "60px")}${th("WhatsApp group")}${th("Members", "90px")}${th("Daily unit report", "140px")}${th("Product wise sales report", "190px")}${th("", "110px")}</tr></thead>
+        <tbody>${groups.map((x, i) => `<tr data-g="${esc(x.id)}" data-n="${esc(x.name)}">${td(i + 1)}${td(esc(x.name))}${td(x.size || "—")}${td(`<input type="checkbox" data-r="evening" ${on(x.id, "evening") ? "checked" : ""}>`, "text-align:center")}${td(`<input type="checkbox" data-r="sales" ${on(x.id, "sales") ? "checked" : ""}>`, "text-align:center")}${td(`<button class="btn ghost small" data-t="${i}">Send test</button>`)}</tr>`).join("")}</tbody></table></div>
+        <div style="display:flex;gap:12px;align-items:center;margin-top:10px"><button class="btn" id="wgSave">Save</button></div>`}
+        <p class="msg" id="wgMsg" style="margin-top:10px"></p>
+        <h3 style="margin:16px 0 6px">Last WhatsApp group messages</h3>
+        ${(g.logs || []).length ? `<table style="border-collapse:collapse;width:100%"><thead><tr>${th("Sl no", "60px")}${th("When", "170px")}${th("Group")}${th("Result", "90px")}${th("Details")}</tr></thead><tbody>${g.logs.map((l, i) => `<tr>${td(i + 1)}${td(new Date(l.at).toLocaleString("en-IN"))}${td(esc(String(l.to_name).replace(/^WhatsApp group\s*/, "")))}${td(esc(l.status))}${td(esc(String(l.error || "").slice(0, 140)))}</tr>`).join("")}</tbody></table>` : `<p style="font-size:13px;color:var(--muted)">Nothing sent yet.</p>`}
+      </div>`;
+    bindBack();
+    const msg = (t, ok) => { const x = $("#wgMsg"); x.className = "msg" + (ok ? " ok" : ""); x.textContent = t; };
+    $("#wgTokSave").onclick = async () => { const t = $("#wgTok").value.trim(); if (!t) { msg("Paste the API token first."); return; } msg("Linking…"); const r = await api({ action: "token", token: t }); if (!r.ok) { msg(r.error); return; } wagView(); };
+    if ($("#wgSave")) $("#wgSave").onclick = async () => {
+      const map = [...m.querySelectorAll("tr[data-g]")].map((tr) => ({ wa_group: tr.dataset.g, wa_name: tr.dataset.n, evening: tr.querySelector('[data-r="evening"]').checked, sales: tr.querySelector('[data-r="sales"]').checked })).filter((x) => x.evening || x.sales);
+      msg("Saving…"); const r = await api({ action: "map", map }); if (!r.ok) { msg(r.error); return; } msg(`Saved. From the next report time, ${map.length} group${map.length === 1 ? "" : "s"} get this unit's reports.`, true); };
+    m.querySelectorAll("[data-t]").forEach((b) => (b.onclick = async () => { const x = groups[+b.dataset.t]; msg("Sending test to " + x.name + "…"); const r = await api({ action: "test", group: x.id }); msg(r.ok ? "Test sent to " + x.name + ". Check the group." : r.error, r.ok); }));
+  }
+
   async function waView() {
     setView("wa");
     const m = mainEl(), T0 = "Evening report: people & sheets", S0 = "Which people get which sheets. When and how often it is sent is set under Notification settings. At the time set in Notification settings the unit's sales value (plan, done, pending), today's invoices, dispatch status, customer-wise schedule, raw material / forging slug stock and stage-wise stock go on WhatsApp as clear pictures, one message per sheet. Choose who receives which unit and which sheets.";
@@ -828,6 +868,7 @@
     else if (HASH === "notif" && isAdmin) notifView();
     else if (HASH === "digest" && isAdmin) digestView();
     else if (HASH === "wa" && isAdmin) waView();
+    else if (HASH === "wagroups" && isAdmin) wagView();
     else if (HASH === "backup" && isAdmin) backupView();
     else if (HASH === "finance" && isAdmin) financeView();
     else if (HASH === "plants" && plants.length > 1 && plants[0].is_all) plantsView();
