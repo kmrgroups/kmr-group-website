@@ -10,6 +10,10 @@
   $("#m").addEventListener("click", (e) => { if (e.target.id === "m") closeM(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeM(); });
   const V = (id) => { const e = $("#" + id); return e ? (e.type === "checkbox" ? e.checked : e.value) : ""; };
+  /* tick-box dropdown of the CFT team / users for a name field (chairperson, minute-taker); names already saved that are not in the list stay selectable */
+  const pickSel = (id, cur, ph) => { const P = (S.load && S.load.people) || [], now = String(cur || "").split(/,\s*/).map((x) => x.trim()).filter(Boolean);
+    const names = P.map((p) => p.name), extra = now.filter((n) => !names.includes(n));
+    return `<select id="${id}" data-multi><option value="">${ph}…</option>${extra.map((n) => `<option value="${esc(n)}" selected>${esc(n)}</option>`).join("")}${P.map((p) => `<option value="${esc(p.name)}" ${now.includes(p.name) ? "selected" : ""}>${esc(p.name)}${p.role ? " · " + esc(p.role) : ""}</option>`).join("")}</select>`; };
   const opts = (arr, sel) => arr.map((x) => `<option${x === sel ? " selected" : ""}>${esc(x)}</option>`).join("");
   const langOpts = (sel) => LG.list.map((l) => `<option value="${l.tag}"${l.tag === sel ? " selected" : ""}>${esc(LG.label(l))}${l.voice ? "" : " (typing only)"}</option>`).join("");
   const lname = (t) => { const l = LG.byTag(t); return l ? l.name : (t || ""); };
@@ -83,7 +87,7 @@
     open(`<h3>New meeting</h3><div class="frm"><div style="grid-column:1/-1"><label>Subject / title *</label><input id="n_title" placeholder="e.g. Weekly production review"></div>
       <div><label>Meeting type</label><select id="n_type" data-add>${opts(TYPES, TYPES[4])}</select></div><div><label>Date *</label><input id="n_date" type="date" value="${today()}"></div>
       <div><label>Start time</label><input id="n_st" type="time"></div><div><label>Venue / link</label><input id="n_venue"></div>
-      <div><label>Chairperson</label><input id="n_chair" list="n_dl"></div><div><label>Minute-taker</label><input id="n_scribe" list="n_dl"></div>
+      <div><label>Chairperson</label>${pickSel("n_chair", "", "Choose chairperson")}</div><div><label>Minute-taker</label>${pickSel("n_scribe", "", "Choose minute-taker")}</div>
       <div><label>Main language</label><select id="n_lang">${langOpts("en-IN")}</select></div></div><datalist id="n_dl">${people.map((p) => `<option value="${esc(p.name)}">`).join("")}</datalist>
       <div class="row" style="margin-top:12px"><button class="btn" id="n_ok">Create and open</button><button class="btn o" id="n_x">Cancel</button></div>`);
     $("#n_x").onclick = closeM;
@@ -111,7 +115,7 @@ ${bar}
       <div><label>Date *</label><input id="h_date" type="date" value="${esc(String(m.meeting_date || "").slice(0, 10))}"${ro}></div>
       <div><label>Start</label><input id="h_st" type="time" value="${tm(m.start_time)}"${ro}></div><div><label>End</label><input id="h_en" type="time" value="${tm(m.end_time)}"${ro}></div>
       <div><label>Place / online link</label><input id="h_venue" value="${esc(m.venue || "")}"${ro}></div>
-      <div><label>Chairperson</label><input id="h_chair" list="h_dl" value="${esc(m.chairperson || "")}"${ro}></div><div><label>Minute-taker</label><input id="h_scribe" list="h_dl" value="${esc(m.scribe || "")}"${ro}></div>
+      <div><label>Chairperson</label>${w ? pickSel("h_chair", m.chairperson, "Choose chairperson") : `<input id="h_chair" value="${esc(m.chairperson || "")}" disabled>`}</div><div><label>Minute-taker</label>${w ? pickSel("h_scribe", m.scribe, "Choose minute-taker") : `<input id="h_scribe" value="${esc(m.scribe || "")}" disabled>`}</div>
       <div><label>Language of the meeting</label><select id="h_lang"${ro}>${langOpts(m.language || "en-IN")}</select></div>
 </div>
       <details class="opt"><summary>More details (optional): meeting type, agenda, previous minutes, next meeting, who gets the minutes</summary><div class="frm" style="margin-top:8px">      <div><label>Type</label><select id="h_type" data-add${ro}>${opts(TYPES.includes(m.mtype) || !m.mtype ? TYPES : [...TYPES, m.mtype], m.mtype)}</select></div>
