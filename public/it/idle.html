@@ -44,6 +44,7 @@ label.l{display:block;font-size:12px;font-weight:700;color:var(--mut);margin:10p
 .bd .sk{position:sticky;left:0;z-index:1;background:var(--card)}.bd th.sk{z-index:3;background:var(--bg)}
 @media(prefers-color-scheme:dark){.bd td.d.x{background:#3b1d22;color:#fecaca}}
 html.scanonly .tabs,html.scanonly .kmr-foot,html.scanonly .kmr-back,html.scanonly .kmr-present-link,html.scanonly a[href*='present.html'],html.scanonly #role,html.scanonly .kmr-plantsel{display:none!important}html.scanonly .panel{border-radius:12px;margin-top:10px}
+.qsug{display:flex;flex-direction:column;gap:6px;margin-top:6px;max-height:50vh;overflow:auto}.qsug button{text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:15px;line-height:1.35}.qsug button:disabled{opacity:.5}.qsug small{color:#64748b}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 </style></head><body>
 <header><span class="clogo" id="clogo" hidden></span><div><h1>Idle Machines</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span></header>
@@ -180,7 +181,7 @@ async function scan(){
   $('#scan').innerHTML=`<div class="guide">Scan the QR card on each machine that has stopped (or type its asset no. / machine code) — it is saved at once with the date and time of the scan. When all idle machines are scanned, press <b>Send notification</b> to send the list of idle machines to Telegram. When a machine runs again, press <b>Running again</b>.</div>
    ${ed?`<div class="card" style="margin:10px 0"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="qcam" style="flex:1;min-width:200px;padding:14px;font-size:17px">📷 Scan machine QR code</button></div>
    <div id="qcamw" class="hide" style="margin-top:10px;position:relative"><video id="qvid" playsinline muted style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video><canvas id="qcan" hidden></canvas><button class="btn o" id="qstop" style="margin-top:8px;width:100%">Close camera</button></div>
-   <div style="display:flex;gap:8px;margin-top:10px"><input id="qman" placeholder="or type asset no. / machine code" autocomplete="off" autocapitalize="characters" style="flex:1"><button class="btn o" id="qadd">Add</button></div></div>
+   <div style="display:flex;gap:8px;margin-top:10px"><input id="qman" placeholder="or type machine code / asset no. / name" autocomplete="off" autocapitalize="characters" style="flex:1"><button class="btn o" id="qadd">Add</button></div><div id="qsug" class="qsug"></div></div>
 `:'<div class="guide">You can see the list. Scanning needs editor access.</div>'}
    <h3 style="margin:16px 0 6px">Idle now</h3>
    <div class="kpis" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px">
@@ -188,6 +189,7 @@ async function scan(){
      <div class="card" style="text-align:center;border-color:#dc2626"><small class="mut">Stopped now</small><div style="font-size:24px;font-weight:800;color:#dc2626">${n(stop,0)}</div></div>
      <div class="card" style="text-align:center;border-color:#16a34a"><small class="mut">Running</small><div style="font-size:24px;font-weight:800;color:#16a34a">${n(Math.max(0,(+Q.total||0)-stop),0)}</div></div></div>
    ${open.length?tbl(['Sl no','Machine code','Asset no.','Machine name','Idle since (scan)','Scanned by',''],open.map((x,i)=>[i+1,`<b>${esc(x.code)}</b>`,esc(x.asset_no||''),esc(x.name||''),tm(x.at),esc(String(x.by||'').split('@')[0]),ed?`<button class="btn o s" data-qrun="${x.id}">Running again</button>`:''])):'<p class="mut">No machine is in the idle list now.</p>'}`;
+  if(ed&&$('#qman'))$('#qman').oninput=qSug;
   if(ed){$('#go').textContent=`📨 Send notification to Telegram (${open.length} idle)`;$('#go').disabled=false;$('#sb').classList.remove('hide')}
   const a=new URLSearchParams(location.search).get('asset');
   if(a&&ed){const u=new URL(location.href);u.searchParams.delete('asset');history.replaceState(null,'',u.pathname+u.search+'#go=scan');await scanAdd(a)}
@@ -196,6 +198,12 @@ async function scanAdd(q){try{const m=await call('kmr_idl_scan_find',{p_q:q});
   if(m.idle_since){say(`${m.code} is already in the idle list (since ${tm(m.idle_since)}).`);return}
   const r=await call('kmr_idl_scan_save',{p:{items:[{code:m.asset_no||m.code,at:new Date().toISOString()}]}});
   if(navigator.vibrate)navigator.vibrate(80);await scan();say(r.saved?`Saved idle: ${m.code} · ${m.asset_no||''} · ${m.name||''} at ${tm(new Date())}. Scan the next machine, or press Send notification.`:`${m.code} is already in the idle list.`,!!r.saved)}catch(x){say(x.message)}}
+/* type part of a machine code, asset no. or name → matching machines to tap */
+function qSug(){const v=$('#qman').value.trim().toUpperCase(),box=$('#qsug');if(!box)return;if(!v){box.innerHTML='';return}
+  const k=v.replace(/[^A-Z0-9]/g,''),idle=new Set((S.Q.open||[]).map(x=>x.code)),M=(S.L&&S.L.machines)||[];
+  const hit=M.filter(m=>{const c=String(m.code).toUpperCase(),a=String(m.asset_no||'').toUpperCase(),n=String(m.name||'').toUpperCase();return c.includes(v)||a.includes(v)||n.includes(v)||(k.length>=2&&(c.replace(/[^A-Z0-9]/g,'').includes(k)||a.replace(/[^A-Z0-9]/g,'').includes(k)))})
+    .sort((x,y)=>{const sx=String(x.code).toUpperCase().startsWith(v)||String(x.asset_no||'').toUpperCase().startsWith(v)?0:1,sy=String(y.code).toUpperCase().startsWith(v)||String(y.asset_no||'').toUpperCase().startsWith(v)?0:1;return sx-sy||String(x.code).localeCompare(String(y.code),undefined,{numeric:true})}).slice(0,12);
+  box.innerHTML=hit.length?hit.map(m=>`<button type="button" data-qpick="${esc(m.code)}" ${idle.has(m.code)?'disabled':''}><b>${esc(m.code)}</b> · ${esc(m.asset_no||'')}<br><small>${esc(m.name||'')}${idle.has(m.code)?' — already idle':''}</small></button>`).join(''):'<div class="mut" style="padding:8px">No machine matches.</div>'}
 async function scanSend(){const b=$('#go');if(!(S.Q.open||[]).length&&!await KMRDlg.yes('No machine is idle now.\nSend "no idle machines" to Telegram?'))return;b.disabled=true;
   try{const ss=await QP.sb.auth.getSession(),tk=ss&&ss.data&&ss.data.session&&ss.data.session.access_token;const res=await fetch('/it/console/api/idle/notify',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(tk||'')},body:JSON.stringify({slug:QP.slug})});const j=await res.json().catch(()=>({}));
     if(j.ok)say(`Notification sent to Telegram (${j.sent} recipient${j.sent===1?'':'s'}): ${j.idle} idle machine${j.idle===1?'':'s'}.`,true);else say('Telegram not sent: '+(j.error||res.status))}catch(x){say('Telegram not sent: '+x.message)}b.disabled=false}
@@ -220,6 +228,7 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='go'){if(hashGo()==='scan')scanSend();else save();return}
   if(e.target.id==='qcam'){camStart();return}
   if(e.target.id==='qstop'){camStop();return}
+  const qpk=e.target.closest('[data-qpick]');if(qpk){$('#qman').value='';$('#qsug').innerHTML='';await scanAdd(qpk.dataset.qpick);return}
   if(e.target.id==='qadd'){const v=$('#qman').value.trim();if(v){await scanAdd(v);$('#qman').value=''}return}
   const qr=e.target.closest('[data-qrun]');if(qr){const x=(S.Q.open||[]).find(o=>o.id===qr.dataset.qrun);
     if(!await KMRDlg.yes(`${x?x.code:'This machine'} is running again?\nIt leaves the idle list (kept in the log).`))return;
