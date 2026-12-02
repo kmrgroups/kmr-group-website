@@ -171,7 +171,7 @@ async function reg(){
   $('#rx').onclick=()=>xls('Idle machines register',['Sl no','Date','Shift','Machine code','Machine name','Reason code','Reason','Group','Idle minutes','Remarks','Entered by','Entered at'],(S.regRows||[]).map((x,i)=>[i+1,dd(x.entry_date),x.shift_code,x.machine_code,x.machine_name||'',x.reason_code,x.reason_name,x.reason_group||'',x.idle_min,x.remarks||'',x.updated_by||x.created_by||'',new Date(x.updated_at||x.created_at).toLocaleString('en-IN')]));
 }
 /* ---------- log ---------- */
-async function log(){const R=await call('kmr_idl_log',{}),AN={save:['Saved','#16a34a'],update:['Changed','#7c3aed'],delete:['Deleted','#dc2626'],qr_idle:['QR scan: idle','#dc2626'],qr_running:['QR: running again','#16a34a']};
+async function log(){const R=await call('kmr_idl_log',{}),AN={save:['Saved','#16a34a'],update:['Changed','#7c3aed'],delete:['Deleted','#dc2626'],qr_idle:['QR scan: idle','#dc2626'],qr_running:['QR: running again','#16a34a'],qr_delete:['QR entry deleted','#dc2626']};
   $('#log').innerHTML=`<div class="guide">Every save, change and delete with date, time, user and reason. This log cannot be changed or deleted.</div>`+(R.length?tbl(['Sl no','When','User','Action','Date','Shift','Machine','Reason','Idle min','Before','Why deleted'],R.map((l,i)=>{const d=l.detail||{},a=AN[l.action]||[l.action,'#64748b'],w=d.was;return[i+1,new Date(l.at).toLocaleString('en-IN'),esc(l.email||''),`<span class="chip" style="--c:${a[1]}">${esc(a[0])}</span>`,dd(d.date),esc(d.shift||''),esc(d.machine||''),esc(d.reason||''),d.idle_min!=null?n(d.idle_min,0):'',w?esc(w.reason+' · '+w.idle_min+' min'):'',esc(l.reason||'')]}),[8]):'<p class="mut">No entries yet.</p>');}
 /* ---------- QR scan (mobile): scan the QR card on the stopped machine → idle list with date and time → Telegram ---------- */
 S.Q={};let cam=null;
@@ -188,7 +188,7 @@ async function scan(){
      <div class="card" style="text-align:center"><small class="mut">Total machines</small><div style="font-size:24px;font-weight:800">${n(Q.total,0)}</div></div>
      <div class="card" style="text-align:center;border-color:#dc2626"><small class="mut">Stopped now</small><div style="font-size:24px;font-weight:800;color:#dc2626">${n(stop,0)}</div></div>
      <div class="card" style="text-align:center;border-color:#16a34a"><small class="mut">Running</small><div style="font-size:24px;font-weight:800;color:#16a34a">${n(Math.max(0,(+Q.total||0)-stop),0)}</div></div></div>
-   ${open.length?tbl(['Sl no','Machine code','Asset no.','Machine name','Idle since (scan)','Scanned by',''],open.map((x,i)=>[i+1,`<b>${esc(x.code)}</b>`,esc(x.asset_no||''),esc(x.name||''),tm(x.at),esc(String(x.by||'').split('@')[0]),ed?`<button class="btn o s" data-qrun="${x.id}">Running again</button>`:''])):'<p class="mut">No machine is in the idle list now.</p>'}`;
+   ${open.length?tbl(['Sl no','Machine code','Asset no.','Machine name','Idle since (scan)','Scanned by',''],open.map((x,i)=>[i+1,`<b>${esc(x.code)}</b>`,esc(x.asset_no||''),esc(x.name||''),tm(x.at),esc(String(x.by||'').split('@')[0]),ed?`<div style="display:flex;gap:6px;justify-content:flex-end"><button class="btn o s" data-qrun="${x.id}">Running again</button><button class="btn s" style="background:#fff;color:#dc2626;border:1px solid #dc2626" data-qdel="${x.id}">Delete</button></div>`:''])):'<p class="mut">No machine is in the idle list now.</p>'}`;
   if(ed&&$('#qman'))$('#qman').oninput=qSug;
   if(ed){$('#go').textContent=`📨 Send notification to Telegram (${open.length} idle)`;$('#go').disabled=false;$('#sb').classList.remove('hide')}
   const a=new URLSearchParams(location.search).get('asset');
@@ -230,6 +230,11 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='qstop'){camStop();return}
   const qpk=e.target.closest('[data-qpick]');if(qpk){$('#qman').value='';$('#qsug').innerHTML='';await scanAdd(qpk.dataset.qpick);return}
   if(e.target.id==='qadd'){const v=$('#qman').value.trim();if(v){await scanAdd(v);$('#qman').value=''}return}
+  const qd=e.target.closest('[data-qdel]');if(qd){const x=(S.Q.open||[]).find(o=>o.id===qd.dataset.qdel),nm=x?`${x.code} (${x.asset_no||''})`:'this machine';
+    if(!await KMRDlg.yes(`DELETE the idle entry of ${nm}?\nUse this only if it was scanned or entered by mistake. Its idle minutes are removed too.`))return;
+    if(!await KMRDlg.yes('FINAL WARNING: are you really sure?\nThe deletion is kept in the log with your name, date and time and cannot be undone.'))return;
+    const why=await KMRDlg.ask('Reason for deleting (required):','Scanned by mistake');if(why===null||why.trim().length<3){say('A reason is required. Nothing was deleted.');return}
+    try{await call('kmr_idl_scan_delete',{p_id:qd.dataset.qdel,p_reason:why.trim()});say('Deleted. Kept in the log.',true);await scan()}catch(x2){say(x2.message)}return}
   const qr=e.target.closest('[data-qrun]');if(qr){const x=(S.Q.open||[]).find(o=>o.id===qr.dataset.qrun);
     if(!await KMRDlg.yes(`${x?x.code:'This machine'} is running again?\nIt leaves the idle list (kept in the log).`))return;
     try{await call('kmr_idl_scan_end',{p_id:qr.dataset.qrun});say('Marked running. Kept in the log.',true);await scan()}catch(x2){say(x2.message)}return}
