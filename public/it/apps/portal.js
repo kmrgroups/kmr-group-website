@@ -378,6 +378,7 @@
     ["mail", "finance", "Finance report", "Sales, receivables, payables, cash (Profit & Loss admins only)", "09:00", [1, 2, 3, 4, 5, 6]],
     ["telegram", "evening", "Evening unit report", "Customer schedule, raw material stock, work in progress, job work, idle machines (pictures)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
     ["telegram", "sales", "Product wise sales report", "Day's invoices part by part with tax (picture)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
+    ["telegram", "rejection", "Rejection, rework & hold", "Sent by the Send to Telegram button in the Rejection app after the day's entries are typed (not at a fixed time, so How often and Time do not apply): month dashboard + scrap, rework and hold tables (pictures)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
     ["whatsapp", "evening", "Evening unit report", "Same pictures, for people who have not linked Telegram", "09:30", [1, 2, 3, 4, 5, 6, 7]]];
   const NT_CH = { mail: ["Mail", "Sent to e-mail addresses."], telegram: ["Telegram", "Sent as pictures to people who linked Telegram and to the unit's Telegram group."], whatsapp: ["WhatsApp", "Sent as pictures to mobile numbers of people who have not linked Telegram."] };
   const NT_PARTS = {
@@ -393,7 +394,7 @@
     if (error) { m.querySelector(".msg").textContent = /does not exist|Could not find/i.test(error.message) ? "This needs the latest KMR database update. Please contact KMR support." : error.message; return; }
     const rules = g.rules || [], find = (c, r) => rules.find((x) => x.channel === c && x.report === r);
     const people = (c) => c === "mail" ? g.mail_people || [] : c === "telegram" ? [...(g.group ? [{ key: "group", name: "Unit Telegram group", sub: g.group }] : []), ...(g.phone_people || []).filter((x) => x.tg).map((x) => ({ ...x, sub: x.sub + " · Telegram linked" }))] : (g.phone_people || []).filter((x) => !x.tg);
-    const partsHtml = (r, c, rule) => { const L = NT_PARTS[r]; if (!L) return `<div class="nt-pt"><small>One picture, product wise.</small></div>`; const pk = rule ? rule.parts || [] : [];
+    const partsHtml = (r, c, rule) => { const L = NT_PARTS[r]; if (!L) return r === "rejection" ? "" : `<div class="nt-pt"><small>One picture, product wise.</small></div>`; const pk = rule ? rule.parts || [] : [];
       return `<details class="nt-pt"><summary>What it carries: <span class="nt-ps">${pk.length ? pk.length + " of " + L.length + " chosen" : "everything"}</span></summary><div class="nt-list"><small>Tick only the data to send. Tick none to send everything.</small>${L.map(([k, n]) => `<label><input type="checkbox" class="nt-pp" value="${k}" ${pk.includes(k) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div></details>`; };
     const row = ([c, r, title, about, t0, d0]) => {
       const rule = find(c, r), on = rule ? rule.enabled : true, fq = rule ? rule.freq : (d0.length === 7 ? "daily" : "weekly"), days = rule ? rule.weekdays : d0, md = rule ? rule.month_day : 1, tm = rule ? rule.send_time : t0, picked = rule ? rule.recipients : [], pp = people(c);
