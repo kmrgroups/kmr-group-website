@@ -46,6 +46,16 @@ label.l{display:block;font-size:12px;font-weight:700;color:var(--mut);margin:10p
 .savebar .btn{width:100%;max-width:760px;display:block;margin:0 auto;padding:14px;font-size:17px}
 .del{border:1px solid var(--r);color:var(--r);background:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;flex:none}
 .mq{width:96px;padding:6px 8px;text-align:right}
+/* filters, Pareto charts, daily tracker, analysis report */
+.flt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.flt select,.flt input{width:auto;max-width:220px;padding:8px}
+.tg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.tg button{border:0;background:var(--card);padding:8px 12px;font-weight:700;cursor:pointer;color:var(--mut)}.tg button.on{background:var(--b1);color:#fff}
+.kpi small{display:block;font-size:11px;margin-top:2px}.up{color:var(--r);font-weight:700}.dn{color:var(--g);font-weight:700}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:22px;margin-top:16px}.pgrid h3{margin:6px 0 2px;font-size:15px}
+svg.par{width:100%;height:auto;display:block;color:var(--ink)}svg.par text{fill:currentColor;font-size:10px}svg.par .ax{stroke:var(--line)}svg.par rect:hover{opacity:.8}
+.trk td.c{cursor:pointer;text-align:center;min-width:28px;padding:6px 2px;font-variant-numeric:tabular-nums}.trk td.c:hover{outline:2px solid var(--b1);outline-offset:-2px}.trk th.dy{text-align:center;padding:6px 2px;min-width:28px}.trk .we{background-color:rgba(148,163,184,.14)}
+.trk td.lab,.trk th.lab{position:sticky;left:0;background:var(--card);z-index:1;min-width:180px;max-width:260px}.trk th.lab{z-index:3;background:var(--bg)}.trk tr.sec td{background:var(--bg);font-weight:800;color:var(--b2);font-size:11px;text-transform:uppercase}.trk tr.tot td.lab{background:var(--bg)}
+.rep h2{font-size:17px;margin:22px 0 8px;border-bottom:2px solid var(--line);padding-bottom:4px}.rep ol{padding-left:22px}.rep ol li{margin:8px 0}.rep ul li{margin:6px 0}.rep p{margin:6px 0}
+@media print{header,.tabs,.kmr-foot,.savebar,#msg,.noprint,.kmr-present-link{display:none!important}body{background:#fff;color:#000;padding:0!important}main{padding:0}.panel{border:0;padding:0}.sc{max-height:none;overflow:visible;border:0}th{position:static}.rep h2{break-after:avoid}tr{break-inside:avoid}}
 /* pop-up form */
 .kmod{position:fixed;inset:0;z-index:99990;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px}.kmod .in{background:var(--card);border-radius:14px;max-width:620px;width:100%;max-height:calc(100dvh - 28px);overflow-y:auto;padding:18px}.kmod h3{margin:0 0 6px}
 .kmod .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
@@ -56,13 +66,13 @@ html.mob .tabs .tab:not([data-t=ent]),html.mob .kmr-present-link,html.mob a[href
 html.mob .kmr-foot{display:none!important}html.mob .savebar{z-index:2147483000}html.mob body{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
 </style></head><body>
 <header><span class="clogo" id="clogo" hidden></span><div><h1>Rejection & Scrap</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span></header>
-<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="ent" href="#go=ent">Rejection entry</a><a class="tab" data-t="reg" href="#go=reg">Register</a><a class="tab" data-t="mon" href="#go=mon">Month summary</a><a class="tab" data-t="parts" href="#go=parts">Parts & defects</a><a class="tab" data-t="log" href="#go=log">Log</a></div>
+<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="ana" href="#go=ana">Analysis</a><a class="tab" data-t="ent" href="#go=ent">Rejection entry</a><a class="tab" data-t="day" href="#go=day">Daily tracker</a><a class="tab" data-t="reg" href="#go=reg">Register</a><a class="tab" data-t="mon" href="#go=mon">Month summary</a><a class="tab" data-t="parts" href="#go=parts">Parts & defects</a><a class="tab" data-t="log" href="#go=log">Log</a></div>
 <main><div class="panel"><div id="msg"></div>
-<section id="std"></section><section id="dash" class="hide"></section><section id="ent" class="hide"></section><section id="reg" class="hide"></section><section id="mon" class="hide"></section><section id="parts" class="hide"></section><section id="log" class="hide"></section></div></main>
+<section id="std"></section><section id="dash" class="hide"></section><section id="ana" class="hide"></section><section id="ent" class="hide"></section><section id="day" class="hide"></section><section id="reg" class="hide"></section><section id="mon" class="hide"></section><section id="parts" class="hide"></section><section id="log" class="hide"></section></div></main>
 <div class="savebar hide" id="sb"><button type="button" class="btn" id="go">Save</button></div>
 <script src="/it/kmr-lock.js"></script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/kmr-mobile.js"></script>
 <script>
-const {$,esc,say,call}=QP,APP='rej',TABS=['std','dash','ent','reg','mon','parts','log'];
+const {$,esc,say,call}=QP,APP='rej',TABS=['std','dash','ana','ent','day','reg','mon','parts','log'];
 /* Mobile / tablet in portrait: only the entry screen. Register (view, edit, delete), month summary and setup are on the desktop. */
 const MOB=matchMedia('(max-width:820px)').matches;if(MOB)document.documentElement.classList.add('mob');
 const S={L:null,e:{date:'',shift:'',part:'',machine:'',kind:'Scrap',rows:{},saved:{},extra:[]},pq:'',mon:'',mrows:null,medit:{},R12:null};
@@ -87,43 +97,195 @@ async function route(){
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===go));
   TABS.forEach(s=>$('#'+s).classList.toggle('hide',s!==go));$('#sb').classList.add('hide');
   if(go==='std'){KMRStd.draw($('#std'),APP);return}
-  try{await load();({dash,ent,reg,mon,parts,log})[go]()}catch(e){say(e.message)}
+  try{await load();await({dash,ana,ent,day,reg,mon,parts,log})[go]()}catch(e){say(e.message)}
 }
 const tbl=(h,rows,num=[],foot)=>`<div class="sc"><table><thead><tr>${h.map((x,i)=>`<th${num.includes(i)?' class="n"':''}>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${num.includes(i)?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}${foot?`<tr class="tot">${foot.map((c,i)=>`<td${num.includes(i)?' class="n"':''}>${c}</td>`).join('')}</tr>`:''}</tbody></table></div>`;
 const bars=(obj,fmt,lim=10,cum)=>{const all=Object.entries(obj).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),t=all.slice(0,lim),mx=t.length?t[0][1]:1,tot=all.reduce((a,x)=>a+x[1],0);let c=0;
   return t.length?`<div class="bars">${t.map(([k,v])=>{c+=v;return`<div class="b"><span>${esc(k)}</span><i style="width:${Math.max(3,v/mx*100)}%"></i><b>${fmt(v)}${cum?` <small>${(c/tot*100).toFixed(0)}%</small>`:''}</b></div>`}).join('')}</div>`:'<p class="mut">No rejections in this period.</p>'};
 const add=(o,k,v)=>{o[k]=(o[k]||0)+v};
+/* ---------- period filter (day, month, year or date range), shared by the dashboard and the analysis ---------- */
+S.met='q';
+const monEnd=(m)=>{const d=new Date(m.slice(0,7)+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+1,0);return d.toISOString().slice(0,10)};
+const monAdd=(m,k)=>{const d=new Date(m.slice(0,7)+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+k,1);return d.toISOString().slice(0,7)};
+const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
+const mn=(a,b)=>a<b?a:b;
+const dk=(d)=>String(d||'').trim().replace(/\s+/g,' ').toLowerCase();
+const pct=(a,b)=>b?(a/b*100).toFixed(a/b<.1?1:0)+'%':'—';
+const short=(v)=>{v=+v||0;return v>=1e7?(v/1e7).toFixed(1)+'Cr':v>=1e5?(v/1e5).toFixed(1)+'L':v>=1e3?(v/1e3).toFixed(1)+'k':String(Math.round(v))};
+function fInit(){const t=S.L.today;if(!S.f)S.f={mode:'y',day:t,month:t.slice(0,7),year:t.slice(0,4),from:t.slice(0,8)+'01',to:t,part:''}}
+function period(){const f=S.f,t=S.L.today;let from,to,label,prev,pl;
+  if(f.mode==='d'){from=to=f.day;label=dd(f.day);prev=[addD(f.day,-1),addD(f.day,-1)];pl='the day before'}
+  else if(f.mode==='m'){from=f.month+'-01';to=mn(monEnd(f.month),t);label=monName(f.month);const pm=monAdd(f.month,-1);prev=[pm+'-01',monEnd(pm)];pl=monName(pm)}
+  else if(f.mode==='y'){from=f.year+'-01-01';to=mn(f.year+'-12-31',t);label='Year '+f.year;prev=[(f.year-1)+'-01-01',(f.year-1)+to.slice(4)];pl=`${dd(prev[0])} to ${dd(prev[1])}`}
+  else{from=f.from<=f.to?f.from:f.to;to=mn(f.from<=f.to?f.to:f.from,t);label=dd(from)+' to '+dd(to);const k=days(from,to);prev=[addD(from,-k),addD(from,-1)];pl=`${dd(prev[0])} to ${dd(prev[1])}`}
+  const gran=f.mode==='y'||(f.mode==='r'&&days(from,to)>62)?'month':'day',tf=f.mode==='d'?addD(from,-29):from;
+  return{from,to,label,prev,pl,gran,tf}}
+function fbar(){const f=S.f,L=S.L,t=L.today,ys=[];for(let y=+t.slice(0,4);y>=+t.slice(0,4)-3;y--)ys.push(y);
+  return`<div class="flt noprint"><select id="fm" title="Day, month or year wise">${[['d','Day wise'],['m','Month wise'],['y','Year wise'],['r','Date range']].map(([v,l])=>`<option value="${v}" ${f.mode===v?'selected':''}>${l}</option>`).join('')}</select>
+  <button type="button" class="btn o s" data-fst="-1" title="Previous">◀</button>
+  ${f.mode==='d'?`<input id="fd" type="date" max="${t}" value="${f.day}">`:f.mode==='m'?`<input id="fmo" type="month" max="${t.slice(0,7)}" value="${f.month}">`:f.mode==='y'?`<select id="fy">${ys.map(y=>`<option ${f.year==y?'selected':''}>${y}</option>`).join('')}</select>`:`<input id="ff" type="date" max="${t}" value="${f.from}"><span class="mut">to</span><input id="ft" type="date" max="${t}" value="${f.to}">`}
+  <button type="button" class="btn o s" data-fst="1" title="Next">▶</button>
+  <select id="fp" style="max-width:260px"><option value="">All parts</option>${(L.parts||[]).map(p=>`<option value="${esc(p.code)}" ${f.part===p.code?'selected':''}>${esc(p.code)} · ${esc(p.name)}</option>`).join('')}</select>
+  <span class="tg" title="Rank by pieces or by cost"><button type="button" data-met="q" class="${S.met!=='c'?'on':''}">Pcs</button><button type="button" data-met="c" class="${S.met==='c'?'on':''}">₹ Cost</button></span>
+  <span class="grow"></span>${L.can_edit&&hashGo()==='dash'?`<a class="btn s" href="#go=ent">Enter rejections</a>`:''}${hashGo()==='ana'?'<button type="button" class="btn o s" id="aprint">Print / save PDF</button>':''}</div>`}
+function fStep(k){const f=S.f,t=S.L.today;
+  if(f.mode==='d')f.day=mn(addD(f.day,k),t);else if(f.mode==='m')f.month=mn(monAdd(f.month,k),t.slice(0,7));else if(f.mode==='y')f.year=String(Math.min(+f.year+k,+t.slice(0,4)));
+  else{const P=period(),n2=days(P.from,P.to);f.from=addD(P.from,k*n2);f.to=mn(addD(P.to,k*n2),t)}}
+/* entries, fetched by whole months and kept until something is saved */
+const RC={},DC={},MC={};
+function dropCache(){[RC,DC,MC].forEach(o=>{for(const k in o)delete o[k]})}
+async function rows(from,to){const t=S.L.today,need=[];let m=from.slice(0,7);while(m<=to.slice(0,7)){if(!RC[m])need.push(m);m=monAdd(m,1)}
+  for(let i=0;i<need.length;){let j=i;while(j+1<need.length&&need[j+1]===monAdd(need[j],1)&&j-i<11)j++;
+    const a=need[i]+'-01',b=mn(monEnd(need[j]),t);for(let k=i;k<=j;k++)RC[need[k]]=[];
+    if(a<=b)(await call('kmr_rej_list',{p_from:a,p_to:b})).forEach(r=>{const k=r.entry_date.slice(0,7);(RC[k]=RC[k]||[]).push(r)});i=j+1}
+  const out=[];m=from.slice(0,7);while(m<=to.slice(0,7)){(RC[m]||[]).forEach(r=>{if(r.entry_date>=from&&r.entry_date<=to)out.push(r)});m=monAdd(m,1)}return out}
+async function monthRows(m){if(!MC[m])MC[m]=await call('kmr_rej_month',{p_month:m+'-01'});return MC[m]}
+/** dispatch per part in a period: Sales Flow (else the typed quantity) for whole months, Sales Flow days for part of a month */
+async function dispOf(from,to){const k=from+'|'+to;if(!DC[k])DC[k]=await call('kmr_rej_dispatch',{p_from:from,p_to:to}).catch(()=>({months:[],days:[],err:1}));
+  const D=DC[k],t=S.L.today,q={},src={},whole=new Set();
+  (D.months||[]).forEach(x=>{const ms=String(x.m).slice(0,10),me=monEnd(ms);if(ms>=from&&(me<=to||(to>=t&&me>t))){whole.add(x.p+'|'+ms.slice(0,7));const v=+x.sf>0?+x.sf:+x.typed||0;if(v>0){add(q,x.p,v);(src[x.p]=src[x.p]||new Set()).add(+x.sf>0?'Sales Flow':'typed')}}});
+  (D.days||[]).forEach(x=>{const d=String(x.d).slice(0,10);if(d>=from&&d<=to&&!whole.has(x.p+'|'+d.slice(0,7))){add(q,x.p,+x.q);(src[x.p]=src[x.p]||new Set()).add('Sales Flow')}});
+  return{q,src,err:D.err}}
+/** scrap PPM against dispatch, over the parts that have dispatch in the period */
+function ppmOfRows(Sc,D,part){let sp=0,dq=0;const parts=new Set(Object.keys(D.q).filter(p=>D.q[p]>0&&(!part||p===part)));parts.forEach(p=>dq+=D.q[p]);Sc.forEach(r=>{if(parts.has(r.part_code))sp+= +r.qty});
+  const srcs=new Set();parts.forEach(p=>(D.src[p]||[]).forEach(s=>srcs.add(s)));return{ppm:dq?sp/dq*1e6:null,dq,sp,np:parts.size,src:[...srcs].join(' + ')}}
+/** machine of an entry: the machine chosen, else the machine written in the remarks of imported history ("M/C NEJ-01" or "B-02: 3, B-50: 2") */
+function mcs(r){if(r.machine_code)return[[String(r.machine_code).toUpperCase(),+r.qty]];const m=/M\/C (.+)$/.exec(r.remarks||'');if(!m)return[];
+  const p=m[1].split(/,\s*/);if(p.length>1&&p.every(x=>/:\s*\d+$/.test(x)))return p.map(x=>{const i=x.lastIndexOf(':');return[x.slice(0,i).trim().toUpperCase(),+x.slice(i+1)]});return[[m[1].trim().toUpperCase(),+r.qty]]}
+/** type of defect, worked out from its name and section */
+function cat(r){const d=dk(r.defect);
+  if(r.section==='Setting'||/setting|first piece|1st piece|set ?up/.test(d))return'Setting & first piece';
+  if(/b\/h|blow ?hole|porosity|casting|unclear|hardness|material|crack/.test(d))return'Casting / material';
+  if(/damage|dent|chip ?off|chippoff|chip up|scratch|hit mark/.test(d))return'Handling damage';
+  if(/drill/.test(d))return'Drilling';
+  if(/clamp|power cut|loading/.test(d))return'Clamping / power cut';
+  if(/\bpg\b|gauge|go tight|no ?go|not go/.test(d))return'Gauge / thread fit';
+  if(/run ?out|symm|chamf|champ|csk|concentric|perpend|flatness/.test(d))return'Geometry (run-out, symmetry, chamfer)';
+  if(/finish|tool mark|chatter|burr|surface|roughing/.test(d))return'Surface / tool';
+  if(/o\/s|u\/s|over ?size|under ?size|length|\bod\b|\bid\b|bore|thick|height|depth|width|dia|step|o\/d|\d/.test(d))return'Dimension (oversize / undersize)';
+  return'Other'}
+const ACT={'Setting & first piece':'Use a setting approval sheet and a master piece for each part; set offsets from the last good piece of the previous lot; record the pieces used per changeover and set a limit; plan longer runs to cut changeovers.',
+  'Casting / material':'Raise it with the casting / material supplier (8D report with photos and quantities); add incoming sample checks for this defect; agree a debit for the scrap cost.',
+  'Handling damage':'Use trays or separators so parts never touch; reduce drop heights at chutes and bins; check for damage at every hand-over point; train operators on handling.',
+  'Drilling':'Count drill life and change drills before they wear out; check drill run-out and coolant; check the depth stop and the drill holder.',
+  'Clamping / power cut':'Check the fixture locators and clamping pressure; add a poka-yoke against wrong loading; keep a restart procedure (and UPS) for power cuts.',
+  'Gauge / thread fit':'Check the gauge calibration; gauge this feature more often (for example every 25 pcs) until it is stable; track thread insert / tap life and change it on a count.',
+  'Geometry (run-out, symmetry, chamfer)':'Check the fixture, centres and spindle run-out; clean chips from the locators at every loading; start SPC on this feature.',
+  'Surface / tool':'Change the insert at a fixed tool life; review cutting speed and feed; check the machine for vibration.',
+  'Dimension (oversize / undersize)':'Start SPC (X-bar R chart) on this dimension; compensate tool wear at fixed intervals; first-off and last-off checks every shift; watch the size at machine warm-up.',
+  'Other':'Do a 5-why with the operator and setter to find the cause.'};
+/** Pareto chart: bars largest first, cumulative % line, 80% line; the bars up to 80% are the vital few */
+function pareto(obj,fmt,N=12){const all=Object.entries(obj).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);if(!all.length)return'<p class="mut">No rejections in this period.</p>';
+  const tot=all.reduce((a,x)=>a+x[1],0);let vital=0,c0=0;for(const x of all){if(c0/tot>=.8)break;c0+=x[1];vital++}
+  const rest=all.slice(N).reduce((a,x)=>a+x[1],0),top=[...all.slice(0,N),...(rest>0?[[`Others (${all.length-N})`,rest]]:[])];
+  // the scale follows the named bars; a taller "Others" bar is cut at the top (its figure is written on it)
+  const W=640,H=300,l=44,r=38,tp=16,b=100,pw=W-l-r,ph=H-tp-b,bw=pw/top.length,mx=Math.max(...all.slice(0,N).map(x=>x[1])),cur=fmt===rs?'₹':'';let c=0;const pts=[];
+  const g=top.map(([k,v],i)=>{const was=c;c+=v;const cp=c/tot*100,x=l+i*bw,h=Math.min(v,mx)/mx*ph,y=tp+ph-h,oth=rest>0&&i===top.length-1;pts.push(`${(x+bw/2).toFixed(1)},${(tp+ph-cp/100*ph).toFixed(1)}`);
+    return`<g><title>${esc(k)}: ${fmt(v)} (${(v/tot*100).toFixed(1)}%, cumulative ${cp.toFixed(0)}%)</title><rect x="${(x+bw*.12).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw*.76).toFixed(1)}" height="${Math.max(h,1).toFixed(1)}" rx="3" fill="${oth?'#94a3b8':was/tot<.8?'#e11d48':'#c4b5fd'}"/>
+    <text x="${(x+bw/2).toFixed(1)}" y="${(y-3).toFixed(1)}" text-anchor="middle" style="font-size:9px">${cur}${short(v)}</text><text transform="translate(${(x+bw/2+3).toFixed(1)},${tp+ph+8}) rotate(-45)" text-anchor="end" style="font-size:9.5px">${esc(k.length>24?k.slice(0,23)+'…':k)}</text></g>`}).join('');
+  const y80=tp+ph*.2;
+  return`<svg class="par" viewBox="0 0 ${W} ${H}" role="img"><line class="ax" x1="${l}" y1="${tp+ph}" x2="${W-r}" y2="${tp+ph}"/><line class="ax" x1="${l}" y1="${tp}" x2="${l}" y2="${tp+ph}"/><line class="ax" x1="${W-r}" y1="${tp}" x2="${W-r}" y2="${tp+ph}"/>
+  <text x="${l-4}" y="${tp+4}" text-anchor="end">${cur}${short(mx)}</text><text x="${l-4}" y="${tp+ph}" text-anchor="end">0</text>
+  ${[0,50,80,100].map(p=>`<text x="${W-r+4}" y="${(tp+ph-p/100*ph+3).toFixed(1)}">${p}%</text>`).join('')}
+  <line x1="${l}" y1="${y80}" x2="${W-r}" y2="${y80}" stroke="#f59e0b" stroke-dasharray="4 3"/>${g}
+  <polyline points="${pts.join(' ')}" fill="none" stroke="#7c3aed" stroke-width="2"/>${pts.map(p=>`<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="2.6" fill="#7c3aed"/>`).join('')}</svg>
+  <p class="mut" style="font-size:12px;margin:2px 0 0"><b style="color:var(--b1)">${vital} of ${all.length}</b> make 80% of the total ${fmt(tot)}: ${all.slice(0,Math.min(vital,6)).map(x=>esc(x[0])).join(', ')}${vital>6?' …':''}</p>`}
+/** values of the period, keyed for the charts (label kept as first written) */
+function groups(Sc,val){const o={def:{},mc:{},part:{},proc:{},cus:{},sh:{}},LB={};let noMc=0;
+  Sc.forEach(r=>{const v=val(r),k=dk(r.defect);LB[k]=LB[k]||String(r.defect).trim();add(o.def,LB[k],v);add(o.part,r.part_code+' · '+(r.part_name||''),v);add(o.proc,r.section,v);add(o.cus,r.customer_name||'—',v);add(o.sh,'Shift '+r.shift_code,v);
+    const M=mcs(r);if(!M.length)noMc+=v;M.forEach(([m,q])=>add(o.mc,m,v*q/(+r.qty||1)))});o.noMc=noMc;return o}
 /* ---------- dashboard ---------- */
-S.dp=S.dp||'m';
-async function dash(){
-  const L=S.L,t=L.today,y0=addD(t.slice(0,8)+'01',0),f12=(()=>{const d=new Date(t+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-11,1);return d.toISOString().slice(0,7)+'-01'})();
-  if(!S.R12||S.R12.t!==t)S.R12={t,R:await call('kmr_rej_list',{p_from:f12,p_to:t})};
-  const lm=(()=>{const d=new Date(t+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1,1);return d.toISOString().slice(0,10)})(),lmEnd=addD(y0,-1);
-  const P={'0':[t,t,'Today'],'7':[addD(t,-6),t,'Last 7 days'],m:[y0,t,'This month'],l:[lm,lmEnd,'Last month'],y:[t.slice(0,4)+'-01-01'<f12?f12:t.slice(0,4)+'-01-01',t,'This year'],'12':[f12,t,'Last 12 months']},[from,to]=P[S.dp];
-  const R=S.R12.R.filter(r=>r.entry_date>=from&&r.entry_date<=to),Sc=R.filter(r=>r.kind==='Scrap'),Rw=R.filter(r=>r.kind==='Rework');
-  const pcs=Sc.reduce((a,r)=>a+ +r.qty,0),val=Sc.reduce((a,r)=>a+cost(r),0),rw=Rw.reduce((a,r)=>a+ +r.qty,0);
-  const byP={},byPq={},byD={},byC={},bySec={},byMc={},bySh={},byM={};
-  Sc.forEach(r=>{const pk=r.part_code+' · '+(r.part_name||'');add(byP,pk,cost(r));add(byPq,pk,+r.qty);add(byD,r.defect+' · '+(r.part_name||r.part_code),+r.qty);add(byC,r.customer_name||'—',cost(r));add(bySec,r.section,+r.qty);if(r.machine_code)add(byMc,r.machine_code,+r.qty);add(bySh,'Shift '+r.shift_code,+r.qty)});
-  S.R12.R.filter(r=>r.kind==='Scrap').forEach(r=>add(byM,r.entry_date.slice(0,7),cost(r)));
-  const months=[];{const d=new Date(f12+'T00:00:00Z');for(let i=0;i<12;i++){months.push(d.toISOString().slice(0,7));d.setUTCMonth(d.getUTCMonth()+1)}}const mx=Math.max(1,...months.map(m=>byM[m]||0));
-  // PPM against dispatch: whole months only (dispatch quantities are typed in Month summary)
-  let ppm='—',ppmWhy='PPM is shown for whole months (this month, last month, this year, 12 months) once dispatch quantities are in Month summary.';
-  if(['m','l','y','12'].includes(S.dp)){const ms=months.filter(m=>m+'-01'>=from.slice(0,8)+'01'&&m+'-01'<=to);let disp=0,sp=0;
-    (await Promise.all(ms.map(monthRows))).flat().forEach(x=>{if(+x.dispatch>0){disp+= +x.dispatch;sp+= +x.scrap}});
-    if(disp){ppm=n(sp/disp*1e6);ppmWhy=`Scrap pcs ÷ dispatch qty × 1,000,000, for the parts with dispatch entered (${n(disp)} pcs dispatched).`}}
-  const top=Object.entries(byP).sort((a,b)=>b[1]-a[1])[0],topD=Object.entries(byD).sort((a,b)=>b[1]-a[1])[0];
-  $('#dash').innerHTML=`<div class="row"><select id="dp" style="max-width:200px">${Object.entries(P).map(([v,x])=>`<option value="${v}" ${S.dp===v?'selected':''}>${x[2]}</option>`).join('')}</select><span class="mut">${dd(from)} to ${dd(to)}</span><span class="grow"></span>${L.can_edit?`<a class="btn s" href="#go=ent">Enter rejections</a>`:''}</div>
-  <div class="kpis"><div class="kpi"><span>Scrap pcs</span><b>${n(pcs)}</b></div><div class="kpi" style="--c:var(--b2)"><span>Scrap cost</span><b>${rs(val)}</b></div>
-  <div class="kpi" style="--c:var(--a)"><span>Rework pcs</span><b>${n(rw)}</b></div><div class="kpi" style="--c:#ea580c" title="${esc(ppmWhy)}"><span>Scrap PPM vs dispatch</span><b>${ppm}</b></div>
-  <div class="kpi" style="--c:#0891b2"><span>Top part (cost)</span><b style="font-size:15px">${top?esc(top[0])+' <span class="mut">'+rs(top[1])+'</span>':'—'}</b></div>
-  <div class="kpi" style="--c:#16a34a"><span>Top defect (pcs)</span><b style="font-size:15px">${topD?esc(topD[0])+' <span class="mut">'+n(topD[1])+'</span>':'—'}</b></div></div>
-  <p class="mut" style="font-size:12px;margin:-6px 0 12px">${esc(ppmWhy)} Scrap cost = quantity × part cost on the day it was entered.</p>
-  <h3 style="margin:6px 0">Scrap cost by month (last 12 months)</h3><div class="trend">${months.map(m=>`<div><b>${byM[m]?n(byM[m]/1000,1)+'k':''}</b><i style="height:${(byM[m]||0)/mx*120}px"></i><span class="mut">${monName(m)}</span></div>`).join('')}</div>
-  <div class="cols" style="margin-top:14px"><div><h3>Parts by scrap cost (Pareto, cumulative %)</h3>${bars(byP,rs,12,true)}</div><div><h3>Top defects (pcs)</h3>${bars(byD,n,12,true)}</div>
-  <div><h3>Scrap cost by customer</h3>${bars(byC,rs)}</div><div><h3>Scrap pcs by section</h3>${bars(bySec,n)}</div><div><h3>Scrap pcs by machine</h3>${bars(byMc,n)}</div><div><h3>Scrap pcs by shift</h3>${bars(bySh,n)}</div></div>`;
-  $('#dp').onchange=()=>{S.dp=$('#dp').value;dash()};
+async function dash(){fInit();const L=S.L,P=period(),f=S.f;$('#dash').innerHTML=fbar()+'<p class="mut">Loading…</p>';
+  const RA=await rows(mn(P.tf,P.prev[0]),P.to),pf=(r)=>!f.part||r.part_code===f.part,inP=(r,a,b)=>r.entry_date>=a&&r.entry_date<=b;
+  const R=RA.filter(r=>pf(r)&&inP(r,P.from,P.to)),Sc=R.filter(r=>r.kind==='Scrap'),Pv=RA.filter(r=>pf(r)&&r.kind==='Scrap'&&inP(r,P.prev[0],P.prev[1]));
+  const sum=(A,fn)=>A.reduce((a,r)=>a+fn(r),0),pcs=sum(Sc,r=>+r.qty),val=sum(Sc,cost),rw=sum(R.filter(r=>r.kind==='Rework'),r=>+r.qty),ppcs=sum(Pv,r=>+r.qty),pval=sum(Pv,cost);
+  const D=await dispOf(P.from,P.to),PP=ppmOfRows(Sc,D,f.part),vfn=S.met==='c'?cost:(r)=>+r.qty,fm=S.met==='c'?rs:n,G=groups(Sc,vfn);
+  const chg=(a,b)=>b?`<small class="${a>b?'up':'dn'}">${a>b?'▲':'▼'} ${Math.abs((a-b)/b*100).toFixed(0)}% vs ${esc(P.pl)}</small>`:`<small class="mut">nothing in ${esc(P.pl)}</small>`;
+  const top=Object.entries(G.part).sort((a,b)=>b[1]-a[1])[0],topD=Object.entries(G.def).sort((a,b)=>b[1]-a[1])[0];
+  // trend: days of the month (or the 30 days up to the chosen day), or months of the year
+  const TR={},keys=[];if(P.gran==='day'){for(let d=P.tf;d<=P.to;d=addD(d,1))keys.push(d)}else{for(let m=P.from.slice(0,7);m<=P.to.slice(0,7);m=monAdd(m,1))keys.push(m)}
+  RA.filter(r=>pf(r)&&r.kind==='Scrap'&&inP(r,P.tf,P.to)).forEach(r=>add(TR,P.gran==='day'?r.entry_date:r.entry_date.slice(0,7),vfn(r)));const tmx=Math.max(1,...keys.map(k=>TR[k]||0));
+  const tlab=(k)=>P.gran==='day'?(keys.length>31?k.slice(8)+'/'+k.slice(5,7):k.slice(8)):monName(k);
+  $('#dash').innerHTML=fbar()+`<p class="mut" style="margin:-4px 0 10px">${esc(P.label)} · ${dd(P.from)} to ${dd(P.to)}${f.part?' · part '+esc(f.part):''}</p>
+  <div class="kpis"><div class="kpi"><span>Scrap pcs</span><b>${n(pcs)}</b>${chg(pcs,ppcs)}</div><div class="kpi" style="--c:var(--b2)"><span>Scrap cost</span><b>${rs(val)}</b>${chg(val,pval)}</div>
+  <div class="kpi" style="--c:#ea580c" title="Scrap pcs ÷ dispatch qty × 1,000,000, over the parts dispatched in the period"><span>Scrap PPM vs dispatch</span><b>${PP.ppm==null?'—':n(PP.ppm)}</b><small class="mut">${PP.dq?`${n(PP.dq)} pcs dispatched · ${esc(PP.src)}`:D.err?'dispatch not available':'no dispatch in this period'}</small></div>
+  <div class="kpi" style="--c:var(--a)"><span>Rework pcs</span><b>${n(rw)}</b></div>
+  <div class="kpi" style="--c:#0891b2"><span>Top part (${S.met==='c'?'cost':'pcs'})</span><b style="font-size:14px">${top?esc(top[0])+' <span class="mut">'+fm(top[1])+'</span>':'—'}</b></div>
+  <div class="kpi" style="--c:#16a34a"><span>Top defect (${S.met==='c'?'cost':'pcs'})</span><b style="font-size:14px">${topD?esc(topD[0])+' <span class="mut">'+fm(topD[1])+'</span>':'—'}</b></div></div>
+  <h3 style="margin:6px 0">Scrap ${S.met==='c'?'cost':'pcs'} by ${P.gran==='day'?'day':'month'}${f.mode==='d'?' (30 days up to the day)':''}</h3>
+  <div class="trend">${keys.map(k=>`<div title="${P.gran==='day'?dd(k):monName(k)}: ${fm(TR[k]||0)}"><b>${TR[k]?short(TR[k]):''}</b><i style="height:${(TR[k]||0)/tmx*120}px;${k===P.from&&f.mode==='d'?'background:#f59e0b':''}"></i><span class="mut">${tlab(k)}</span></div>`).join('')}</div>
+  <div class="pgrid"><div><h3>Defect wise Pareto</h3>${pareto(G.def,fm)}</div><div><h3>Machine wise Pareto</h3>${pareto(G.mc,fm)}${G.noMc?`<p class="mut" style="font-size:12px;margin:2px 0">${fm(G.noMc)} (${pct(G.noMc,S.met==='c'?val:pcs)}) has no machine recorded and is not in this chart.</p>`:''}</div>
+  <div><h3>Part wise Pareto</h3>${pareto(G.part,fm)}</div><div><h3>Process wise Pareto <small class="mut">(stage where it was found)</small></h3>${pareto(G.proc,fm,6)}</div></div>
+  <div class="cols" style="margin-top:14px"><div><h3>Scrap by customer</h3>${bars(G.cus,fm)}</div><div><h3>Scrap by shift</h3>${bars(G.sh,fm)}</div></div>
+  <p class="mut" style="font-size:12px">Scrap cost = quantity × part cost on the day it was entered. Dispatch comes from Sales Flow; months before Sales Flow use the quantity typed in Month summary. Hover a bar to see its figures. For the full write-up, open <a href="#go=ana">Analysis</a>.</p>`;
 }
-const MC={};async function monthRows(m){if(!MC[m])MC[m]=await call('kmr_rej_month',{p_month:m+'-01'});return MC[m]}
+/* ---------- analysis report with recommendations ---------- */
+async function ana(){fInit();const L=S.L,P=period(),f=S.f;$('#ana').innerHTML=fbar()+'<p class="mut">Working out the analysis…</p>';
+  const RA=await rows(mn(P.from,P.prev[0]),P.to),pf=(r)=>!f.part||r.part_code===f.part,inP=(r,a,b)=>r.entry_date>=a&&r.entry_date<=b;
+  const R=RA.filter(r=>pf(r)&&inP(r,P.from,P.to)),Sc=R.filter(r=>r.kind==='Scrap'),Pv=RA.filter(r=>pf(r)&&r.kind==='Scrap'&&inP(r,P.prev[0],P.prev[1]));
+  if(!Sc.length){$('#ana').innerHTML=fbar()+`<p class="mut">No scrap recorded in ${esc(P.label)}${f.part?' for part '+esc(f.part):''}. Choose another period.</p>`;return}
+  const D=await dispOf(P.from,P.to),PP=ppmOfRows(Sc,D,f.part),isC=S.met==='c',W=(x)=>isC?x.c:x.q,unit=isC?'cost':'pcs',fm=isC?rs:n;
+  const sum=(A,fn)=>A.reduce((a,r)=>a+fn(r),0),pcs=sum(Sc,r=>+r.qty),val=sum(Sc,cost),ppcs=sum(Pv,r=>+r.qty),pval=sum(Pv,cost),rw=sum(R.filter(r=>r.kind==='Rework'),r=>+r.qty),TOT=isC?val:pcs;
+  const nd=days(P.from,P.to),wd=new Set(Sc.map(r=>r.entry_date)).size,pn=(c)=>{const p=partOf(c);return`<b>${esc(c)}</b>${p?' '+esc(p.name):''}`};
+  const LB={},PD={},PT={},PV={},CT={},SE={},MC2={},WD=[0,0,0,0,0,0,0],DY={};let noMc=0;
+  const bump=(o,k,q,c)=>{o[k]=o[k]||{q:0,c:0};o[k].q+=q;o[k].c+=c};
+  Sc.forEach(r=>{const q=+r.qty,c=cost(r),k=dk(r.defect);LB[k]=LB[k]||String(r.defect).trim();const pk=r.part_code+'||'+k;
+    PD[pk]=PD[pk]||{p:r.part_code,d:k,q:0,c:0,days:{},cat:cat(r),sec:r.section};PD[pk].q+=q;PD[pk].c+=c;add(PD[pk].days,r.entry_date,q);
+    bump(PT,r.part_code,q,c);bump(CT,cat(r),q,c);bump(SE,r.section,q,c);const M=mcs(r);if(!M.length)noMc+=q;M.forEach(([m,mq])=>bump(MC2,m,mq,c*mq/(q||1)));
+    WD[new Date(r.entry_date+'T00:00:00Z').getUTCDay()]+=q;DY[r.entry_date]=DY[r.entry_date]||{q:0,c:0,by:{}};DY[r.entry_date].q+=q;DY[r.entry_date].c+=c;add(DY[r.entry_date].by,pk,q)});
+  Pv.forEach(r=>bump(PV,r.part_code,+r.qty,cost(r)));
+  const srt=(o)=>Object.entries(o).sort((a,b)=>W(b[1])-W(a[1]));
+  const pat=(x)=>{const dz=Object.entries(x.days).sort((a,b)=>b[1]-a[1]),nd2=dz.length;
+    if(nd2>=Math.max(3,wd*.25))return['Chronic','#dc2626',`It keeps coming back (on ${nd2} of ${wd} days with rejections): it needs a permanent fix at the root cause (poka-yoke, PFMEA update, process change), not only sorting.`];
+    if(x.q>=10&&dz[0][1]>=x.q*.5)return['Spike','#f59e0b',`Most of it came on one day (${dd(dz[0][0])}: ${n(dz[0][1])} pcs): do a 5-why on what happened that day (setting, tool, material lot, operator).`];
+    return['Occasional','#64748b','Comes now and then: tighten the check at the start of each shift and after every tool change.']};
+  const chg=(a,b)=>b?`<span class="${a>b?'up':'dn'}">${a>b?'▲ up':'▼ down'} ${Math.abs((a-b)/b*100).toFixed(0)}%</span>`:'(nothing to compare)';
+  // 1. focus list: part + defect
+  const FX=Object.values(PD).sort((a,b)=>W(b)-W(a));let cu=0;const FT=FX.slice(0,12).map((x,i)=>{cu+=W(x);const pt=pat(x);
+    return[i+1,pn(x.p),esc(LB[x.d]),esc(x.cat),n(x.q),rs(x.c),pct(W(x),TOT),pct(cu,TOT),Object.keys(x.days).length,`<span class="chip" style="--c:${pt[1]}">${pt[0]}</span>`,esc(ACT[x.cat].split(';')[0])]});
+  // 2. direction: parts getting worse / better
+  const dir=[...new Set([...Object.keys(PT),...Object.keys(PV)])].map(p=>({p,now:W(PT[p]||{q:0,c:0}),was:W(PV[p]||{q:0,c:0})})).filter(x=>x.now||x.was);
+  const worse=dir.filter(x=>x.now>x.was).sort((a,b)=>(b.now-b.was)-(a.now-a.was)).slice(0,6),better=dir.filter(x=>x.now<x.was).sort((a,b)=>(a.now-a.was)-(b.now-b.was)).slice(0,6);
+  const dirT=(A)=>A.length?tbl(['Sl no','Part',esc(P.pl),esc(P.label),'Change'],A.map((x,i)=>[i+1,pn(x.p),fm(x.was),fm(x.now),(x.now>x.was?'+':'')+fm(x.now-x.was)+(x.was?' ('+chg(x.now,x.was)+')':'')]),[2,3,4]):'<p class="mut">None.</p>';
+  // 3. categories, stages, machines
+  const CTs=srt(CT),SEs=srt(SE),MCs=srt(MC2),mcTot=Object.values(MC2).reduce((a,x)=>a+x.q,0);
+  // 4. PPM by part
+  const PPMr=Object.keys(D.q).filter(p=>D.q[p]>0&&(!f.part||p===f.part)).map(p=>({p,s:(PT[p]||{q:0}).q,d:D.q[p],src:[...(D.src[p]||[])].join(' + ')})).map(x=>({...x,ppm:x.s/x.d*1e6})).sort((a,b)=>b.ppm-a.ppm);
+  const noDisp=Object.keys(PT).filter(p=>!(D.q[p]>0));
+  // 5. days
+  const WN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],spikes=Object.entries(DY).sort((a,b)=>b[1].q-a[1].q).slice(0,5);
+  // recommendations
+  const rec=[];
+  FX.slice(0,3).forEach((x,i)=>{const pt=pat(x);rec.push(`<b>Focus ${i+1}: ${pn(x.p)}, ${esc(LB[x.d])}</b> (${esc(x.cat)}): ${n(x.q)} pcs, ${rs(x.c)}, ${pct(W(x),TOT)} of the scrap ${unit}. ${pt[2]}<br><span class="mut">What to do:</span> ${esc(ACT[x.cat])}`)});
+  {const ps=srt(PT);let c2=0,k=0;for(const[,x]of ps){if(c2/TOT>=.8)break;c2+=W(x);k++}
+    if(ps.length>3)rec.push(`<b>${k} of ${ps.length} parts make 80% of the scrap ${unit}</b> (${ps.slice(0,Math.min(k,8)).map(([p])=>esc(p)).join(', ')}${k>8?' …':''}). Review these parts every day at the red bin (10 minutes, quality + production + setter) and track each one's PPM every week.`)}
+  worse.filter(x=>x.was>0&&(x.now-x.was)/x.was>.25&&(x.now-x.was)>(isC?2000:20)).slice(0,3).forEach(x=>rec.push(`<b>Getting worse: ${pn(x.p)}</b> went from ${fm(x.was)} in ${esc(P.pl)} to ${fm(x.now)} (${chg(x.now,x.was)}). Find out what changed: tool, insert grade, operator, setting, material lot or machine.`));
+  CTs.filter(([c,x])=>W(x)/TOT>=.1&&c!=='Other').slice(0,4).forEach(([c,x])=>rec.push(`<b>${esc(c)}: ${pct(W(x),TOT)} of the scrap ${unit}</b> (${n(x.q)} pcs, ${rs(x.c)}). ${esc(ACT[c])}`));
+  if(PPMr.length>2){const avg=PP.ppm;PPMr.filter(x=>x.ppm>avg*1.5&&x.s>=10).slice(0,3).forEach(x=>rec.push(`<b>High PPM: ${pn(x.p)}</b> at ${n(x.ppm)} PPM (${n(x.s)} scrap against ${n(x.d)} dispatched), above the plant figure of ${n(avg)} PPM. Set a PPM target for this part and check its process capability (Cpk of at least 1.33 on the main features).`))}
+  if(MCs.length&&mcTot&&MCs[0][1].q/mcTot>=.2)rec.push(`<b>Machine ${esc(MCs[0][0])}</b> has ${pct(MCs[0][1].q,mcTot)} of the scrap pieces with a machine recorded. Check its spindle run-out, fixture and backlash, and run a capability study on its main features.`);
+  {const save=FX.slice(0,5).reduce((a,x)=>a+x.c,0)/2;if(save>0)rec.push(`<b>Target:</b> halving the top 5 focus items would save about ${rs(save)} in a period like this (about ${rs(save/nd*30)} a month). Give each one an owner and a date, and follow them in the weekly quality meeting.`)}
+  const dq=[];if(noMc/pcs>.3)dq.push(`${pct(noMc,pcs)} of the scrap pieces have no machine. Ask operators to pick the machine on the entry screen so the machine Pareto is complete.`);
+  const nc=Sc.filter(r=>r.unit_cost==null),ncp=[...new Set(nc.map(r=>r.part_code))];if(nc.length)dq.push(`${n(sum(nc,r=>+r.qty))} scrap pcs (${ncp.length} part${ncp.length>1?'s':''}: ${ncp.slice(0,8).map(esc).join(', ')}${ncp.length>8?' …':''}) have no part cost, so their cost counts as ₹0. Set the cost in Parts & defects.`);
+  if(Sc.some(r=>/shift not recorded/.test(r.remarks||'')))dq.push('The history imported from the Excel files has day totals only: its shift is shown as A and its machine comes from the remarks.');
+  if(noDisp.length)dq.push(`${noDisp.length} part${noDisp.length>1?'s':''} with scrap ha${noDisp.length>1?'ve':'s'} no dispatch in this period (${noDisp.slice(0,8).map(esc).join(', ')}${noDisp.length>8?' …':''}), so ${noDisp.length>1?'they are':'it is'} left out of the PPM. Link the part to its Sales Flow code in Parts & defects, or type the dispatch in Month summary.`);
+  S.anaX=FX;
+  $('#ana').innerHTML=fbar()+`<div class="rep"><h2 style="margin-top:4px">Rejection analysis · ${esc(P.label)}${f.part?' · '+esc(f.part):''} <small class="mut" style="font-size:13px;font-weight:400">${esc(String(L.unit||'').replace('‑','-'))} · ${dd(P.from)} to ${dd(P.to)} · ranked by ${unit}</small></h2>
+  <p>${n(pcs)} pcs were scrapped, worth ${rs(val)}, on ${wd} of ${nd} days (about ${n(pcs/Math.max(wd,1))} pcs and ${rs(val/Math.max(wd,1))} a day with rejections). Against ${esc(P.pl)}: pieces ${chg(pcs,ppcs)}, cost ${chg(val,pval)}.
+  ${PP.ppm!=null?`Scrap PPM against dispatch is <b>${n(PP.ppm)}</b> (${n(PP.sp)} scrap pcs against ${n(PP.dq)} pcs dispatched, ${esc(PP.src)}).`:'There is no dispatch in this period, so the PPM cannot be worked out.'} Rework: ${n(rw)} pcs.</p>
+  <h2>Recommendations: where to focus and what to do</h2><ol>${rec.map(x=>`<li>${x}</li>`).join('')}</ol>
+  <p class="mut" style="font-size:12px">These suggestions are worked out from the figures and the defect names. Confirm the cause with the operator, setter and quality engineer before acting.</p>
+  <h2>1. Where the scrap comes from (part and defect)</h2>${tbl(['Sl no','Part','Defect','Type of defect','Pcs','Cost','Share','Cumulative','Days seen','Pattern','First action'],FT,[4,5,6,7,8])}
+  <h2>2. Direction: what is getting worse or better (${esc(P.label)} against ${esc(P.pl)})</h2><div class="cols"><div><h3>Getting worse</h3>${dirT(worse)}</div><div><h3>Getting better</h3>${dirT(better)}</div></div>
+  <h2>3. By type of defect</h2>${tbl(['Sl no','Type of defect','Pcs','Cost','Share','What usually helps'],CTs.map(([c,x],i)=>[i+1,`<b>${esc(c)}</b>`,n(x.q),rs(x.c),pct(W(x),TOT),esc(ACT[c])]),[2,3,4])}
+  <h2>4. By process stage (where it was found)</h2>${tbl(['Sl no','Stage','Pcs','Cost','Share'],SEs.map(([s,x],i)=>[i+1,esc(s),n(x.q),rs(x.c),pct(W(x),TOT)]),[2,3,4])}
+  <p class="mut" style="font-size:12px">In-process: found at the machine. Visual: found at final visual inspection, which means it escaped the machine checks. Setting: pieces used while setting the machine. Hold / customer return: found later.</p>
+  <h2>5. By machine</h2>${MCs.length?tbl(['Sl no','Machine','Pcs','Cost','Share of recorded'],MCs.slice(0,12).map(([m,x],i)=>[i+1,esc(m),n(x.q),rs(x.c),pct(x.q,mcTot)]),[2,3,4]):'<p class="mut">No machine is recorded for these entries.</p>'}${noMc?`<p class="mut" style="font-size:12px">${n(noMc)} pcs (${pct(noMc,pcs)}) have no machine recorded.</p>`:''}
+  <h2>6. Scrap PPM by part (against dispatch)</h2>${PPMr.length?tbl(['Sl no','Part','Scrap pcs','Dispatch qty','Scrap PPM','Dispatch from'],PPMr.slice(0,20).map((x,i)=>[i+1,pn(x.p),n(x.s),n(x.d),`<b>${n(x.ppm)}</b>`,esc(x.src)]),[2,3,4]):'<p class="mut">No dispatch in this period.</p>'}
+  <h2>7. Days of the week and the worst days</h2><div class="cols"><div>${tbl(['Day','Pcs','Share'],[1,2,3,4,5,6,0].map(i=>[WN[i],n(WD[i]),pct(WD[i],pcs)]),[1,2])}</div>
+  <div>${tbl(['Sl no','Date','Pcs','Cost','Main cause that day'],spikes.map(([d,x],i)=>{const t2=Object.entries(x.by).sort((a,b)=>b[1]-a[1])[0],y=PD[t2[0]];return[i+1,dd(d),n(x.q),rs(x.c),`${pn(y.p)}, ${esc(LB[y.d])} (${n(t2[1])} pcs)`]}),[2,3])}</div></div>
+  ${dq.length?`<h2>8. About the data</h2><ul>${dq.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}
+  <p class="noprint"><button type="button" class="btn o s" id="ax">Download the focus list (Excel)</button></p></div>`;
+}
 /* ---------- rejection entry ---------- */
 async function ent(){
   const L=S.L,E=S.e;
@@ -171,7 +333,7 @@ async function save(){
   const bad=P.filter(([,r])=>!(Number.isInteger(+r.q)&&+r.q>=1&&+r.q<=100000));if(bad.length)return say(`Quantity must be a whole number from 1 to 100000 (${bad.map(x=>x[1].d).join(', ')}).`);
   $('#go').disabled=true;
   try{const r=await call('kmr_rej_save',{p:{date:E.date,shift:E.shift,part:E.part,machine:E.machine,kind:E.kind,items:P.map(([,x])=>({section:x.s,defect:x.d,qty:+x.q,remarks:x.rem||''}))}});
-    say(`Saved ${r.saved} defect${r.saved===1?'':'s'} for ${E.part}, ${dd(E.date)}, shift ${E.shift}.`,true);S.R12=null;for(const k in MC)delete MC[k];await load(true);await loadSaved();window.scrollTo({top:0})}catch(x){say(x.message);summ()}
+    say(`Saved ${r.saved} defect${r.saved===1?'':'s'} for ${E.part}, ${dd(E.date)}, shift ${E.shift}.`,true);dropCache();await load(true);await loadSaved();window.scrollTo({top:0})}catch(x){say(x.message);summ()}
 }
 /* ---------- register (view, edit, delete) ---------- */
 async function reg(){
@@ -191,7 +353,10 @@ async function regGo(){const L=S.L,p=$('#rp').value,c=$('#rc').value,s=$('#rs').
   const sq=R.filter(r=>r.kind==='Scrap'),tq=sq.reduce((a,r)=>a+ +r.qty,0),tc=sq.reduce((a,r)=>a+cost(r),0),rw=R.filter(r=>r.kind==='Rework').reduce((a,r)=>a+ +r.qty,0);
   $('#rtb').innerHTML=R.length?`<p class="mut" style="margin:0 0 8px">${R.length} entries · scrap ${n(tq)} pcs (${rs(tc)}) · rework ${n(rw)} pcs</p>`+tbl(['Sl no','Date','Shift','Part','Customer','Machine','Section','Defect','Type','Qty','Cost','Remarks','By',''],R.map((x,i)=>[i+1,dd(x.entry_date),esc(x.shift_code),`<b>${esc(x.part_code)}</b><br><span class="mut">${esc(x.part_name||'')}</span>`,esc(x.customer_name||''),esc(x.machine_code||''),esc(x.section),esc(x.defect),x.kind==='Scrap'?'<span class="chip" style="--c:#e11d48">Scrap</span>':'<span class="chip" style="--c:#f59e0b">Rework</span>',n(x.qty),x.kind==='Scrap'?rs(cost(x)):'',esc(x.remarks||''),esc(String(x.updated_by||x.created_by||'').split('@')[0])+'<br><span class="mut">'+dtm(x.updated_at||x.created_at)+'</span>',L.can_edit?`<span style="white-space:nowrap"><button class="btn o s" data-ed="${x.id}">Edit</button> <button class="del" data-del="${x.id}">Delete</button></span>`:'']),[9,10],['','','','','','','','','<b>Total</b>',n(R.reduce((a,r)=>a+ +r.qty,0)),rs(tc),'','','']):'<p class="mut">No rejections for this choice.</p>'}
 function modal(html){const d=document.createElement('div');d.className='kmod';d.innerHTML=`<div class="in">${html}</div>`;document.body.appendChild(d);return d}
-async function editEntry(id){const L=S.L,x=(S.regRows||[]).find(r=>r.id===id);if(!x)return;
+const rowById=(id)=>[...(S.regRows||[]),...(S.tkR||[])].find(r=>r.id===id);
+/** after a save, change or delete: fresh figures everywhere, and the open screen drawn again */
+async function after(){document.querySelectorAll('.kmod').forEach(x=>x.remove());dropCache();const g=hashGo();if(g==='day')await tdraw();else if(g==='reg')await regGo()}
+async function editEntry(id){const L=S.L,x=rowById(id);if(!x)return;
   const d=modal(`<h3>Change rejection entry</h3><p class="mut" style="margin:0 0 8px">${dd(x.entry_date)} · ${esc(x.part_code)} · ${esc(x.defect)}</p><div class="frm">
   <div><label class="l">Date</label><input id="m_d" type="date" max="${L.today}" value="${x.entry_date}"></div><div><label class="l">Shift</label><select id="m_sh">${(L.shifts||[]).map(s=>`<option value="${esc(s.code)}" ${s.code===x.shift_code?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select></div>
   <div class="w"><label class="l">Part</label><select id="m_p">${(L.parts||[]).map(p=>`<option value="${esc(p.code)}" ${p.code===x.part_code?'selected':''}>${esc(p.code)} · ${esc(p.name)}${p.active?'':' (inactive)'}</option>`).join('')}</select></div>
@@ -205,21 +370,85 @@ async function editEntry(id){const L=S.L,x=(S.regRows||[]).find(r=>r.id===id);if
   d.querySelector('#m_ok').onclick=async()=>{const v=(i)=>d.querySelector(i).value,q=+v('#m_q');if(!(Number.isInteger(q)&&q>=1))return KMRDlg.yes('Quantity must be a whole number of 1 or more.');
     const why=await KMRDlg.ask('Reason for the change (required):','');if(why===null)return;if(why.trim().length<3)return KMRDlg.yes('A reason is required. Nothing was changed.');
     try{await call('kmr_rej_update',{p_id:id,p:{date:v('#m_d'),shift:v('#m_sh'),part:v('#m_p'),machine:v('#m_mc').trim(),section:v('#m_s'),defect:v('#m_df'),kind:v('#m_k'),qty:q,remarks:v('#m_r')},p_reason:why.trim()});
-      d.remove();say('Changed.',true);S.R12=null;for(const k in MC)delete MC[k];await regGo()}catch(e){KMRDlg.yes(e.message)}};
+      d.remove();say('Changed.',true);await after()}catch(e){KMRDlg.yes(e.message)}};
 }
+/** add one rejection from the desktop (Daily tracker); pre = what is already known from the box clicked */
+function addEntry(pre={}){const L=S.L,P=(L.parts||[]).filter(p=>p.active),sh=(L.shifts||[])[0]||{};
+  const d=modal(`<h3>Add rejection</h3><div class="frm">
+  <div><label class="l">Date</label><input id="a_d" type="date" max="${L.today}" value="${pre.date||L.today}"></div><div><label class="l">Shift</label><select id="a_sh">${(L.shifts||[]).map(s=>`<option value="${esc(s.code)}" ${s.code===(pre.shift||sh.code)?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select></div>
+  <div class="w"><label class="l">Part</label><select id="a_p"><option value="">Choose the part…</option>${P.map(p=>`<option value="${esc(p.code)}" ${p.code===pre.part?'selected':''}>${esc(p.code)} · ${esc(p.name)}</option>`).join('')}</select></div>
+  <div><label class="l">Machine (optional)</label><input id="a_mc" list="amcl" value="${esc(pre.machine||'')}" autocomplete="off"><datalist id="amcl">${(L.machines||[]).map(m=>`<option value="${esc(m.code)}">${esc(m.name||'')}</option>`).join('')}</datalist></div>
+  <div><label class="l">Section</label><select id="a_s">${(L.sections||[]).map(s=>`<option ${s===pre.section?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
+  <div class="w"><label class="l">Defect</label><input id="a_df" list="adfl" maxlength="120" value="${esc(pre.defect||'')}" placeholder="Write or pick the defect…" autocomplete="off"><datalist id="adfl"></datalist></div>
+  <div><label class="l">Type</label><select id="a_k"><option ${pre.kind!=='Rework'?'selected':''}>Scrap</option><option ${pre.kind==='Rework'?'selected':''}>Rework</option></select></div><div><label class="l">Quantity</label><input id="a_q" type="number" inputmode="numeric" min="1" step="1"></div>
+  <div class="w"><label class="l">Remarks</label><input id="a_r" maxlength="200"></div></div>
+  <div class="acts"><button class="btn o" id="a_no">Cancel</button><button class="btn" id="a_ok">Save</button></div>`);
+  const v=(i)=>d.querySelector(i).value,dl=()=>{const p=partOf(v('#a_p')),s=v('#a_s');d.querySelector('#adfl').innerHTML=((p||{}).defects||[]).filter(x=>x.s===s).map(x=>`<option value="${esc(x.d)}">`).join('')};
+  d.querySelector('#a_p').onchange=dl;d.querySelector('#a_s').onchange=dl;dl();d.querySelector('#a_no').onclick=()=>d.remove();setTimeout(()=>d.querySelector(pre.part?'#a_q':'#a_p').focus(),50);
+  d.querySelector('#a_ok').onclick=async()=>{const q=+v('#a_q'),df=v('#a_df').trim().replace(/\s+/g,' '),mc=v('#a_mc').trim(),x={date:v('#a_d'),shift:v('#a_sh'),part:v('#a_p'),machine:mc,kind:v('#a_k')};
+    if(!x.date||x.date>L.today)return KMRDlg.yes('Choose a date up to today.');if(!x.part)return KMRDlg.yes('Choose the part.');if(df.length<2)return KMRDlg.yes('Write the defect.');
+    if(mc&&!(L.machines||[]).some(m=>m.code===mc))return KMRDlg.yes(`Machine ${mc} is not in the machine master. Pick one from the list or leave it empty.`);
+    if(!(Number.isInteger(q)&&q>=1&&q<=100000))return KMRDlg.yes('Quantity must be a whole number from 1 to 100000.');
+    const old=(await rows(x.date,x.date)).find(r=>r.shift_code===x.shift&&r.part_code===x.part&&(r.machine_code||'')===mc&&r.section===v('#a_s')&&dk(r.defect)===dk(df)&&r.kind===x.kind);
+    if(old&&!await KMRDlg.yes(`There is already an entry of ${old.qty} pcs for this part, shift, machine and defect on ${dd(x.date)}.\nSaving will change it to ${q} pcs (not add to it). Go ahead?`))return;
+    try{await call('kmr_rej_save',{p:{...x,items:[{section:v('#a_s'),defect:df,qty:q,remarks:v('#a_r')}]}});say(`Saved ${q} pcs for ${x.part}, ${dd(x.date)}.`,true);await load(true);await after()}catch(e){KMRDlg.yes(e.message)}};
+}
+/* ---------- daily tracker: the month day by day, like the daily scrap sheet ---------- */
+async function day(){const L=S.L;if(!S.tk)S.tk={m:L.today.slice(0,7),part:'',by:'part',kind:'Scrap'};const k=S.tk;
+  $('#day').innerHTML=`<div class="flt"><input id="tm" type="month" max="${L.today.slice(0,7)}" value="${k.m}"><button type="button" class="btn o s" data-tm="-1" title="Previous month">◀</button><button type="button" class="btn o s" data-tm="1" title="Next month">▶</button>
+  <select id="tp" style="max-width:260px"><option value="">All parts</option>${(L.parts||[]).map(p=>`<option value="${esc(p.code)}" ${k.part===p.code?'selected':''}>${esc(p.code)} · ${esc(p.name)}</option>`).join('')}</select>
+  <select id="tb">${[['part','Part wise'],['defect','Defect wise'],['machine','Machine wise'],['section','Process wise']].map(([v,l])=>`<option value="${v}" ${k.by===v?'selected':''}>${l}</option>`).join('')}</select>
+  <select id="tkd">${[['Scrap','Scrap'],['Rework','Rework'],['','Scrap & rework']].map(([v,l])=>`<option value="${v}" ${k.kind===v?'selected':''}>${l}</option>`).join('')}</select>
+  <span class="grow"></span>${L.can_edit?'<button type="button" class="btn s" id="tadd">Add rejection</button>':''}<button type="button" class="btn o s" id="tx">Download Excel</button></div>
+  <div class="guide">The month day by day, like the daily scrap sheet. Click a quantity to see the entries behind it${L.can_edit?' and change or delete them; click an empty box to add a rejection for that day':''}. Choose a part and "Defect wise" to see that part's own sheet.</div><div id="ttb" class="mut">Loading…</div>`;
+  await tdraw()}
+async function tdraw(){const L=S.L,k=S.tk,m0=k.m+'-01',m1=monEnd(k.m),N=+m1.slice(8),secs=L.sections||[];
+  const R=(await rows(m0,mn(m1,L.today))).filter(r=>(!k.part||r.part_code===k.part)&&(!k.kind||r.kind===k.kind));S.tkR=R;
+  const keys=(r)=>k.by==='part'?[[r.part_code,+r.qty]]:k.by==='defect'?[[r.section+'||'+dk(r.defect),+r.qty]]:k.by==='section'?[[r.section,+r.qty]]:(mcs(r).length?mcs(r):[['(no machine)',+r.qty]]);
+  const M={},LB={};R.forEach(r=>{if(k.by==='defect'){const kk=dk(r.defect);LB[kk]=LB[kk]||String(r.defect).trim()}keys(r).forEach(([key,q])=>{const o=M[key]=M[key]||{d:{},q:0,c:0};add(o.d,+r.entry_date.slice(8),q);o.q+=q;o.c+=cost(r)*q/(+r.qty||1)})});
+  // a chosen part shows its whole defect list, so an empty box can be clicked to add
+  if(k.part&&k.by==='defect')((partOf(k.part)||{}).defects||[]).forEach(x=>{const key=x.s+'||'+dk(x.d);LB[dk(x.d)]=LB[dk(x.d)]||x.d;M[key]=M[key]||{d:{},q:0,c:0}});
+  let rws=Object.entries(M).map(([key,o])=>({key,...o}));
+  if(k.by==='defect')rws.sort((a,b)=>secs.indexOf(a.key.split('||')[0])-secs.indexOf(b.key.split('||')[0])||b.q-a.q);else if(k.by==='section')rws.sort((a,b)=>secs.indexOf(a.key)-secs.indexOf(b.key));else rws.sort((a,b)=>b.q-a.q);
+  S.tkRows=rws;const mx=Math.max(1,...rws.flatMap(r=>Object.values(r.d))),dT={},wk=(d)=>new Date(k.m+'-'+String(d).padStart(2,'0')+'T00:00:00Z').getUTCDay()===0;
+  rws.forEach(r=>Object.entries(r.d).forEach(([d,q])=>add(dT,d,q)));
+  const lab=(r)=>k.by==='part'?(()=>{const p=partOf(r.key);return`<b>${esc(r.key)}</b><br><span class="mut">${esc(p?p.name:'')}</span>`})():k.by==='defect'?esc(LB[r.key.split('||')[1]]||r.key):esc(r.key);
+  const fut=(d)=>`${k.m}-${String(d).padStart(2,'0')}`>L.today;let sec='',sl=0;
+  const body=rws.map((r,i)=>{let h='';if(k.by==='defect'){const s=r.key.split('||')[0];if(s!==sec){sec=s;h=`<tr class="sec"><td class="lab">${esc(s)}</td><td colspan="${N+3}"></td></tr>`}}
+    return h+`<tr><td class="n">${++sl}</td><td class="lab">${lab(r)}</td>${Array.from({length:N},(_,j)=>{const d=j+1,q=r.d[d]||0;return fut(d)?`<td class="c${wk(d)?' we':''}"></td>`:`<td class="c${wk(d)?' we':''}" data-tc="${i}|${d}" ${q?`style="background:rgba(225,29,72,${(.12+.55*q/mx).toFixed(2)});font-weight:700"`:''}>${q||''}</td>`}).join('')}<td class="n"><b>${n(r.q)}</b></td><td class="n">${rs(r.c)}</td></tr>`}).join('');
+  const tq=rws.reduce((a,r)=>a+r.q,0),tc=rws.reduce((a,r)=>a+r.c,0);
+  $('#ttb').innerHTML=rws.length?`<p class="mut" style="margin:0 0 8px">${monName(k.m)} · ${k.kind||'scrap & rework'} · ${n(tq)} pcs · ${rs(tc)}${k.part?' · part '+esc(k.part):''}</p>
+  <div class="sc"><table class="trk"><thead><tr><th class="n">Sl no</th><th class="lab">${({part:'Part',defect:'Defect',machine:'Machine',section:'Process stage'})[k.by]}</th>${Array.from({length:N},(_,j)=>`<th class="dy${wk(j+1)?' we':''}">${j+1}</th>`).join('')}<th class="n">Total</th><th class="n">Cost</th></tr></thead>
+  <tbody>${body}<tr class="tot"><td></td><td class="lab">Total</td>${Array.from({length:N},(_,j)=>`<td class="c" style="cursor:default">${dT[j+1]?n(dT[j+1]):''}</td>`).join('')}<td class="n">${n(tq)}</td><td class="n">${rs(tc)}</td></tr></tbody></table></div>`
+  :`<p class="mut">No ${k.kind?k.kind.toLowerCase():'rejections'} in ${monName(k.m)}${k.part?' for this part':''}.${L.can_edit?' Use "Add rejection" to enter one.':''}</p>`}
+/** one box of the tracker: the entries behind it, with change, delete and add */
+function tcell(i,d){const L=S.L,k=S.tk,r=S.tkRows[i],date=`${k.m}-${String(d).padStart(2,'0')}`;if(!r)return;
+  const hit=(x)=>x.entry_date===date&&(k.by==='part'?x.part_code===r.key:k.by==='defect'?x.section+'||'+dk(x.defect)===r.key:k.by==='section'?x.section===r.key:(r.key==='(no machine)'?!mcs(x).length:mcs(x).some(([m])=>m===r.key)));
+  const E=S.tkR.filter(hit),pre={date,part:k.by==='part'?r.key:k.part,kind:k.kind||'Scrap'};
+  if(k.by==='defect'){pre.section=r.key.split('||')[0];const one=E[0]||{};pre.defect=one.defect||((partOf(k.part)||{}).defects||[]).find(x=>x.s===pre.section&&dk(x.d)===r.key.split('||')[1])?.d||''}
+  if(k.by==='section')pre.section=r.key;if(k.by==='machine'&&(L.machines||[]).some(m=>m.code===r.key))pre.machine=r.key;
+  if(!E.length){if(L.can_edit)addEntry(pre);return}
+  const m=modal(`<h3>${dd(date)} · ${esc(k.by==='part'?r.key:k.by==='defect'?E[0].defect:r.key)}</h3><p class="mut" style="margin:0 0 8px">${E.length} entr${E.length>1?'ies':'y'} · ${n(E.reduce((a,x)=>a+ +x.qty,0))} pcs</p>
+  ${tbl(['Sl no','Shift','Part','Machine','Section','Defect','Type','Qty','Remarks',''],E.map((x,j)=>[j+1,esc(x.shift_code),`<b>${esc(x.part_code)}</b>`,esc(x.machine_code||''),esc(x.section),esc(x.defect),esc(x.kind),n(x.qty),esc(x.remarks||''),L.can_edit?`<span style="white-space:nowrap"><button class="btn o s" data-ed="${x.id}">Edit</button> <button class="del" data-del="${x.id}">Delete</button></span>`:'']),[7])}
+  <div class="acts">${L.can_edit?'<button class="btn o" id="c_add">Add another for this day</button>':''}<button class="btn" id="c_no">Close</button></div>`);
+  m.querySelector('#c_no').onclick=()=>m.remove();if(m.querySelector('#c_add'))m.querySelector('#c_add').onclick=()=>{m.remove();addEntry(pre)}}
 /* ---------- month summary (like the monthly internal rejection sheet) ---------- */
 async function mon(){
   const L=S.L;S.mon=S.mon||L.today.slice(0,7);delete MC[S.mon];S.mrows=await monthRows(S.mon);S.medit={};
-  $('#mon').innerHTML=`<div class="row"><input id="mm" type="month" max="${L.today.slice(0,7)}" value="${S.mon}" style="max-width:170px"><span class="mut">Scrap and rework come from the entries. ${L.can_edit?'Type the 1st operation input and dispatch quantities to get the PPM.':''}</span><span class="grow"></span><button class="btn o s" id="mx">Download Excel</button></div><div id="mtb"></div>`;
+  $('#mon').innerHTML=`<div class="row"><input id="mm" type="month" max="${L.today.slice(0,7)}" value="${S.mon}" style="max-width:170px"><span class="mut">Scrap and rework come from the entries. Dispatch comes from Sales Flow <span class="chip" style="--c:#0891b2">SF</span> by itself, and the PPM is worked out by itself.${L.can_edit?' Where Sales Flow has no dispatch for a part, type it here.':''}</span><span class="grow"></span><button class="btn o s" id="mx">Download Excel</button></div><div id="mtb"></div>`;
   $('#mm').onchange=async()=>{if(!await leaveOk())return;S.mon=$('#mm').value||L.today.slice(0,7);mon()};
-  $('#mx').onclick=()=>{const R=mrowsCalc();xls('Internal rejection data '+monName(S.mon),['Sl no','Part no','Part name','Customer','1st op input qty','Scrap qty','Scrap PPM vs input','Part cost','Scrap cost','Rework qty','Rework PPM','Dispatch qty','Scrap PPM vs dispatch'],R.map((x,i)=>[i+1,x.part,x.name||'',x.customer||'',x.input??'',x.scrap,x.p1,x.cost??'',Math.round(x.scrap_cost),x.rework,x.p2,x.dispatch??'',x.p3]))};
+  $('#mx').onclick=()=>{const R=mrowsCalc();xls('Internal rejection data '+monName(S.mon),['Sl no','Part no','Part name','Customer','1st op input qty','Scrap qty','Scrap PPM vs input','Part cost','Scrap cost','Rework qty','Rework PPM','Dispatch qty','Dispatch from','Scrap PPM vs dispatch'],R.map((x,i)=>[i+1,x.part,x.name||'',x.customer||'',x.input??'',x.scrap,x.p1,x.cost??'',Math.round(x.scrap_cost),x.rework,x.p2,x.disp??'',x.dsrc,x.p3]))};
   mdraw();
 }
 const ppmOf=(a,b)=>+b>0?Math.round(a/b*1e6):'';
-function mrowsCalc(){return S.mrows.map(x=>{const e=S.medit[x.part]||{},inp=e.input!==undefined?e.input:x.input,dis=e.dispatch!==undefined?e.dispatch:x.dispatch;return{...x,input:inp,dispatch:dis,p1:ppmOf(x.scrap,inp),p2:ppmOf(x.rework,inp),p3:ppmOf(x.scrap,dis)}})}
-function mdraw(){const L=S.L,R=mrowsCalc(),T=k=>R.reduce((a,x)=>a+(+x[k]||0),0),ti=T('input'),td=T('dispatch'),ts=T('scrap'),tr=T('rework');
+/** dispatch used for the PPM: Sales Flow where it has the part in the month, else the typed quantity */
+function mrowsCalc(){return S.mrows.map(x=>{const e=S.medit[x.part]||{},inp=e.input!==undefined?e.input:x.input,typed=e.dispatch!==undefined?e.dispatch:x.dispatch,sf=+x.sf_dispatch>0,dis=sf?+x.sf_dispatch:typed;
+  return{...x,input:inp,dispatch:typed,disp:dis,dsrc:sf?'Sales Flow':typed!=null&&typed!==''?'typed':'',p1:ppmOf(x.scrap,inp),p2:ppmOf(x.rework,inp),p3:ppmOf(x.scrap,dis)}})}
+function mdraw(){const L=S.L,R=mrowsCalc(),T=k=>R.reduce((a,x)=>a+(+x[k]||0),0),ti=T('input'),td=T('disp'),ts=T('scrap'),tr=T('rework'),tsd=R.reduce((a,x)=>a+(+x.disp>0?+x.scrap:0),0);
   const inp=(x,k)=>L.can_edit?`<input class="mq" data-mk="${esc(x.part)}|${k}" type="number" inputmode="numeric" min="0" step="1" value="${x[k]??''}">`:n(x[k]);
-  $('#mtb').innerHTML=tbl(['Sl no','Part no','Part name','Customer','1st op input qty','Scrap qty','Scrap PPM vs input','Part cost','Scrap cost','Rework qty','Rework PPM','Dispatch qty','Scrap PPM vs dispatch'],R.map((x,i)=>[i+1,`<b>${esc(x.part)}</b>`,esc(x.name||''),esc(x.customer||''),inp(x,'input'),n(x.scrap),x.p1===''?'':n(x.p1),x.cost!=null?n(x.cost,2):'<span class="mut">not set</span>',rs(x.scrap_cost),n(x.rework),x.p2===''?'':n(x.p2),inp(x,'dispatch'),x.p3===''?'':`<b>${n(x.p3)}</b>`]),[4,5,6,7,8,9,10,11,12],['','<b>Total</b>','','',n(ti),n(ts),ti?n(ts/ti*1e6):'','',rs(T('scrap_cost')),n(tr),ti?n(tr/ti*1e6):'',n(td),td?`<b>${n(ts/td*1e6)}</b>`:'']);
+  const dcell=(x)=>+x.sf_dispatch>0?`${n(x.sf_dispatch)} <span class="chip" style="--c:#0891b2" title="From Sales Flow${x.dispatch!=null?' (typed '+n(x.dispatch)+' is not used)':''}">SF</span>`:inp(x,'dispatch');
+  $('#mtb').innerHTML=tbl(['Sl no','Part no','Part name','Customer','1st op input qty','Scrap qty','Scrap PPM vs input','Part cost','Scrap cost','Rework qty','Rework PPM','Dispatch qty','Scrap PPM vs dispatch'],R.map((x,i)=>[i+1,`<b>${esc(x.part)}</b>`,esc(x.name||''),esc(x.customer||''),inp(x,'input'),n(x.scrap),x.p1===''?'':n(x.p1),x.cost!=null?n(x.cost,2):'<span class="mut">not set</span>',rs(x.scrap_cost),n(x.rework),x.p2===''?'':n(x.p2),dcell(x),x.p3===''?'':`<b>${n(x.p3)}</b>`]),[4,5,6,7,8,9,10,11,12],['','<b>Total</b>','','',n(ti),n(ts),ti?n(ts/ti*1e6):'','',rs(T('scrap_cost')),n(tr),ti?n(tr/ti*1e6):'',n(td),td?`<b>${n(tsd/td*1e6)}</b>`:''])+
+  `<p class="mut" style="font-size:12px">Total scrap PPM vs dispatch counts only the parts that have a dispatch quantity (${n(tsd)} scrap pcs against ${n(td)} dispatched).</p>`;
   const P=Object.keys(S.medit).length;$('#sb').classList.toggle('hide',!L.can_edit||!P);$('#go').disabled=!P;$('#go').textContent=`Save quantities of ${P} part${P===1?'':'s'} · ${monName(S.mon)}`}
 async function monSave(){const rows=Object.keys(S.medit).map(p=>{const x=mrowsCalc().find(r=>r.part===p);return{part:p,input:x.input===''?null:x.input,dispatch:x.dispatch===''?null:x.dispatch}});
   if(rows.some(r=>[r.input,r.dispatch].some(v=>v!=null&&!(Number.isInteger(+v)&&+v>=0))))return say('Quantities must be whole numbers, 0 or more.');
@@ -228,17 +457,25 @@ async function monSave(){const rows=Object.keys(S.medit).map(p=>{const x=mrowsCa
 async function parts(){const L=S.L,P=L.parts||[];
   $('#parts').innerHTML=`<div class="guide">The parts shown on the entry screen, with their cost per piece (used for the scrap cost) and their own defect list in the order of the daily scrap sheet. A defect typed on the entry screen for the first time joins the list by itself. Parts are never deleted: make a part inactive to hide it from the entry screen.</div>
   <div class="row"><input id="pq" type="search" placeholder="Search part…" style="max-width:260px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="pin"> Show inactive parts</label><span class="grow"></span>${L.can_edit?'<button class="btn s" id="padd">Add part</button>':''}<button class="btn o s" id="px">Download Excel</button></div><div id="ptb"></div>`;
-  const draw=()=>{const q=$('#pq').value.trim().toLowerCase(),R=P.filter(p=>($('#pin').checked||p.active)&&(!q||(p.code+' '+p.name+' '+(p.customer||'')).toLowerCase().includes(q)));
-    $('#ptb').innerHTML=tbl(['Sl no','Part no','Part name','Customer','Cost per piece','Defects','Status',''],R.map((p,i)=>[i+1,`<b>${esc(p.code)}</b>`,esc(p.name),esc(p.customer||''),p.cost!=null?rs(p.cost):'<span class="mut">not set</span>',(p.defects||[]).length,p.active?'<span class="chip" style="--c:#16a34a">Active</span>':'<span class="chip">Inactive</span>',L.can_edit?`<button class="btn o s" data-pe="${p.id}">Edit</button>`:'']),[4,5])};
+  const draw=()=>{const q=$('#pq').value.trim().toLowerCase(),R=P.filter(p=>($('#pin').checked||p.active)&&(!q||(p.code+' '+p.name+' '+(p.customer||'')+' '+sfCodes(p).join(' ')).toLowerCase().includes(q)));
+    const un=(L.sf_parts||[]).filter(x=>!x.part);
+    $('#ptb').innerHTML=tbl(['Sl no','Part no','Part name','Customer','Cost per piece','Sales Flow code (dispatch)','Defects','Status',''],R.map((p,i)=>[i+1,`<b>${esc(p.code)}</b>`,esc(p.name),esc(p.customer||''),p.cost!=null?rs(p.cost):'<span class="mut">not set</span>',sfCodes(p).map(esc).join('<br>')||'<span class="mut">none</span>',(p.defects||[]).length,p.active?'<span class="chip" style="--c:#16a34a">Active</span>':'<span class="chip">Inactive</span>',L.can_edit?`<button class="btn o s" data-pe="${p.id}">Edit</button>`:'']),[4,6])+
+    (un.length?`<details style="margin-top:12px"><summary><b>${un.length} Sales Flow part${un.length>1?'s are':' is'} not linked to a rejection part</b> <span class="mut">(their dispatch is not used for the PPM)</span></summary><p class="mut" style="font-size:13px">To link one, edit the rejection part and add the Sales Flow code. Scrap sales and job-work lines can stay unlinked.</p>${tbl(['Sl no','Sales Flow code','Name'],un.map((x,i)=>[i+1,esc(x.code),esc(x.name||'')]))}</details>`:'')};
   $('#pq').oninput=draw;$('#pin').onchange=draw;draw();if($('#padd'))$('#padd').onclick=()=>partForm(null);
   $('#px').onclick=()=>xls('Rejection parts and defects',['Sl no','Part no','Part name','Customer','Cost per piece','Active','Section','Defect'],P.flatMap(p=>(p.defects||[]).length?p.defects.map(d=>[p.code,p.name,p.customer||'',p.cost??'',p.active?'Yes':'No',d.s,d.d]):[[p.code,p.name,p.customer||'',p.cost??'',p.active?'Yes':'No','','']]).map((r,i)=>[i+1,...r]));
 }
-async function partForm(id){const L=S.L,p=id?(L.parts||[]).find(x=>x.id===id):{code:'',name:'',customer:'',cost:null,active:true,defects:[]};
+/** the Sales Flow codes whose dispatch counts for a part: the ones linked to it, and a code written the same way as its part number */
+const sfCodes=(p)=>(S.L.sf_parts||[]).filter(x=>x.part===p.code).map(x=>x.code);
+async function partForm(id){const L=S.L,p=id?(L.parts||[]).find(x=>x.id===id):{code:'',name:'',customer:'',cost:null,active:true,defects:[],sales_codes:[]};
+  const auto=id?sfCodes(p).filter(c=>!(p.sales_codes||[]).includes(c)):[];
   if(!S.master)S.master=await call('kmr_rej_master_parts',{}).catch(()=>[]);
   const d=modal(`<h3>${id?'Change part':'Add part'}</h3><div class="frm">
   <div><label class="l">Part number</label><input id="f_c" list="f_cl" maxlength="80" value="${esc(p.code)}" autocomplete="off"><datalist id="f_cl">${(S.master||[]).map(m=>`<option value="${esc(m.code)}">${esc(m.name)} · ${esc(m.customer)}</option>`).join('')}</datalist></div>
   <div><label class="l">Part name</label><input id="f_n" maxlength="120" value="${esc(p.name)}"></div>
   <div><label class="l">Customer</label><input id="f_cu" maxlength="80" value="${esc(p.customer||'')}"></div><div><label class="l">Cost per piece (₹)</label><input id="f_co" type="number" inputmode="decimal" min="0" step="0.01" value="${p.cost??''}"></div>
+  <div class="w"><label class="l">Sales Flow part codes (dispatch for the PPM; separate with commas)</label><input id="f_sf" list="f_sfl" maxlength="300" value="${esc((p.sales_codes||[]).join(', '))}" placeholder="Only if Sales Flow writes the part number differently" autocomplete="off">
+  <datalist id="f_sfl">${(L.sf_parts||[]).filter(x=>!x.part||x.part===p.code).map(x=>`<option value="${esc(x.code)}">${esc(x.name||'')}</option>`).join('')}</datalist>
+  ${auto.length?`<small class="mut">Also counted by itself (same number): ${auto.map(esc).join(', ')}</small>`:''}</div>
   ${(L.sections||[]).map(s=>`<div class="w"><label class="l">${esc(s)} defects (one per line)</label><textarea data-fs="${esc(s)}" rows="${Math.min(8,Math.max(2,(p.defects||[]).filter(x=>x.s===s).length+1))}">${esc((p.defects||[]).filter(x=>x.s===s).map(x=>x.d).join('\n'))}</textarea></div>`).join('')}
   <label class="w" style="display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer"><input type="checkbox" id="f_a" ${p.active?'checked':''}> Active (shown on the entry screen)</label></div>
   <div class="acts"><button class="btn o" id="f_no">Cancel</button><button class="btn" id="f_ok">${id?'Save change':'Add part'}</button></div>`);
@@ -247,10 +484,11 @@ async function partForm(id){const L=S.L,p=id?(L.parts||[]).find(x=>x.id===id):{c
   d.querySelector('#f_ok').onclick=async()=>{const v=(i)=>d.querySelector(i).value,co=v('#f_co').trim(),ac=d.querySelector('#f_a').checked;
     const defects=[...d.querySelectorAll('[data-fs]')].flatMap(t=>t.value.split('\n').map(x=>x.trim()).filter(x=>x.length>1).map(x=>({s:t.dataset.fs,d:x})));
     let why=null;if(id&&((p.cost??'')+''!==co||p.active!==ac)){why=await KMRDlg.ask('Reason for changing the cost or active state (required):','');if(why===null)return;if(why.trim().length<3)return KMRDlg.yes('A reason is required. Nothing was changed.')}
-    try{await call('kmr_rej_part_save',{p:{id:id||'',code:v('#f_c'),name:v('#f_n'),customer:v('#f_cu'),cost:co,active:ac,defects},p_reason:why});d.remove();say(id?'Part changed.':'Part added.',true);await load(true);parts()}catch(e){KMRDlg.yes(e.message)}};
+    const sales_codes=v('#f_sf').split(',').map(x=>x.trim()).filter(x=>x.length>1);
+    try{await call('kmr_rej_part_save',{p:{id:id||'',code:v('#f_c'),name:v('#f_n'),customer:v('#f_cu'),cost:co,active:ac,defects,sales_codes},p_reason:why});dropCache();d.remove();say(id?'Part changed.':'Part added.',true);await load(true);parts()}catch(e){KMRDlg.yes(e.message)}};
 }
 /* ---------- log ---------- */
-async function log(){const R=await call('kmr_rej_log',{}),AN={save:['Saved','#16a34a'],update:['Changed','#7c3aed'],delete:['Deleted','#dc2626'],part_add:['Part added','#0891b2'],part_update:['Part changed','#0891b2'],month:['Month qty','#f59e0b']};
+async function log(){const R=await call('kmr_rej_log',{}),AN={save:['Saved','#16a34a'],update:['Changed','#7c3aed'],delete:['Deleted','#dc2626'],part_add:['Part added','#0891b2'],part_update:['Part changed','#0891b2'],month:['Month qty','#f59e0b'],import:['Imported','#475569']};
   $('#log').innerHTML=`<div class="guide">Every save, change and delete with date, time, user and reason. This log cannot be changed or deleted.</div>`+(R.length?tbl(['Sl no','When','User','Action','Date / month','Part','Section','Defect','Type','Qty','Before','Reason'],R.map((l,i)=>{const d=l.detail||{},a=AN[l.action]||[l.action,'#64748b'],w=d.was;
     const before=w?Object.entries(w).filter(([k,v])=>v!=null&&String(v)!==String(d[k]??'')).map(([k,v])=>k+': '+v).join(' · '):'';
     return[i+1,dtm(l.at),esc(l.email||''),`<span class="chip" style="--c:${a[1]}">${esc(a[0])}</span>`,d.month?monName(String(d.month)):dd(d.date),esc(d.part||'')+(d.name?'<br><span class="mut">'+esc(d.name)+'</span>':''),esc(d.section||''),esc(d.defect||''),esc(d.kind||''),d.qty!=null?n(d.qty):d.cost!==undefined?'₹ '+(d.cost??'—'):d.input!==undefined?`in ${d.input??'—'} · disp ${d.dispatch??'—'}`:'',esc(before),esc(l.reason||'')]}),[9]):'<p class="mut">No entries yet.</p>');}
@@ -275,14 +513,30 @@ document.addEventListener('click',async e=>{
   const ed=e.target.closest('[data-ed]');if(ed){editEntry(ed.dataset.ed);return}
   const pe=e.target.closest('[data-pe]');if(pe){partForm(pe.dataset.pe);return}
   const d=e.target.closest('[data-del]');if(d){
-    const x=(S.regRows||[]).find(r=>r.id===d.dataset.del),what=x?`\n${dd(x.entry_date)} · shift ${x.shift_code} · ${x.part_code} · ${x.defect} · ${x.kind} ${x.qty} pcs`:'';
+    const x=rowById(d.dataset.del),what=x?`\n${dd(x.entry_date)} · shift ${x.shift_code} · ${x.part_code} · ${x.defect} · ${x.kind} ${x.qty} pcs`:'';
     if(!await KMRDlg.yes('DELETE this rejection entry?'+what+'\nIt will no longer count in scrap quantity, cost and PPM.'))return;
     if(!await KMRDlg.yes('FINAL WARNING: are you really sure?\nThe deletion is kept in the log with your name, date and time and cannot be undone.'))return;
     const why=await KMRDlg.ask('Reason for deleting (required):','');if(why===null||why.trim().length<3){say('A reason is required. Nothing was deleted.');return}
-    try{await call('kmr_rej_delete',{p_id:d.dataset.del,p_reason:why.trim()});say('Deleted.',true);S.R12=null;for(const k in MC)delete MC[k];await regGo()}catch(x){say(x.message)}return}
+    try{await call('kmr_rej_delete',{p_id:d.dataset.del,p_reason:why.trim()});say('Deleted.',true);await after()}catch(x){say(x.message)}return}
+  // dashboard and analysis: period steps, pcs / cost, print, focus list
+  const fs=e.target.closest('[data-fst]');if(fs){fStep(+fs.dataset.fst);redo();return}
+  const mt=e.target.closest('[data-met]');if(mt){S.met=mt.dataset.met;redo();return}
+  if(e.target.id==='aprint'){window.print();return}
+  if(e.target.id==='ax'){xls('Rejection focus list',['Sl no','Part no','Part name','Defect','Type of defect','Section','Pcs','Cost','Days seen','First action'],(S.anaX||[]).map((x,i)=>{const p=partOf(x.p);return[i+1,x.p,p?p.name:'',x.d,x.cat,x.sec,x.q,Math.round(x.c),Object.keys(x.days).length,ACT[x.cat]]}));return}
+  // daily tracker
+  const tm=e.target.closest('[data-tm]');if(tm){S.tk.m=mn(monAdd(S.tk.m,+tm.dataset.tm),S.L.today.slice(0,7));$('#tm').value=S.tk.m;$('#ttb').innerHTML='<p class="mut">Loading…</p>';await tdraw();return}
+  const tc=e.target.closest('[data-tc]');if(tc){const[i,dy]=tc.dataset.tc.split('|');tcell(+i,+dy);return}
+  if(e.target.id==='tadd'){addEntry({part:S.tk.part,kind:S.tk.kind||'Scrap',date:S.tk.m===S.L.today.slice(0,7)?S.L.today:monEnd(S.tk.m)});return}
+  if(e.target.id==='tx'){const k=S.tk,N=+monEnd(k.m).slice(8),R=S.tkRows||[];xls('Daily rejection '+monName(k.m)+(k.part?' '+k.part:''),['Sl no',({part:'Part',defect:'Section',machine:'Machine',section:'Process stage'})[k.by],...(k.by==='defect'?['Defect']:[]),...Array.from({length:N},(_,j)=>j+1),'Total','Cost'],
+    R.map((r,i)=>[i+1,...(k.by==='defect'?r.key.split('||'):[r.key]),...Array.from({length:N},(_,j)=>r.d[j+1]||''),r.q,Math.round(r.c)]));return}
 });
+const redo=()=>hashGo()==='ana'?ana():dash();
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='ed'){if(!t.value||t.value>S.L.today){t.value=S.e.date;return}const v=t.value;if(!await switchTo(()=>{S.e.date=v}))t.value=S.e.date;return}
+  // dashboard and analysis filter
+  if(['fm','fd','fmo','fy','ff','ft','fp'].includes(t.id)){const f=S.f,v=t.value;if(t.id==='fm')f.mode=v;else if(t.id==='fd'){if(v)f.day=mn(v,S.L.today)}else if(t.id==='fmo'){if(v)f.month=v}else if(t.id==='fy')f.year=v;else if(t.id==='ff'){if(v)f.from=v}else if(t.id==='ft'){if(v)f.to=v}else f.part=v;redo();return}
+  // daily tracker
+  if(['tm','tp','tb','tkd'].includes(t.id)){const k=S.tk;if(t.id==='tm'){if(!t.value)return;k.m=t.value}else if(t.id==='tp'){k.part=t.value;if(t.value&&k.by==='part')k.by='defect';$('#tb').value=k.by}else if(t.id==='tb')k.by=t.value;else k.kind=t.value;$('#ttb').innerHTML='<p class="mut">Loading…</p>';await tdraw();return}
   if(t.id==='emc'){const v=t.value.trim();if(v&&!(S.L.machines||[]).some(m=>m.code===v)){say(`Machine ${v} is not in the machine master. Pick one from the list or leave it empty.`);t.value=S.e.machine;return}if(v===S.e.machine)return;if(!await switchTo(()=>{S.e.machine=v}))t.value=S.e.machine;return}
 });
 document.addEventListener('input',e=>{const t=e.target;
