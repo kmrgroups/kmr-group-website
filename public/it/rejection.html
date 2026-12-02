@@ -360,9 +360,10 @@ async function ent(){
   <label class="l">Shift</label><div class="seg" id="eseg"></div>
   <label class="l">Part</label><div class="pbox"><input id="epq" type="search" placeholder="Search part number, name or customer…" autocomplete="off"><div class="plist hide" id="eplist"></div></div><div id="epart"></div>
   <label class="l">Machine (optional)</label><input id="emc" list="emcl" placeholder="Machine code…" autocomplete="off" value="${esc(E.machine)}"><datalist id="emcl">${(L.machines||[]).map(m=>`<option value="${esc(m.code)}">${esc(m.name||'')}</option>`).join('')}</datalist>
-  <div id="edl"></div><div id="eent"></div></div>`;
+  <div id="edl"></div><div id="eent"></div>
+  <div class="tgbox" style="margin-top:16px;padding-top:12px;border-top:1px dashed #cbd5e1"><button type="button" class="btn o" id="tgsend" style="width:100%">Send this date to Telegram</button><div class="mut" style="font-size:12px;margin-top:4px">When all entries of the date are typed: sends the month dashboard and the scrap, rework and hold tables to the unit's Telegram.</div></div></div>`;
   $('#eseg').innerHTML=(L.shifts||[]).map(s=>`<button type="button" data-sh="${esc(s.code)}" class="${s.code===E.shift?'on':''}">${esc(s.code)} · ${esc(s.name)}<small>${esc(s.start)}–${esc(s.end)}</small></button>`).join('');
-  pcard();await loadSaved();
+  $('#tgsend').onclick=()=>tgSend(S.e.date);pcard();await loadSaved();
 }
 function pcard(){const p=partOf(S.e.part);$('#epart').innerHTML=p?`<div class="pcard"><span><b>${esc(p.code)}</b> · ${esc(p.name)}<br><small>${esc(p.customer||'')} · ${p.cost!=null?rs(p.cost)+' per piece':'cost not set'}</small></span><button type="button" class="btn o s" id="epchg">Change</button></div>`:'';$('#epq').classList.toggle('hide',!!p)}
 function plist(){/* every word must match; spaces, dots and dashes inside part numbers are ignored */
@@ -418,10 +419,21 @@ async function reg(){
   <select id="rs" style="max-width:190px"><option value="">All sections</option>${(L.sections||[]).map(s=>`<option>${esc(s)}</option>`).join('')}</select>
   <select id="rsh" style="max-width:150px"><option value="">All shifts</option>${(L.shifts||[]).map(s=>`<option value="${esc(s.code)}">${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select>
   <select id="rk" style="max-width:140px"><option value="">All types</option>${kopts('')}</select>
-  <input id="rq" type="search" placeholder="Defect or machine…" style="max-width:190px"><button class="btn s" id="rg">Show</button><span class="grow"></span>${L.can_edit?'<a class="btn o s" href="#go=ent">Add rejections</a>':''}<button class="btn o s" id="rx">Download Excel</button></div><div id="rtb" class="mut">Loading…</div>`;
+  <input id="rq" type="search" placeholder="Defect or machine…" style="max-width:190px"><button class="btn s" id="rg">Show</button><span class="grow"></span>${L.can_edit?'<a class="btn o s" href="#go=ent">Add rejections</a>':''}<button class="btn o s" id="rx">Download Excel</button>${L.can_edit?'<button class="btn s" id="rtg" title="Sends the month dashboard and the scrap, rework and hold tables of the To date to Telegram">Send To date to Telegram</button>':''}</div><div id="rtb" class="mut">Loading…</div>`;
   $('#rg').onclick=regGo;await regGo();
+  if($('#rtg'))$('#rtg').onclick=()=>tgSend($('#rt').value);
   $('#rx').onclick=()=>xls('Rejection register',['Sl no','Date','Shift','Part no','Part name','Customer','Machine','Section','Defect','Type','Qty','Part cost','Cost','Remarks','Entered by','Entered at'],(S.regRows||[]).map((x,i)=>[i+1,dd(x.entry_date),x.shift_code,x.part_code,x.part_name||'',x.customer_name||'',x.machine_code||'',x.section,x.defect,x.kind,x.qty,x.unit_cost??'',cost(x),x.remarks||'',x.updated_by||x.created_by||'',dtm(x.updated_at||x.created_at)]));
 }
+async function tgSend(day){
+  if(!day)return say('Choose the date first.');
+  if(!await KMRDlg.yes(`Send the rejection, rework and hold report of ${dd(day)} to Telegram?\nIt goes to the unit's Telegram group and to the linked people.`))return;
+  const b=$('#tgsend')||$('#rtg');if(b)b.disabled=true;say('Sending to Telegram…');
+  try{const ss=await QP.sb.auth.getSession(),tk=ss&&ss.data&&ss.data.session&&ss.data.session.access_token;
+    const res=await fetch('/it/console/api/rej/notify',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(tk||'')},body:JSON.stringify({slug:QP.slug,day})});
+    const j=await res.json().catch(()=>({}));
+    if(j.ok)say(`Sent to Telegram (${j.sent} message group${j.sent===1?'':'s'}/people)${j.skipped?` · ${j.skipped} not linked to Telegram yet`:''}.`,true);else say('Telegram not sent: '+(j.error||res.status))}
+  catch(x){say('Telegram not sent: '+x.message)}
+  if(b)b.disabled=false}
 async function regGo(){const L=S.L,p=$('#rp').value,c=$('#rc').value,s=$('#rs').value,sh=$('#rsh').value,k=$('#rk').value,q=$('#rq').value.trim().toLowerCase();
   const R=(await call('kmr_rej_list',{p_from:$('#rf').value,p_to:$('#rt').value})).filter(r=>(!p||r.part_code===p)&&(!c||r.customer_name===c)&&(!s||r.section===s)&&(!sh||r.shift_code===sh)&&(!k||r.kind===k)&&(!q||(r.defect+' '+(r.machine_code||'')).toLowerCase().includes(q)));S.regRows=R;
   const sq=R.filter(r=>r.kind==='Scrap'),tq=sq.reduce((a,r)=>a+ +r.qty,0),tc=sq.reduce((a,r)=>a+cost(r),0),rw=R.filter(r=>r.kind==='Rework').reduce((a,r)=>a+ +r.qty,0),hq=R.filter(r=>r.kind==='Hold').reduce((a,r)=>a+ +r.qty,0);
