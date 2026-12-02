@@ -257,6 +257,20 @@
       { id: "td", name: "Idle machine-shifts today", value: today0, std: S("ISO 9.1.1"), why: "Entries for today across all shifts." }],
       charts: [barOf("Idle hours by reason", byR, "Idle hours", "hrs", 10), barOf("Machines with most idle hours", byM, "Idle hours", "hrs", 10), barOf("Idle hours by shift", byS, "Idle hours", "hrs", 6)] };
   } };
+  KMRPA.rej = { name: "Rejection & Scrap", code: "rej", std: "rej", controls: function () { return []; }, load: async function (call) {
+    var L = await call("kmr_rej_load"), td = L.today, m0 = td.slice(0, 8) + "01", S = std,
+      R = (await call("kmr_rej_list", { p_from: m0, p_to: td })).filter(function (r) { return r.kind === "Scrap"; }),
+      M = await call("kmr_rej_month", { p_month: m0 }), pcs = 0, val = 0, disp = 0, dsp = 0, byP = {}, byD = {}, byC = {};
+    R.forEach(function (r) { var q = +r.qty || 0, c = q * (+r.unit_cost || 0); pcs += q; val += c; byP[r.part_code + " " + (r.part_name || "")] = (byP[r.part_code + " " + (r.part_name || "")] || 0) + Math.round(c);
+      byD[r.defect] = (byD[r.defect] || 0) + q; byC[r.customer_name || "-"] = (byC[r.customer_name || "-"] || 0) + Math.round(c); });
+    (M || []).forEach(function (x) { if (+x.dispatch > 0) { disp += +x.dispatch; dsp += +x.scrap; } });
+    return { period: "This month · " + today(), kpis: [
+      { id: "pcs", name: "Scrap pcs, this month", value: pcs, std: S("ISO 8.7", "ISO 9.1.1"), why: "Sum of scrap quantities entered this month." },
+      { id: "val", name: "Scrap cost, this month (Rs)", value: Math.round(val), std: S("ISO 9.1.3", "IATF 8.7.1.7"), why: "Quantity × part cost on the day each rejection was entered." },
+      { id: "ppm", name: "Scrap PPM vs dispatch", value: disp ? Math.round(dsp / disp * 1e6) : 0, dir: "low", std: S("ISO 9.1.1", "IATF 9.1.1.1"), why: disp ? "Scrap pcs ÷ dispatch qty × 1,000,000 for the parts with dispatch entered in Month summary." : "Dispatch quantities for this month are not entered yet in Month summary." },
+      { id: "parts", name: "Parts with scrap", value: Object.keys(byP).length, std: S("ISO 10.2"), why: "Parts with at least one scrap entry this month." }],
+      charts: [barOf("Parts by scrap cost (Rs)", byP, "Rs", "val", 10), barOf("Top defects (pcs)", byD, "Pcs", "pcs", 10), barOf("Scrap cost by customer (Rs)", byC, "Rs", "val", 6)] };
+  } };
   KMRPA.jwk = { name: "Job Work In & Out", code: "jwk", std: "jwk", controls: function () { return []; }, load: async function (call) {
     var L = await call("kmr_jw_load"), B = (L.bal || []).filter(function (b) { return +b.balance > 0; }), td = L.today, S = std,
       from = new Date(Date.parse(td) - 29 * 864e5).toISOString().slice(0, 10), R = await call("kmr_jw_txns", { p_from: from, p_to: td, p_supplier: null }),

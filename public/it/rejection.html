@@ -1,0 +1,308 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/it/apps/sso.js"></script><script src="/it/apps/kmr-ui.js"></script><script src="/it/apps/standards.js"></script><script src="/it/company-config.js"></script>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rejection"><meta name="theme-color" content="#0c1a3a">
+<title>Rejection & Scrap · KMR Apps</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#e11d48;--b2:#7c3aed;--g:#16a34a;--a:#f59e0b;--r:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1020;--card:#141a2e;--ink:#e8ecf8;--mut:#93a0bd;--line:#26304d}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}button,input,select,label,a{touch-action:manipulation}
+body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:80px;overflow-x:hidden}
+.clogo{width:40px;height:40px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;font-size:14px;flex:none}.clogo img{max-width:34px;max-height:34px;object-fit:contain}.clogo[hidden]{display:none}
+header{display:flex;gap:12px;align-items:center;padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));background:#0c1a3a;color:#fff}header h1{font-size:17px;margin:0}header small{opacity:.75;display:block;font-size:12px}
+.tabs{display:flex;gap:4px;padding:10px 14px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tab{text-decoration:none;display:inline-block;padding:9px 14px;font-weight:600;color:var(--mut);border-radius:10px 10px 0 0;white-space:nowrap;flex:none}.tab.on{background:var(--card);color:var(--b1);box-shadow:0 -2px 0 var(--b1) inset}
+main{padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}.panel{background:var(--card);border:1px solid var(--line);border-radius:0 12px 12px 12px;padding:16px}
+input,select,textarea,button{font:inherit;color:inherit}input,select,textarea{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-width:0}
+input[type=checkbox]{width:22px;height:22px;padding:0;accent-color:var(--b1);flex:none;cursor:pointer}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--b1),var(--b2));cursor:pointer;text-decoration:none;display:inline-block}.btn.o{background:none;color:var(--b1);border:1px solid var(--b1)}.btn.s{padding:6px 10px;font-size:13px}.btn:disabled{opacity:.5}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.grow{flex:1}
+.mut{color:var(--mut)}.hide{display:none!important}.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;background:#fee2e2;color:#991b1b}.msg.ok{background:#dcfce7;color:#166534}
+.guide{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}@media(prefers-color-scheme:dark){.guide{background:#14213d;border-color:#26407a;color:#cfe0ff}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px;border-top:3px solid var(--c,var(--b1))}.kpi b{display:block;font-size:24px}.kpi span{color:var(--mut);font-size:12px}
+.sc{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{position:sticky;top:0;z-index:2;background:var(--bg);font-size:11px;text-transform:uppercase;color:var(--mut);white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:800;background:var(--bg);position:sticky;bottom:0}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:800;color:#fff;background:var(--c,#94a3b8)}
+.bars .b{display:grid;grid-template-columns:minmax(120px,40%) 1fr auto;gap:8px;align-items:center;margin:5px 0;font-size:13px}.bars i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--b1),var(--b2))}.bars .b small{color:var(--mut)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}.cols h3{margin:6px 0;font-size:15px}
+.trend{display:flex;gap:6px;align-items:flex-end;height:170px;border-bottom:1px solid var(--line);padding-top:16px}.trend div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;min-width:0}.trend i{display:block;width:70%;max-width:46px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--b1),var(--b2))}.trend b{font-size:10px;white-space:nowrap}
+/* entry (phone first, same on tablet and computer) */
+.ent{max-width:760px}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:84px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:10px 6px;font-weight:800;font-size:14px;cursor:pointer;line-height:1.2}.seg button small{display:block;font-weight:500;color:var(--mut);font-size:11px}
+.seg button.on{border-color:var(--b1);background:#ffe4e6;color:#881337}.seg button.on small{color:#881337}
+label.l{display:block;font-size:12px;font-weight:700;color:var(--mut);margin:10px 0 3px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.pbox{position:relative}.plist{position:absolute;left:0;right:0;top:100%;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:10px;max-height:300px;overflow-y:auto;box-shadow:0 10px 24px -10px rgba(0,0,0,.35)}
+.plist button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 12px;cursor:pointer}.plist button:hover{background:var(--bg)}.plist small{color:var(--mut)}
+.pcard{display:flex;gap:10px;align-items:center;border:2px solid var(--b1);border-radius:12px;padding:8px 12px;margin-top:6px;background:#fff1f2}@media(prefers-color-scheme:dark){.pcard{background:#2a1520}}.pcard span{flex:1}.pcard small{color:var(--mut)}
+.sum{display:flex;justify-content:space-between;align-items:baseline;gap:8px;background:var(--bg);border-radius:10px;padding:8px 12px;margin:10px 0}.sum b{font-size:20px}
+.sech{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--b2);margin:12px 0 4px}
+.dl{border:1px solid var(--line);border-radius:10px}
+.d{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}.d:last-child{border:0}.d.on{background:#fff1f2}@media(prefers-color-scheme:dark){.d.on{background:#2a1520}}
+.d .nm{font-weight:600;word-break:break-word}.d .nm small{display:block;font-weight:400}
+.step{display:flex;align-items:center;gap:4px}.step button{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:20px;font-weight:800;cursor:pointer;line-height:1}.step input{width:70px;text-align:center;padding:8px 4px;font-weight:800}
+.d .rem{grid-column:span 2}.d .rem input{padding:8px;font-size:15px}
+.tag{font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px;background:#dcfce7;color:#166534;white-space:nowrap;margin-left:6px}.tag.ch{background:#fef3c7;color:#92400e}
+.add{display:grid;grid-template-columns:150px 1fr auto;gap:8px;align-items:end;border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin-top:10px}@media(max-width:560px){.add{grid-template-columns:1fr 1fr}.add .btn{grid-column:span 2}}
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:9000;box-shadow:0 -6px 16px -10px rgba(0,0,0,.25);padding:8px max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bg);border-top:1px solid var(--line)}
+.savebar .btn{width:100%;max-width:760px;display:block;margin:0 auto;padding:14px;font-size:17px}
+.del{border:1px solid var(--r);color:var(--r);background:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;flex:none}
+.mq{width:96px;padding:6px 8px;text-align:right}
+/* pop-up form */
+.kmod{position:fixed;inset:0;z-index:99990;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px}.kmod .in{background:var(--card);border-radius:14px;max-width:620px;width:100%;max-height:calc(100dvh - 28px);overflow-y:auto;padding:18px}.kmod h3{margin:0 0 6px}
+.kmod .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.frm{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}.frm .w{grid-column:span 2}
+@media(max-width:640px){.panel{padding:12px;border-radius:0 0 12px 12px}main{padding:0 8px}.tabs{padding:8px 8px 0}.frm{grid-template-columns:1fr}.frm .w{grid-column:auto}}
+/* phone / tablet in portrait: entry only (the other screens are on the desktop) */
+html.mob .tabs .tab:not([data-t=ent]),html.mob .kmr-present-link,html.mob a[href*='present.html']{display:none!important}html.mob .tabs .tab{flex:1;text-align:center}
+html.mob .kmr-foot{display:none!important}html.mob .savebar{z-index:2147483000}html.mob body{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+</style></head><body>
+<header><span class="clogo" id="clogo" hidden></span><div><h1>Rejection & Scrap</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span></header>
+<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="ent" href="#go=ent">Rejection entry</a><a class="tab" data-t="reg" href="#go=reg">Register</a><a class="tab" data-t="mon" href="#go=mon">Month summary</a><a class="tab" data-t="parts" href="#go=parts">Parts & defects</a><a class="tab" data-t="log" href="#go=log">Log</a></div>
+<main><div class="panel"><div id="msg"></div>
+<section id="std"></section><section id="dash" class="hide"></section><section id="ent" class="hide"></section><section id="reg" class="hide"></section><section id="mon" class="hide"></section><section id="parts" class="hide"></section><section id="log" class="hide"></section></div></main>
+<div class="savebar hide" id="sb"><button type="button" class="btn" id="go">Save</button></div>
+<script src="/it/kmr-lock.js"></script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/kmr-mobile.js"></script>
+<script>
+const {$,esc,say,call}=QP,APP='rej',TABS=['std','dash','ent','reg','mon','parts','log'];
+/* Mobile / tablet in portrait: only the entry screen. Register (view, edit, delete), month summary and setup are on the desktop. */
+const MOB=matchMedia('(max-width:820px)').matches;if(MOB)document.documentElement.classList.add('mob');
+const S={L:null,e:{date:'',shift:'',part:'',machine:'',kind:'Scrap',rows:{},saved:{},extra:[]},pq:'',mon:'',mrows:null,medit:{},R12:null};
+const n=(v,d=0)=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:d});
+const rs=(v)=>'₹'+n(v);
+const ist=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+const addD=(d,k)=>new Date(Date.parse(d)+k*864e5).toISOString().slice(0,10);
+const dd=(d)=>d?String(d).slice(0,10).split('-').reverse().join('-'):'';
+const dtm=(ts)=>{if(!ts)return'';const s=new Date(Date.parse(ts)+19800000).toISOString();return dd(s)+' '+s.slice(11,16)};
+const mm=(t)=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const monName=(m)=>MON[+m.slice(5,7)-1]+'-'+m.slice(2,4);
+const hashGo=()=>{const m=location.hash.match(/go=([a-z]+)/),g=m?m[1]:(MOB?'ent':'std');return MOB&&g!=='ent'?'ent':g};
+const partOf=(c)=>(S.L.parts||[]).find(p=>p.code===c);
+const keyOf=(s,d)=>s+'|'+String(d).trim().toLowerCase();
+const cost=(r)=>(+r.qty||0)*(+r.unit_cost||0);
+async function load(force){if(!S.L||force){S.L=await call('kmr_rej_load',{});$('#co').textContent=String(S.L.unit||'').replace('‑','-')+' · Internal rejection & scrap';$('#role').textContent=S.L.can_edit?'':'View only'}return S.L}
+/** the shift running now; a night shift after midnight belongs to the date it started */
+function curShift(){const L=S.L,t=mm(L.now||'00:00');for(const s of L.shifts||[]){const a=mm(s.start),b=mm(s.end);if(a<b?(t>=a&&t<b):(t>=a||t<b))return{code:s.code,date:a>b&&t<b?addD(L.today,-1):L.today}}return{code:(L.shifts[0]||{}).code||'',date:L.today}}
+async function route(){
+  const go=TABS.includes(hashGo())?hashGo():'std';say('');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===go));
+  TABS.forEach(s=>$('#'+s).classList.toggle('hide',s!==go));$('#sb').classList.add('hide');
+  if(go==='std'){KMRStd.draw($('#std'),APP);return}
+  try{await load();({dash,ent,reg,mon,parts,log})[go]()}catch(e){say(e.message)}
+}
+const tbl=(h,rows,num=[],foot)=>`<div class="sc"><table><thead><tr>${h.map((x,i)=>`<th${num.includes(i)?' class="n"':''}>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${num.includes(i)?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}${foot?`<tr class="tot">${foot.map((c,i)=>`<td${num.includes(i)?' class="n"':''}>${c}</td>`).join('')}</tr>`:''}</tbody></table></div>`;
+const bars=(obj,fmt,lim=10,cum)=>{const all=Object.entries(obj).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),t=all.slice(0,lim),mx=t.length?t[0][1]:1,tot=all.reduce((a,x)=>a+x[1],0);let c=0;
+  return t.length?`<div class="bars">${t.map(([k,v])=>{c+=v;return`<div class="b"><span>${esc(k)}</span><i style="width:${Math.max(3,v/mx*100)}%"></i><b>${fmt(v)}${cum?` <small>${(c/tot*100).toFixed(0)}%</small>`:''}</b></div>`}).join('')}</div>`:'<p class="mut">No rejections in this period.</p>'};
+const add=(o,k,v)=>{o[k]=(o[k]||0)+v};
+/* ---------- dashboard ---------- */
+S.dp=S.dp||'m';
+async function dash(){
+  const L=S.L,t=L.today,y0=addD(t.slice(0,8)+'01',0),f12=(()=>{const d=new Date(t+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-11,1);return d.toISOString().slice(0,7)+'-01'})();
+  if(!S.R12||S.R12.t!==t)S.R12={t,R:await call('kmr_rej_list',{p_from:f12,p_to:t})};
+  const lm=(()=>{const d=new Date(t+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1,1);return d.toISOString().slice(0,10)})(),lmEnd=addD(y0,-1);
+  const P={'0':[t,t,'Today'],'7':[addD(t,-6),t,'Last 7 days'],m:[y0,t,'This month'],l:[lm,lmEnd,'Last month'],y:[t.slice(0,4)+'-01-01'<f12?f12:t.slice(0,4)+'-01-01',t,'This year'],'12':[f12,t,'Last 12 months']},[from,to]=P[S.dp];
+  const R=S.R12.R.filter(r=>r.entry_date>=from&&r.entry_date<=to),Sc=R.filter(r=>r.kind==='Scrap'),Rw=R.filter(r=>r.kind==='Rework');
+  const pcs=Sc.reduce((a,r)=>a+ +r.qty,0),val=Sc.reduce((a,r)=>a+cost(r),0),rw=Rw.reduce((a,r)=>a+ +r.qty,0);
+  const byP={},byPq={},byD={},byC={},bySec={},byMc={},bySh={},byM={};
+  Sc.forEach(r=>{const pk=r.part_code+' · '+(r.part_name||'');add(byP,pk,cost(r));add(byPq,pk,+r.qty);add(byD,r.defect+' · '+(r.part_name||r.part_code),+r.qty);add(byC,r.customer_name||'—',cost(r));add(bySec,r.section,+r.qty);if(r.machine_code)add(byMc,r.machine_code,+r.qty);add(bySh,'Shift '+r.shift_code,+r.qty)});
+  S.R12.R.filter(r=>r.kind==='Scrap').forEach(r=>add(byM,r.entry_date.slice(0,7),cost(r)));
+  const months=[];{const d=new Date(f12+'T00:00:00Z');for(let i=0;i<12;i++){months.push(d.toISOString().slice(0,7));d.setUTCMonth(d.getUTCMonth()+1)}}const mx=Math.max(1,...months.map(m=>byM[m]||0));
+  // PPM against dispatch: whole months only (dispatch quantities are typed in Month summary)
+  let ppm='—',ppmWhy='PPM is shown for whole months (this month, last month, this year, 12 months) once dispatch quantities are in Month summary.';
+  if(['m','l','y','12'].includes(S.dp)){const ms=months.filter(m=>m+'-01'>=from.slice(0,8)+'01'&&m+'-01'<=to);let disp=0,sp=0;
+    (await Promise.all(ms.map(monthRows))).flat().forEach(x=>{if(+x.dispatch>0){disp+= +x.dispatch;sp+= +x.scrap}});
+    if(disp){ppm=n(sp/disp*1e6);ppmWhy=`Scrap pcs ÷ dispatch qty × 1,000,000, for the parts with dispatch entered (${n(disp)} pcs dispatched).`}}
+  const top=Object.entries(byP).sort((a,b)=>b[1]-a[1])[0],topD=Object.entries(byD).sort((a,b)=>b[1]-a[1])[0];
+  $('#dash').innerHTML=`<div class="row"><select id="dp" style="max-width:200px">${Object.entries(P).map(([v,x])=>`<option value="${v}" ${S.dp===v?'selected':''}>${x[2]}</option>`).join('')}</select><span class="mut">${dd(from)} to ${dd(to)}</span><span class="grow"></span>${L.can_edit?`<a class="btn s" href="#go=ent">Enter rejections</a>`:''}</div>
+  <div class="kpis"><div class="kpi"><span>Scrap pcs</span><b>${n(pcs)}</b></div><div class="kpi" style="--c:var(--b2)"><span>Scrap cost</span><b>${rs(val)}</b></div>
+  <div class="kpi" style="--c:var(--a)"><span>Rework pcs</span><b>${n(rw)}</b></div><div class="kpi" style="--c:#ea580c" title="${esc(ppmWhy)}"><span>Scrap PPM vs dispatch</span><b>${ppm}</b></div>
+  <div class="kpi" style="--c:#0891b2"><span>Top part (cost)</span><b style="font-size:15px">${top?esc(top[0])+' <span class="mut">'+rs(top[1])+'</span>':'—'}</b></div>
+  <div class="kpi" style="--c:#16a34a"><span>Top defect (pcs)</span><b style="font-size:15px">${topD?esc(topD[0])+' <span class="mut">'+n(topD[1])+'</span>':'—'}</b></div></div>
+  <p class="mut" style="font-size:12px;margin:-6px 0 12px">${esc(ppmWhy)} Scrap cost = quantity × part cost on the day it was entered.</p>
+  <h3 style="margin:6px 0">Scrap cost by month (last 12 months)</h3><div class="trend">${months.map(m=>`<div><b>${byM[m]?n(byM[m]/1000,1)+'k':''}</b><i style="height:${(byM[m]||0)/mx*120}px"></i><span class="mut">${monName(m)}</span></div>`).join('')}</div>
+  <div class="cols" style="margin-top:14px"><div><h3>Parts by scrap cost (Pareto, cumulative %)</h3>${bars(byP,rs,12,true)}</div><div><h3>Top defects (pcs)</h3>${bars(byD,n,12,true)}</div>
+  <div><h3>Scrap cost by customer</h3>${bars(byC,rs)}</div><div><h3>Scrap pcs by section</h3>${bars(bySec,n)}</div><div><h3>Scrap pcs by machine</h3>${bars(byMc,n)}</div><div><h3>Scrap pcs by shift</h3>${bars(bySh,n)}</div></div>`;
+  $('#dp').onchange=()=>{S.dp=$('#dp').value;dash()};
+}
+const MC={};async function monthRows(m){if(!MC[m])MC[m]=await call('kmr_rej_month',{p_month:m+'-01'});return MC[m]}
+/* ---------- rejection entry ---------- */
+async function ent(){
+  const L=S.L,E=S.e;
+  if(!L.can_edit){$('#ent').innerHTML='<p class="mut">You can view rejections but not enter them. Ask your administrator for editor access.</p>';return}
+  if(!(L.parts||[]).some(p=>p.active)){$('#ent').innerHTML=`<p class="mut">No parts are set up yet. ${MOB?'Ask the quality team to add the parts on the desktop (Parts & defects).':'Add them in <a href="#go=parts">Parts & defects</a>.'}</p>`;return}
+  if(!E.date){const c=curShift();E.date=c.date;E.shift=c.code}
+  $('#ent').innerHTML=`<div class="ent"><div class="guide">Choose the date, shift and part, then type how many pieces were rejected for each defect. Only defects with a quantity are saved. A quantity typed again for a saved defect replaces it.${MOB?'':' To delete an entry, use the Register.'}</div>
+  <div class="two"><div><label class="l">Date</label><input id="ed" type="date" max="${L.today}" value="${E.date}"></div><div><label class="l">Type</label><div class="seg" id="ekind">${['Scrap','Rework'].map(k=>`<button type="button" data-kd="${k}" class="${E.kind===k?'on':''}">${k}</button>`).join('')}</div></div></div>
+  <label class="l">Shift</label><div class="seg" id="eseg"></div>
+  <label class="l">Part</label><div class="pbox"><input id="epq" type="search" placeholder="Search part number, name or customer…" autocomplete="off"><div class="plist hide" id="eplist"></div></div><div id="epart"></div>
+  <label class="l">Machine (optional)</label><input id="emc" list="emcl" placeholder="Machine code…" autocomplete="off" value="${esc(E.machine)}"><datalist id="emcl">${(L.machines||[]).map(m=>`<option value="${esc(m.code)}">${esc(m.name||'')}</option>`).join('')}</datalist>
+  <div id="edl"></div></div>`;
+  $('#eseg').innerHTML=(L.shifts||[]).map(s=>`<button type="button" data-sh="${esc(s.code)}" class="${s.code===E.shift?'on':''}">${esc(s.code)} · ${esc(s.name)}<small>${esc(s.start)}–${esc(s.end)}</small></button>`).join('');
+  pcard();await loadSaved();
+}
+function pcard(){const p=partOf(S.e.part);$('#epart').innerHTML=p?`<div class="pcard"><span><b>${esc(p.code)}</b> · ${esc(p.name)}<br><small>${esc(p.customer||'')} · ${p.cost!=null?rs(p.cost)+' per piece':'cost not set'}</small></span><button type="button" class="btn o s" id="epchg">Change</button></div>`:'';$('#epq').classList.toggle('hide',!!p)}
+function plist(){/* every word must match; spaces, dots and dashes inside part numbers are ignored */
+  const sq=(s)=>String(s).toLowerCase().replace(/[\s.\-\/]+/g,''),W=S.pq.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const P=(S.L.parts||[]).filter(p=>{if(!p.active)return false;const t=(p.code+' '+p.name+' '+(p.customer||'')).toLowerCase(),c=sq(p.code);return W.every(w=>t.includes(w)||c.includes(sq(w)))||(W.length>1&&c.includes(sq(S.pq)))}).slice(0,60);
+  $('#eplist').innerHTML=P.map(p=>`<button type="button" data-pk="${esc(p.code)}"><b>${esc(p.code)}</b> · ${esc(p.name)} <small>${esc(p.customer||'')}</small></button>`).join('')||'<div class="mut" style="padding:10px">No part matches.</div>';$('#eplist').classList.remove('hide')}
+async function loadSaved(){
+  const E=S.e;E.rows={};E.saved={};E.extra=[];
+  if(!E.part){$('#edl').innerHTML='<p class="mut" style="margin-top:12px">Choose the part to see its defects.</p>';$('#sb').classList.add('hide');return}
+  const R=(await call('kmr_rej_list',{p_from:E.date,p_to:E.date})).filter(r=>r.shift_code===E.shift&&r.part_code===E.part&&(r.machine_code||'')===E.machine&&r.kind===E.kind);
+  R.forEach(r=>{const k=keyOf(r.section,r.defect);E.saved[k]=r;E.rows[k]={s:r.section,d:r.defect,q:r.qty,rem:r.remarks||''}});
+  $('#sb').classList.remove('hide');dlist();
+}
+function defs(){const p=partOf(S.e.part)||{defects:[]},E=S.e,out=[],seen={};
+  [...(p.defects||[]),...E.extra,...Object.values(E.rows).map(r=>({s:r.s,d:r.d}))].forEach(x=>{const k=keyOf(x.s,x.d);if(!seen[k]){seen[k]=1;out.push(x)}});return out}
+function drow(x){const E=S.e,k=keyOf(x.s,x.d),r=E.rows[k],sv=E.saved[k],q=r?r.q:'',ch=sv&&r&&(+sv.qty!==+r.q||(sv.remarks||'')!==(r.rem||''));
+  return`<div class="d ${q?'on':''}" data-k="${esc(k)}"><div class="nm">${esc(x.d)}${sv?(ch?'<span class="tag ch">changed</span>':'<span class="tag">saved</span>'):''}</div>
+  <div class="step"><button type="button" data-st="-1" aria-label="Less">−</button><input data-q="${esc(k)}" type="number" inputmode="numeric" min="0" step="1" value="${q}" placeholder="0"><button type="button" data-st="1" aria-label="More">+</button></div>
+  ${q||sv?`<div class="rem"><input data-rm="${esc(k)}" maxlength="200" placeholder="Remarks (optional)" value="${esc(r?r.rem:'')}"></div>`:''}</div>`}
+function dlist(){const L=S.L,D=defs(),secs=L.sections||[];
+  $('#edl').innerHTML=(D.length?secs.map(s=>{const x=D.filter(d=>d.s===s);return x.length?`<div class="sech">${esc(s)}</div><div class="dl">${x.map(drow).join('')}</div>`:''}).join(''):'<p class="mut" style="margin-top:12px">This part has no defect list yet. Add the defect below.</p>')+
+  `<div class="add"><div><label class="l" style="margin-top:0">Section</label><select id="eas">${secs.map(s=>`<option>${esc(s)}</option>`).join('')}</select></div><div><label class="l" style="margin-top:0">Another defect</label><input id="ead" list="eadl" maxlength="120" placeholder="Write or pick the defect…" autocomplete="off"><datalist id="eadl">${[...new Set([...(L.std_defects||[]).map(d=>d.name),...(L.parts||[]).flatMap(p=>(p.defects||[]).map(d=>d.d))])].slice(0,400).map(d=>`<option value="${esc(d)}">`).join('')}</datalist></div><button type="button" class="btn o s" id="eadd">Add</button></div>
+  <div class="sum"><span class="mut" id="esum1"></span><b id="esum2"></b></div>`;summ()}
+function pending(){const E=S.e;return Object.entries(E.rows).filter(([k,r])=>{const sv=E.saved[k];return sv?(+sv.qty!==+r.q||(sv.remarks||'')!==(r.rem||'')):+r.q>0})}
+function summ(){const E=S.e,p=partOf(E.part);if(!$('#esum1'))return;const tot=Object.values(E.rows).reduce((a,r)=>a+(+r.q||0),0),c=p&&p.cost!=null?tot*p.cost:null,P=pending().length;
+  $('#esum1').textContent=`${dd(E.date)} · shift ${E.shift} · ${E.kind.toLowerCase()} pcs${c!=null?' · '+rs(c):''}`;$('#esum2').textContent=n(tot);
+  $('#go').textContent=P?`Save ${P} defect${P>1?'s':''} · ${E.part}`:'Nothing new to save';$('#go').disabled=!P}
+async function save(){
+  const E=S.e,P=pending();if(!P.length)return;
+  const zero=P.filter(([k,r])=>E.saved[k]&&!(+r.q>0));if(zero.length)return say(`A saved entry cannot be set to 0 here (${zero.map(x=>x[1].d).join(', ')}). ${MOB?'Ask the quality team to delete it on the desktop.':'Delete it in the Register.'}`);
+  const bad=P.filter(([,r])=>!(Number.isInteger(+r.q)&&+r.q>=1&&+r.q<=100000));if(bad.length)return say(`Quantity must be a whole number from 1 to 100000 (${bad.map(x=>x[1].d).join(', ')}).`);
+  $('#go').disabled=true;
+  try{const r=await call('kmr_rej_save',{p:{date:E.date,shift:E.shift,part:E.part,machine:E.machine,kind:E.kind,items:P.map(([,x])=>({section:x.s,defect:x.d,qty:+x.q,remarks:x.rem||''}))}});
+    say(`Saved ${r.saved} defect${r.saved===1?'':'s'} for ${E.part}, ${dd(E.date)}, shift ${E.shift}.`,true);S.R12=null;for(const k in MC)delete MC[k];await load(true);await loadSaved();window.scrollTo({top:0})}catch(x){say(x.message);summ()}
+}
+/* ---------- register (view, edit, delete) ---------- */
+async function reg(){
+  const L=S.L,t=L.today,f0=t.slice(0,8)+'01',cus=[...new Set((L.parts||[]).map(p=>p.customer).filter(Boolean))].sort();
+  $('#reg').innerHTML=`<div class="row"><label class="mut">From</label><input id="rf" type="date" value="${f0}" style="max-width:165px"><label class="mut">To</label><input id="rt" type="date" value="${t}" style="max-width:165px">
+  <select id="rp" style="max-width:260px"><option value="">All parts</option>${(L.parts||[]).map(p=>`<option value="${esc(p.code)}">${esc(p.code)} · ${esc(p.name)}</option>`).join('')}</select>
+  <select id="rc" style="max-width:160px"><option value="">All customers</option>${cus.map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+  <select id="rs" style="max-width:190px"><option value="">All sections</option>${(L.sections||[]).map(s=>`<option>${esc(s)}</option>`).join('')}</select>
+  <select id="rsh" style="max-width:150px"><option value="">All shifts</option>${(L.shifts||[]).map(s=>`<option value="${esc(s.code)}">${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select>
+  <select id="rk" style="max-width:130px"><option value="">Scrap & rework</option><option>Scrap</option><option>Rework</option></select>
+  <input id="rq" type="search" placeholder="Defect or machine…" style="max-width:190px"><button class="btn s" id="rg">Show</button><span class="grow"></span>${L.can_edit?'<a class="btn o s" href="#go=ent">Add rejections</a>':''}<button class="btn o s" id="rx">Download Excel</button></div><div id="rtb" class="mut">Loading…</div>`;
+  $('#rg').onclick=regGo;await regGo();
+  $('#rx').onclick=()=>xls('Rejection register',['Sl no','Date','Shift','Part no','Part name','Customer','Machine','Section','Defect','Type','Qty','Part cost','Cost','Remarks','Entered by','Entered at'],(S.regRows||[]).map((x,i)=>[i+1,dd(x.entry_date),x.shift_code,x.part_code,x.part_name||'',x.customer_name||'',x.machine_code||'',x.section,x.defect,x.kind,x.qty,x.unit_cost??'',cost(x),x.remarks||'',x.updated_by||x.created_by||'',dtm(x.updated_at||x.created_at)]));
+}
+async function regGo(){const L=S.L,p=$('#rp').value,c=$('#rc').value,s=$('#rs').value,sh=$('#rsh').value,k=$('#rk').value,q=$('#rq').value.trim().toLowerCase();
+  const R=(await call('kmr_rej_list',{p_from:$('#rf').value,p_to:$('#rt').value})).filter(r=>(!p||r.part_code===p)&&(!c||r.customer_name===c)&&(!s||r.section===s)&&(!sh||r.shift_code===sh)&&(!k||r.kind===k)&&(!q||(r.defect+' '+(r.machine_code||'')).toLowerCase().includes(q)));S.regRows=R;
+  const sq=R.filter(r=>r.kind==='Scrap'),tq=sq.reduce((a,r)=>a+ +r.qty,0),tc=sq.reduce((a,r)=>a+cost(r),0),rw=R.filter(r=>r.kind==='Rework').reduce((a,r)=>a+ +r.qty,0);
+  $('#rtb').innerHTML=R.length?`<p class="mut" style="margin:0 0 8px">${R.length} entries · scrap ${n(tq)} pcs (${rs(tc)}) · rework ${n(rw)} pcs</p>`+tbl(['Sl no','Date','Shift','Part','Customer','Machine','Section','Defect','Type','Qty','Cost','Remarks','By',''],R.map((x,i)=>[i+1,dd(x.entry_date),esc(x.shift_code),`<b>${esc(x.part_code)}</b><br><span class="mut">${esc(x.part_name||'')}</span>`,esc(x.customer_name||''),esc(x.machine_code||''),esc(x.section),esc(x.defect),x.kind==='Scrap'?'<span class="chip" style="--c:#e11d48">Scrap</span>':'<span class="chip" style="--c:#f59e0b">Rework</span>',n(x.qty),x.kind==='Scrap'?rs(cost(x)):'',esc(x.remarks||''),esc(String(x.updated_by||x.created_by||'').split('@')[0])+'<br><span class="mut">'+dtm(x.updated_at||x.created_at)+'</span>',L.can_edit?`<span style="white-space:nowrap"><button class="btn o s" data-ed="${x.id}">Edit</button> <button class="del" data-del="${x.id}">Delete</button></span>`:'']),[9,10],['','','','','','','','','<b>Total</b>',n(R.reduce((a,r)=>a+ +r.qty,0)),rs(tc),'','','']):'<p class="mut">No rejections for this choice.</p>'}
+function modal(html){const d=document.createElement('div');d.className='kmod';d.innerHTML=`<div class="in">${html}</div>`;document.body.appendChild(d);return d}
+async function editEntry(id){const L=S.L,x=(S.regRows||[]).find(r=>r.id===id);if(!x)return;
+  const d=modal(`<h3>Change rejection entry</h3><p class="mut" style="margin:0 0 8px">${dd(x.entry_date)} · ${esc(x.part_code)} · ${esc(x.defect)}</p><div class="frm">
+  <div><label class="l">Date</label><input id="m_d" type="date" max="${L.today}" value="${x.entry_date}"></div><div><label class="l">Shift</label><select id="m_sh">${(L.shifts||[]).map(s=>`<option value="${esc(s.code)}" ${s.code===x.shift_code?'selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('')}</select></div>
+  <div class="w"><label class="l">Part</label><select id="m_p">${(L.parts||[]).map(p=>`<option value="${esc(p.code)}" ${p.code===x.part_code?'selected':''}>${esc(p.code)} · ${esc(p.name)}${p.active?'':' (inactive)'}</option>`).join('')}</select></div>
+  <div><label class="l">Machine (optional)</label><input id="m_mc" list="emcl2" value="${esc(x.machine_code||'')}"><datalist id="emcl2">${(L.machines||[]).map(m=>`<option value="${esc(m.code)}">${esc(m.name||'')}</option>`).join('')}</datalist></div>
+  <div><label class="l">Section</label><select id="m_s">${(L.sections||[]).map(s=>`<option ${s===x.section?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
+  <div class="w"><label class="l">Defect</label><input id="m_df" maxlength="120" value="${esc(x.defect)}"></div>
+  <div><label class="l">Type</label><select id="m_k"><option ${x.kind==='Scrap'?'selected':''}>Scrap</option><option ${x.kind==='Rework'?'selected':''}>Rework</option></select></div><div><label class="l">Quantity</label><input id="m_q" type="number" inputmode="numeric" min="1" step="1" value="${x.qty}"></div>
+  <div class="w"><label class="l">Remarks</label><input id="m_r" maxlength="200" value="${esc(x.remarks||'')}"></div></div>
+  <div class="acts"><button class="btn o" id="m_no">Cancel</button><button class="btn" id="m_ok">Save change</button></div>`);
+  d.querySelector('#m_no').onclick=()=>d.remove();
+  d.querySelector('#m_ok').onclick=async()=>{const v=(i)=>d.querySelector(i).value,q=+v('#m_q');if(!(Number.isInteger(q)&&q>=1))return KMRDlg.yes('Quantity must be a whole number of 1 or more.');
+    const why=await KMRDlg.ask('Reason for the change (required):','');if(why===null)return;if(why.trim().length<3)return KMRDlg.yes('A reason is required. Nothing was changed.');
+    try{await call('kmr_rej_update',{p_id:id,p:{date:v('#m_d'),shift:v('#m_sh'),part:v('#m_p'),machine:v('#m_mc').trim(),section:v('#m_s'),defect:v('#m_df'),kind:v('#m_k'),qty:q,remarks:v('#m_r')},p_reason:why.trim()});
+      d.remove();say('Changed.',true);S.R12=null;for(const k in MC)delete MC[k];await regGo()}catch(e){KMRDlg.yes(e.message)}};
+}
+/* ---------- month summary (like the monthly internal rejection sheet) ---------- */
+async function mon(){
+  const L=S.L;S.mon=S.mon||L.today.slice(0,7);delete MC[S.mon];S.mrows=await monthRows(S.mon);S.medit={};
+  $('#mon').innerHTML=`<div class="row"><input id="mm" type="month" max="${L.today.slice(0,7)}" value="${S.mon}" style="max-width:170px"><span class="mut">Scrap and rework come from the entries. ${L.can_edit?'Type the 1st operation input and dispatch quantities to get the PPM.':''}</span><span class="grow"></span><button class="btn o s" id="mx">Download Excel</button></div><div id="mtb"></div>`;
+  $('#mm').onchange=async()=>{if(!await leaveOk())return;S.mon=$('#mm').value||L.today.slice(0,7);mon()};
+  $('#mx').onclick=()=>{const R=mrowsCalc();xls('Internal rejection data '+monName(S.mon),['Sl no','Part no','Part name','Customer','1st op input qty','Scrap qty','Scrap PPM vs input','Part cost','Scrap cost','Rework qty','Rework PPM','Dispatch qty','Scrap PPM vs dispatch'],R.map((x,i)=>[i+1,x.part,x.name||'',x.customer||'',x.input??'',x.scrap,x.p1,x.cost??'',Math.round(x.scrap_cost),x.rework,x.p2,x.dispatch??'',x.p3]))};
+  mdraw();
+}
+const ppmOf=(a,b)=>+b>0?Math.round(a/b*1e6):'';
+function mrowsCalc(){return S.mrows.map(x=>{const e=S.medit[x.part]||{},inp=e.input!==undefined?e.input:x.input,dis=e.dispatch!==undefined?e.dispatch:x.dispatch;return{...x,input:inp,dispatch:dis,p1:ppmOf(x.scrap,inp),p2:ppmOf(x.rework,inp),p3:ppmOf(x.scrap,dis)}})}
+function mdraw(){const L=S.L,R=mrowsCalc(),T=k=>R.reduce((a,x)=>a+(+x[k]||0),0),ti=T('input'),td=T('dispatch'),ts=T('scrap'),tr=T('rework');
+  const inp=(x,k)=>L.can_edit?`<input class="mq" data-mk="${esc(x.part)}|${k}" type="number" inputmode="numeric" min="0" step="1" value="${x[k]??''}">`:n(x[k]);
+  $('#mtb').innerHTML=tbl(['Sl no','Part no','Part name','Customer','1st op input qty','Scrap qty','Scrap PPM vs input','Part cost','Scrap cost','Rework qty','Rework PPM','Dispatch qty','Scrap PPM vs dispatch'],R.map((x,i)=>[i+1,`<b>${esc(x.part)}</b>`,esc(x.name||''),esc(x.customer||''),inp(x,'input'),n(x.scrap),x.p1===''?'':n(x.p1),x.cost!=null?n(x.cost,2):'<span class="mut">not set</span>',rs(x.scrap_cost),n(x.rework),x.p2===''?'':n(x.p2),inp(x,'dispatch'),x.p3===''?'':`<b>${n(x.p3)}</b>`]),[4,5,6,7,8,9,10,11,12],['','<b>Total</b>','','',n(ti),n(ts),ti?n(ts/ti*1e6):'','',rs(T('scrap_cost')),n(tr),ti?n(tr/ti*1e6):'',n(td),td?`<b>${n(ts/td*1e6)}</b>`:'']);
+  const P=Object.keys(S.medit).length;$('#sb').classList.toggle('hide',!L.can_edit||!P);$('#go').disabled=!P;$('#go').textContent=`Save quantities of ${P} part${P===1?'':'s'} · ${monName(S.mon)}`}
+async function monSave(){const rows=Object.keys(S.medit).map(p=>{const x=mrowsCalc().find(r=>r.part===p);return{part:p,input:x.input===''?null:x.input,dispatch:x.dispatch===''?null:x.dispatch}});
+  if(rows.some(r=>[r.input,r.dispatch].some(v=>v!=null&&!(Number.isInteger(+v)&&+v>=0))))return say('Quantities must be whole numbers, 0 or more.');
+  $('#go').disabled=true;try{const r=await call('kmr_rej_month_save',{p_month:S.mon+'-01',p_rows:rows});say(`Saved the quantities of ${r.saved} part${r.saved===1?'':'s'}.`,true);await mon()}catch(e){say(e.message);mdraw()}}
+/* ---------- parts & defects ---------- */
+async function parts(){const L=S.L,P=L.parts||[];
+  $('#parts').innerHTML=`<div class="guide">The parts shown on the entry screen, with their cost per piece (used for the scrap cost) and their own defect list in the order of the daily scrap sheet. A defect typed on the entry screen for the first time joins the list by itself. Parts are never deleted: make a part inactive to hide it from the entry screen.</div>
+  <div class="row"><input id="pq" type="search" placeholder="Search part…" style="max-width:260px"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="pin"> Show inactive parts</label><span class="grow"></span>${L.can_edit?'<button class="btn s" id="padd">Add part</button>':''}<button class="btn o s" id="px">Download Excel</button></div><div id="ptb"></div>`;
+  const draw=()=>{const q=$('#pq').value.trim().toLowerCase(),R=P.filter(p=>($('#pin').checked||p.active)&&(!q||(p.code+' '+p.name+' '+(p.customer||'')).toLowerCase().includes(q)));
+    $('#ptb').innerHTML=tbl(['Sl no','Part no','Part name','Customer','Cost per piece','Defects','Status',''],R.map((p,i)=>[i+1,`<b>${esc(p.code)}</b>`,esc(p.name),esc(p.customer||''),p.cost!=null?rs(p.cost):'<span class="mut">not set</span>',(p.defects||[]).length,p.active?'<span class="chip" style="--c:#16a34a">Active</span>':'<span class="chip">Inactive</span>',L.can_edit?`<button class="btn o s" data-pe="${p.id}">Edit</button>`:'']),[4,5])};
+  $('#pq').oninput=draw;$('#pin').onchange=draw;draw();if($('#padd'))$('#padd').onclick=()=>partForm(null);
+  $('#px').onclick=()=>xls('Rejection parts and defects',['Sl no','Part no','Part name','Customer','Cost per piece','Active','Section','Defect'],P.flatMap(p=>(p.defects||[]).length?p.defects.map(d=>[p.code,p.name,p.customer||'',p.cost??'',p.active?'Yes':'No',d.s,d.d]):[[p.code,p.name,p.customer||'',p.cost??'',p.active?'Yes':'No','','']]).map((r,i)=>[i+1,...r]));
+}
+async function partForm(id){const L=S.L,p=id?(L.parts||[]).find(x=>x.id===id):{code:'',name:'',customer:'',cost:null,active:true,defects:[]};
+  if(!S.master)S.master=await call('kmr_rej_master_parts',{}).catch(()=>[]);
+  const d=modal(`<h3>${id?'Change part':'Add part'}</h3><div class="frm">
+  <div><label class="l">Part number</label><input id="f_c" list="f_cl" maxlength="80" value="${esc(p.code)}" autocomplete="off"><datalist id="f_cl">${(S.master||[]).map(m=>`<option value="${esc(m.code)}">${esc(m.name)} · ${esc(m.customer)}</option>`).join('')}</datalist></div>
+  <div><label class="l">Part name</label><input id="f_n" maxlength="120" value="${esc(p.name)}"></div>
+  <div><label class="l">Customer</label><input id="f_cu" maxlength="80" value="${esc(p.customer||'')}"></div><div><label class="l">Cost per piece (₹)</label><input id="f_co" type="number" inputmode="decimal" min="0" step="0.01" value="${p.cost??''}"></div>
+  ${(L.sections||[]).map(s=>`<div class="w"><label class="l">${esc(s)} defects (one per line)</label><textarea data-fs="${esc(s)}" rows="${Math.min(8,Math.max(2,(p.defects||[]).filter(x=>x.s===s).length+1))}">${esc((p.defects||[]).filter(x=>x.s===s).map(x=>x.d).join('\n'))}</textarea></div>`).join('')}
+  <label class="w" style="display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer"><input type="checkbox" id="f_a" ${p.active?'checked':''}> Active (shown on the entry screen)</label></div>
+  <div class="acts"><button class="btn o" id="f_no">Cancel</button><button class="btn" id="f_ok">${id?'Save change':'Add part'}</button></div>`);
+  const fc=d.querySelector('#f_c');fc.onchange=()=>{const m=(S.master||[]).find(x=>x.code===fc.value.trim());if(m){if(!d.querySelector('#f_n').value)d.querySelector('#f_n').value=m.name;if(!d.querySelector('#f_cu').value)d.querySelector('#f_cu').value=m.customer}};
+  d.querySelector('#f_no').onclick=()=>d.remove();
+  d.querySelector('#f_ok').onclick=async()=>{const v=(i)=>d.querySelector(i).value,co=v('#f_co').trim(),ac=d.querySelector('#f_a').checked;
+    const defects=[...d.querySelectorAll('[data-fs]')].flatMap(t=>t.value.split('\n').map(x=>x.trim()).filter(x=>x.length>1).map(x=>({s:t.dataset.fs,d:x})));
+    let why=null;if(id&&((p.cost??'')+''!==co||p.active!==ac)){why=await KMRDlg.ask('Reason for changing the cost or active state (required):','');if(why===null)return;if(why.trim().length<3)return KMRDlg.yes('A reason is required. Nothing was changed.')}
+    try{await call('kmr_rej_part_save',{p:{id:id||'',code:v('#f_c'),name:v('#f_n'),customer:v('#f_cu'),cost:co,active:ac,defects},p_reason:why});d.remove();say(id?'Part changed.':'Part added.',true);await load(true);parts()}catch(e){KMRDlg.yes(e.message)}};
+}
+/* ---------- log ---------- */
+async function log(){const R=await call('kmr_rej_log',{}),AN={save:['Saved','#16a34a'],update:['Changed','#7c3aed'],delete:['Deleted','#dc2626'],part_add:['Part added','#0891b2'],part_update:['Part changed','#0891b2'],month:['Month qty','#f59e0b']};
+  $('#log').innerHTML=`<div class="guide">Every save, change and delete with date, time, user and reason. This log cannot be changed or deleted.</div>`+(R.length?tbl(['Sl no','When','User','Action','Date / month','Part','Section','Defect','Type','Qty','Before','Reason'],R.map((l,i)=>{const d=l.detail||{},a=AN[l.action]||[l.action,'#64748b'],w=d.was;
+    const before=w?Object.entries(w).filter(([k,v])=>v!=null&&String(v)!==String(d[k]??'')).map(([k,v])=>k+': '+v).join(' · '):'';
+    return[i+1,dtm(l.at),esc(l.email||''),`<span class="chip" style="--c:${a[1]}">${esc(a[0])}</span>`,d.month?monName(String(d.month)):dd(d.date),esc(d.part||'')+(d.name?'<br><span class="mut">'+esc(d.name)+'</span>':''),esc(d.section||''),esc(d.defect||''),esc(d.kind||''),d.qty!=null?n(d.qty):d.cost!==undefined?'₹ '+(d.cost??'—'):d.input!==undefined?`in ${d.input??'—'} · disp ${d.dispatch??'—'}`:'',esc(before),esc(l.reason||'')]}),[9]):'<p class="mut">No entries yet.</p>');}
+/* ---------- Excel download (opens in Excel; every table starts with Sl no) ---------- */
+function xls(title,h,rows){const u=String(S.L.unit||'').replace('‑','-'),e=(v)=>String(v??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const html=`<html><head><meta charset="utf-8"></head><body><table border="1"><tr><th colspan="${h.length}">${e(u)} · ${e(title)} · ${new Date().toLocaleString('en-IN')}</th></tr><tr>${h.map(x=>`<th>${e(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${e(c)}</td>`).join('')}</tr>`).join('')}</table></body></html>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+html],{type:'application/vnd.ms-excel'}));a.download=`${u} ${title} ${ist()}.xls`;a.click();}
+/* ---------- events ---------- */
+async function leaveOk(){const p=hashGo()==='mon'?Object.keys(S.medit).length:(S.e.part?pending().length:0);return!p||await KMRDlg.yes('Some quantities are not saved yet.\nLeave them unsaved?')}
+async function switchTo(f){if(!await leaveOk())return false;f();say('');await loadSaved();return true}
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('a[href^="#go="]');if(a&&e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();if(!await leaveOk())return;history.replaceState(null,'',location.pathname+location.search+a.getAttribute('href'));route();return}
+  if(!e.target.closest('.pbox')&&$('#eplist'))$('#eplist').classList.add('hide');
+  const sh=e.target.closest('[data-sh]');if(sh){if(sh.dataset.sh===S.e.shift)return;await switchTo(()=>{S.e.shift=sh.dataset.sh;document.querySelectorAll('#eseg button').forEach(b=>b.classList.toggle('on',b.dataset.sh===S.e.shift))});return}
+  const kd=e.target.closest('[data-kd]');if(kd){if(kd.dataset.kd===S.e.kind)return;await switchTo(()=>{S.e.kind=kd.dataset.kd;document.querySelectorAll('#ekind button').forEach(b=>b.classList.toggle('on',b.dataset.kd===S.e.kind))});return}
+  const pk=e.target.closest('[data-pk]');if(pk){await switchTo(()=>{S.e.part=pk.dataset.pk;S.pq='';$('#epq').value='';$('#eplist').classList.add('hide');pcard()});return}
+  if(e.target.id==='epchg'){if(!await leaveOk())return;S.e.part='';pcard();await loadSaved();$('#epq').focus();plist();return}
+  const st=e.target.closest('[data-st]');if(st){const row=st.closest('.d'),k=row.dataset.k,E=S.e,x=defs().find(d=>keyOf(d.s,d.d)===k),cur=+((E.rows[k]||{}).q)||0,v=Math.max(0,cur+ +st.dataset.st);
+    if(v===0&&!E.saved[k])delete E.rows[k];else E.rows[k]={s:x.s,d:x.d,q:v,rem:(E.rows[k]||{}).rem||''};row.outerHTML=drow(x);summ();return}
+  if(e.target.id==='eadd'){const s=$('#eas').value,d=$('#ead').value.trim().replace(/\s+/g,' ');if(d.length<2)return say('Write the defect.');const k=keyOf(s,d);if(!defs().some(x=>keyOf(x.s,x.d)===k))S.e.extra.push({s,d});say('');dlist();const el=document.querySelector(`[data-q="${CSS.escape(k)}"]`);if(el){el.focus();el.scrollIntoView({block:'center'})}return}
+  if(e.target.id==='go'){hashGo()==='mon'?monSave():save();return}
+  const ed=e.target.closest('[data-ed]');if(ed){editEntry(ed.dataset.ed);return}
+  const pe=e.target.closest('[data-pe]');if(pe){partForm(pe.dataset.pe);return}
+  const d=e.target.closest('[data-del]');if(d){
+    const x=(S.regRows||[]).find(r=>r.id===d.dataset.del),what=x?`\n${dd(x.entry_date)} · shift ${x.shift_code} · ${x.part_code} · ${x.defect} · ${x.kind} ${x.qty} pcs`:'';
+    if(!await KMRDlg.yes('DELETE this rejection entry?'+what+'\nIt will no longer count in scrap quantity, cost and PPM.'))return;
+    if(!await KMRDlg.yes('FINAL WARNING: are you really sure?\nThe deletion is kept in the log with your name, date and time and cannot be undone.'))return;
+    const why=await KMRDlg.ask('Reason for deleting (required):','');if(why===null||why.trim().length<3){say('A reason is required. Nothing was deleted.');return}
+    try{await call('kmr_rej_delete',{p_id:d.dataset.del,p_reason:why.trim()});say('Deleted.',true);S.R12=null;for(const k in MC)delete MC[k];await regGo()}catch(x){say(x.message)}return}
+});
+document.addEventListener('change',async e=>{const t=e.target;
+  if(t.id==='ed'){if(!t.value||t.value>S.L.today){t.value=S.e.date;return}const v=t.value;if(!await switchTo(()=>{S.e.date=v}))t.value=S.e.date;return}
+  if(t.id==='emc'){const v=t.value.trim();if(v&&!(S.L.machines||[]).some(m=>m.code===v)){say(`Machine ${v} is not in the machine master. Pick one from the list or leave it empty.`);t.value=S.e.machine;return}if(v===S.e.machine)return;if(!await switchTo(()=>{S.e.machine=v}))t.value=S.e.machine;return}
+});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='epq'){S.pq=t.value;plist();return}
+  if(t.dataset.q){const k=t.dataset.q,E=S.e,x=defs().find(d=>keyOf(d.s,d.d)===k);if(!x)return;const v=t.value===''?'':Math.max(0,Math.floor(+t.value||0));
+    if((v===''||v===0)&&!E.saved[k])delete E.rows[k];else E.rows[k]={s:x.s,d:x.d,q:v,rem:(E.rows[k]||{}).rem||''};
+    const row=t.closest('.d');row.classList.toggle('on',!!v);if(!row.querySelector('.rem')&&v){row.insertAdjacentHTML('beforeend',`<div class="rem"><input data-rm="${esc(k)}" maxlength="200" placeholder="Remarks (optional)"></div>`)}summ();return}
+  if(t.dataset.rm){const r=S.e.rows[t.dataset.rm];if(r){r.rem=t.value;summ()}return}
+  if(t.dataset.mk){const[p,k]=t.dataset.mk.split('|'),x=S.mrows.find(r=>r.part===p),v=t.value===''?null:Math.max(0,Math.floor(+t.value));S.medit[p]=S.medit[p]||{};S.medit[p][k]=v;
+    const e2=S.medit[p];if((e2.input===undefined||e2.input===x.input)&&(e2.dispatch===undefined||e2.dispatch===x.dispatch))delete S.medit[p];
+    const c=mrowsCalc().find(r=>r.part===p),td=t.closest('tr').children,f=(v)=>v===''?'':n(v);td[6].textContent=f(c.p1);td[10].textContent=f(c.p2);td[12].innerHTML=c.p3===''?'':`<b>${n(c.p3)}</b>`;
+    const P=Object.keys(S.medit).length;$('#sb').classList.toggle('hide',!P);$('#go').disabled=!P;$('#go').textContent=`Save quantities of ${P} part${P===1?'':'s'} · ${monName(S.mon)}`;return}
+});
+document.addEventListener('focusin',e=>{if(e.target.id==='epq')plist()});
+/** keep the save bar just above the KMR footer (its back button is taller than the footer strip) */
+function placeBar(){const f=document.querySelector('.kmr-foot'),sb=$('#sb');let h=0;
+  if(f&&getComputedStyle(f).display!=='none'){const tops=[f,...f.querySelectorAll('*')].map(e=>e.getBoundingClientRect()).filter(r=>r.height>0).map(r=>r.top);if(tops.length)h=Math.max(0,Math.ceil(innerHeight-Math.min(...tops))+4)}
+  sb.style.bottom=h+'px';if(!MOB)document.body.style.paddingBottom=(sb.classList.contains('hide')?h+20:h+sb.offsetHeight+20)+'px'}
+new MutationObserver(placeBar).observe(document.body,{childList:true});new MutationObserver(placeBar).observe($('#sb'),{attributes:true,attributeFilter:['class']});
+window.addEventListener('resize',placeBar);window.addEventListener('load',()=>{placeBar();setTimeout(placeBar,500)});
+window.addEventListener('hashchange',route);
+(async()=>{try{await QP.init(APP);if(!QP.ctx)return;await route()}catch(e){say(e.message)}})();
+</script><script src="/it/apps/back.js"></script><script src="/it/apps/kmr-present-link.js"></script></body></html>

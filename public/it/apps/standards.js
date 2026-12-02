@@ -250,6 +250,17 @@ idl:[
 ['ISO','10.2','Nonconformity and corrective action','The reasons with most idle hours are ranked so corrective actions can be aimed at them.'],
 ['VDA','P6','Process / service - resources','Machine availability by shift supports the resources element of the process audit.'],
 ['ISO','7.5.3','Control of documented information','Changes and deletes need a reason; every save, change and delete is kept in a permanent log that cannot be changed.']],
+rej:[
+['ISO','8.7','Control of nonconforming outputs','Every rejected piece is recorded with date, shift, part, machine, section and defect, as scrap or rework, so nonconforming output is identified and its disposition is known.'],
+['IATF','8.7.1.7','Nonconforming product disposition','Scrap and rework are recorded separately; the scrap cost of each part is shown from its cost per piece.'],
+['IATF','8.7.1.4','Control of reworked product','Rework quantities are recorded by part and defect and shown as rework PPM against the 1st operation input in the month summary.'],
+['ISO','9.1.1','Monitoring, measurement, analysis and evaluation','Scrap pieces, scrap cost and scrap PPM against input and dispatch are shown for any period and every month.'],
+['IATF','9.1.1.1','Monitoring and measurement of manufacturing processes','Rejections by machine, shift and section show which process steps produce the most scrap.'],
+['ISO','9.1.3','Analysis and evaluation','Pareto of parts by scrap cost and of defects by pieces, with the cumulative %, and the trend of the last 12 months.'],
+['ISO','10.2','Nonconformity and corrective action','The top parts and defects are ranked so corrective actions (8D, why-why) are aimed where most scrap and cost are.'],
+['IATF','10.2.3','Problem solving','The same defect names are used every day from each part\'s own defect list, so recurring problems are seen month after month.'],
+['VDA','P6','Process / service - results','Scrap and rework results by process step support the results element of the process audit.'],
+['ISO','7.5.3','Control of documented information','Changes and deletes need a reason; every save, change and delete is kept in a permanent log that cannot be changed.']],
 jwk:[
 ['ISO','8.4','Control of externally provided processes','Material sent to each job-work supplier and received back is recorded with challan / GRN reference, so the balance lying at every supplier is known at any time.'],
 ['IATF','8.4.2.4','Supplier monitoring','Rejection at receipt (received not OK) and age of material pending at the supplier are shown per supplier on the dashboard.'],
