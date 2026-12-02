@@ -38,7 +38,7 @@ label.l{display:block;font-size:12px;font-weight:700;color:var(--mut);margin:10p
 .dl{border:1px solid var(--line);border-radius:10px}
 .d{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}.d:last-child{border:0}.d.on{background:#fff1f2}@media(prefers-color-scheme:dark){.d.on{background:#2a1520}}
 .d .nm{font-weight:600;word-break:break-word}.d .nm small{display:block;font-weight:400}
-.step{display:flex;align-items:center;gap:4px}.step button{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:20px;font-weight:800;cursor:pointer;line-height:1}.step input{width:70px;text-align:center;padding:8px 4px;font-weight:800}
+.step{display:flex;align-items:center;gap:4px}.step button{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:20px;font-weight:800;cursor:pointer;line-height:1}.step input{width:96px;text-align:center;padding:10px 6px;font-weight:800;font-size:18px;-moz-appearance:textfield}.step input::-webkit-outer-spin-button,.step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .d .rem{grid-column:span 2}.d .rem input{padding:8px;font-size:15px}
 .tag{font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px;background:#dcfce7;color:#166534;white-space:nowrap;margin-left:6px}.tag.ch{background:#fef3c7;color:#92400e}
 .add{display:grid;grid-template-columns:150px 1fr auto;gap:8px;align-items:end;border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin-top:10px}@media(max-width:560px){.add{grid-template-columns:1fr 1fr}.add .btn{grid-column:span 2}}
@@ -372,7 +372,7 @@ function defs(){const p=partOf(S.e.part)||{defects:[]},E=S.e,out=[],seen={};
   [...(p.defects||[]),...E.extra,...Object.values(E.rows).map(r=>({s:r.s,d:r.d}))].forEach(x=>{const k=keyOf(x.s,x.d);if(!seen[k]){seen[k]=1;out.push(x)}});return out}
 function drow(x){const E=S.e,k=keyOf(x.s,x.d),r=E.rows[k],sv=E.saved[k],q=r?r.q:'',ch=sv&&r&&(+sv.qty!==+r.q||(sv.remarks||'')!==(r.rem||''));
   return`<div class="d ${q?'on':''}" data-k="${esc(k)}"><div class="nm">${esc(x.d)}${sv?(ch?'<span class="tag ch">changed</span>':'<span class="tag">saved</span>'):''}</div>
-  <div class="step"><button type="button" data-st="-1" aria-label="Less">−</button><input data-q="${esc(k)}" type="number" inputmode="numeric" min="0" step="1" value="${q}" placeholder="0"><button type="button" data-st="1" aria-label="More">+</button></div>
+  <div class="step"><input data-q="${esc(k)}" type="number" inputmode="numeric" min="0" step="1" value="${q}" placeholder="0" aria-label="Quantity"></div>
   ${q||sv?`<div class="rem"><input data-rm="${esc(k)}" maxlength="200" placeholder="Remarks (optional)" value="${esc(r?r.rem:'')}"></div>`:''}</div>`}
 function dlist(){const L=S.L,D=defs(),secs=L.sections||[];
   $('#edl').innerHTML=(D.length?secs.map(s=>{const x=D.filter(d=>d.s===s);return x.length?`<div class="sech">${esc(s)}</div><div class="dl">${x.map(drow).join('')}</div>`:''}).join(''):'<p class="mut" style="margin-top:12px">This part has no defect list yet. Add the defect below.</p>')+
