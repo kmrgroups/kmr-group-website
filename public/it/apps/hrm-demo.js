@@ -116,6 +116,8 @@
     },
     kmr_hrms_leaves(a) { const yr = String(a.p_year || t0.slice(0, 4)); return J(S.leaves.filter((l) => l.from_date.slice(0, 4) === yr || l.to_date.slice(0, 4) === yr).map((l) => { const e = S.emps.find((x) => x.id === l.employee_id) || {}; return Object.assign({}, l, { emp_name: e.name, emp_code: e.emp_code }); }).sort((x, y) => y.from_date.localeCompare(x.from_date))); },
     kmr_hrms_settings_save(a) { if (!a.p || typeof a.p !== "object") err("Settings must be an object."); S.settings = J(a.p); return null; },
+    kmr_hrms_roster_get(a) { if (!a.p_from || !a.p_to || a.p_to < a.p_from) err("Choose the dates."); return J((S.roster || []).filter((r) => r.d >= a.p_from && r.d <= a.p_to)); },
+    kmr_hrms_roster_save(a) { S.roster = S.roster || []; let saved = 0; (a.p.rows || []).forEach((r) => { S.roster = S.roster.filter((x) => !(x.e === r.employee_id && x.d === r.work_date)); if (r.shift_id) S.roster.push({ e: r.employee_id, d: r.work_date, s: r.shift_id }); saved++; }); return J({ saved, locked: 0, cleared: 0 }); },
     kmr_hrms_shift_save(a) {
       const p = a.p; if (!T(p.name)) err("Enter the shift name."); const stt = T(p.start_time) || "09:00", ent = T(p.end_time) || "18:00"; if (!/^\d{2}:\d{2}$/.test(stt) || !/^\d{2}:\d{2}$/.test(ent)) err("Enter the shift times as HH:MM.");
       const wo = (Array.isArray(p.weekly_off) ? p.weekly_off : []).map(Number); if (wo.some((d) => d < 0 || d > 6)) err("Weekly off days are 0 (Sunday) to 6 (Saturday).");

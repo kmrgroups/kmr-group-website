@@ -59,7 +59,7 @@
   const wasHere = (e, rows) => e.status !== "inactive" || rows.some((r) => r.employee_id === e.id && ["P", "HD", "MP", "L"].includes(r.status));
 
   /* ================= router ================= */
-  const SECTIONS = ["std", "dash", "emp", "inact", "att", "hrs", "rev", "pres", "dev", "leave", "pay", "setup"];
+  const SECTIONS = ["std", "dash", "emp", "inact", "att", "ros", "hrs", "rev", "pres", "dev", "leave", "pay", "setup"];
   async function route() {
     let go = hashGo();
     if (window.KMRLock && KMRLock.locked(go)) { KMRLock.dialog(go); go = "std"; history.replaceState(null, "", location.pathname + location.search + "#go=std"); }
@@ -69,7 +69,7 @@
     try {
       await loadAll(); tabsSetup(); await autoHolidays();
       if (go === "pay" && !money()) { say("Payroll is for editors and administrators."); return; }
-      ({ dash: drawDash, emp: drawEmp, inact: drawInact, att: drawAtt, hrs: drawHrs, rev: drawRev, pres: drawPres, dev: drawDev, leave: drawLeave, pay: drawPay, setup: drawSetup })[go]();
+      ({ dash: drawDash, emp: drawEmp, inact: drawInact, att: drawAtt, ros: drawRos, hrs: drawHrs, rev: drawRev, pres: drawPres, dev: drawDev, leave: drawLeave, pay: drawPay, setup: drawSetup })[go]();
     } catch (e) { say(e.message); }
   }
   document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#go="]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); history.replaceState(null, "", location.pathname + location.search + a.getAttribute("href")); route(); window.scrollTo(0, 0); });
@@ -230,6 +230,97 @@
       if (to === "left" && !confirm(`Mark ${x.name} as left? His last working day will be his last punch (${dt(x.last_punch)}) and he is counted in attrition.`)) return;
       try { await call("kmr_hrms_employee_save", { p: to === "active" ? { id, status: "active" } : { id, status: "left", dol: x.last_punch ? String(x.last_punch).slice(0, 10) : null } }); S.loadAt = 0; await loadAll(); say(to === "active" ? x.name + " is active again." : x.name + " is marked as left.", true); drawInact(); } catch (er) { say(er.message); }
     }));
+  }
+  /* ================= shift plan (roster) =================
+     One screen: week (or 2 weeks / month) across, people down; each day cell is a shift drop-down.
+     Blank = the person's own shift. Tick people and use "Fill" to set many at once; "Copy previous" repeats the last period.
+     Saved days decide the shift used for attendance and for the shift-wise Telegram attendance reports. */
+  async function drawRos() {
+    const L = S.load, el = $("#ros"), shifts = (L.shifts || []).filter((x) => x.active !== false);
+    const addD = (d, n) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+    const monday = (d) => { const t = new Date(d + "T00:00:00Z"); return addD(d, -((t.getUTCDay() + 6) % 7)); };
+    const t0 = L.today || today();
+    const R = (S.ros = S.ros || { from: monday(t0), days: 7, q: "", dp: "", pat: "", edit: {}, sel: {} });
+    const to = addD(R.from, R.days - 1), dates = Array.from({ length: R.days }, (_, i) => addD(R.from, i));
+    if (!shifts.length) { el.innerHTML = `<div class="empty">No shifts yet. Add the shifts (for example MS 06:00–14:30, SS 14:00–22:00) in <a href="#go=setup">Setup</a> first.</div>`; return; }
+    if (R.ck !== R.from + "|" + R.days) {                                                     // the saved plan is read once per date range, not on every click
+      el.innerHTML = '<p class="mut">Loading…</p>';
+      let have; try { have = await call("kmr_hrms_roster_get", { p_from: R.from, p_to: to }); } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+      R.cur = {}; (have || []).forEach((x) => { R.cur[x.e + "|" + String(x.d).slice(0, 10)] = x.s; }); R.ck = R.from + "|" + R.days;
+    }
+    const cur = R.cur;
+    const byId = {}; shifts.forEach((x, i) => { byId[x.id] = Object.assign({ i }, x); });
+    const COL = ["#dcfce7", "#fef3c7", "#dbeafe", "#fce7f3", "#e0e7ff", "#ccfbf1", "#ffedd5", "#f3e8ff"];
+    const colOf = (sid) => (sid && byId[sid] ? COL[byId[sid].i % COL.length] : "");
+    const val = (eid, d) => { const k = eid + "|" + d; return k in R.edit ? R.edit[k] : cur[k] || ""; };
+    const depts = [...new Set(activeEmps().map((e) => e.department).filter(Boolean))].sort();
+    const emps = activeEmps().filter((e) => (!R.dp || e.department === R.dp) && (!R.pat || (e.shift_pattern || "") === R.pat) && (!R.q || (e.name + " " + e.emp_code).toLowerCase().includes(R.q.toLowerCase())))
+      .sort((a, b) => String(a.department || "").localeCompare(String(b.department || "")) || String(a.name).localeCompare(String(b.name)));
+    const pend = Object.keys(R.edit).filter((k) => (R.edit[k] || "") !== (cur[k] || "")).length;
+    const dw = (d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(d + "T00:00:00Z").getUTCDay()];
+    const sOpts = (sel) => `<option value="">—</option>` + shifts.map((x) => `<option value="${esc(x.id)}"${x.id === sel ? " selected" : ""}>${esc(x.name)}</option>`).join("");
+    const can = ed();
+    el.innerHTML = `<div class="note"><b>Shift plan.</b> Choose the shift each person works on each day. <b>—</b> = his own shift (set on the Employees screen). Tick people on the left and use <b>Fill</b> to set many cells at once, then press <b>Save</b>. The saved plan decides the shift used for attendance and for the first / second shift attendance reports on Telegram.
+        <br>Shifts: ${shifts.map((x) => `<span style="background:${colOf(x.id)};padding:1px 7px;border-radius:6px;font-weight:700">${esc(shiftFull(x.name))}</span> ${esc(x.start_time || "")}–${esc(x.end_time || "")}`).join(" &nbsp; ")}</div>
+      <div class="row">
+        <button class="btn o s" id="rs_prev">◀ Previous</button>
+        <label class="lbl" style="margin:0">From</label><input type="date" id="rs_from" value="${esc(R.from)}" style="max-width:150px">
+        <select id="rs_days" style="max-width:130px">${opts([["7", "1 week"], ["14", "2 weeks"], ["31", "1 month"]], String(R.days))}</select>
+        <button class="btn o s" id="rs_next">Next ▶</button>
+        <input id="rs_q" placeholder="Search name or code" value="${esc(R.q)}" style="max-width:200px">
+        <span style="display:inline-block;width:200px"><select id="rs_dp"><option value="">All departments</option>${opts(depts, R.dp)}</select></span>
+        <select id="rs_pat" style="max-width:170px">${opts([["", "All shift types"], ["rotation", "Rotation shift people"], ["general", "General shift people"]], R.pat)}</select>
+      </div>
+      ${can ? `<div class="row" style="background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:8px">
+        <b>Fill</b><span class="mut">ticked people (${Object.keys(R.sel).filter((k) => R.sel[k] && emps.some((e) => e.id === k)).length})</span>
+        <label class="lbl" style="margin:0">with shift</label><select id="rs_fs" style="max-width:200px">${shifts.map((x) => `<option value="${esc(x.id)}">${esc(shiftFull(x.name))}</option>`).join("")}<option value="">— own shift</option></select>
+        <label class="lbl" style="margin:0">on</label><span style="display:inline-block;width:190px"><select id="rs_fd">${opts([["all", "every day shown"], ["ms", "Mon to Sat"], ...dates.map((d) => [d, dw(d) + " " + fmt(d)])], "ms")}</select></span>
+        <button class="btn s" id="rs_fill">Fill</button>
+        <span style="flex:1"></span>
+        <button class="btn o s" id="rs_copy" title="Repeat the plan of the ${R.days} days before ${fmt(R.from)}">Copy previous ${R.days === 7 ? "week" : "period"}</button>
+        <button class="btn" id="rs_save"${pend ? "" : " disabled"}>Save${pend ? " (" + pend + " change" + (pend > 1 ? "s" : "") + ")" : ""}</button>
+      </div>` : `<div class="note">Only editors can change the shift plan.</div>`}
+      <div class="twrap"><table style="width:100%"><thead><tr><th>Sl no</th>${can ? `<th><input type="checkbox" id="rs_all" title="Tick all shown"></th>` : ""}<th>Code</th><th>Name</th><th>Department</th><th>Own shift</th>${dates.map((d) => `<th style="text-align:center${d === t0 ? ";outline:2px solid var(--b1)" : ""}">${dw(d)}<br><small>${d.slice(8, 10)}-${d.slice(5, 7)}</small></th>`).join("")}</tr></thead>
+      <tbody>${emps.map((e, i) => `<tr><td class="num">${i + 1}</td>${can ? `<td><input type="checkbox" data-rsel="${esc(e.id)}"${R.sel[e.id] ? " checked" : ""}></td>` : ""}<td>${esc(e.emp_code)}</td><td>${esc(e.name)}</td><td>${esc(e.department || "")}</td><td>${esc((shiftOf(e) || {}).name || "—")}</td>
+        ${dates.map((d) => { const v = val(e.id, d), ch = (R.edit[e.id + "|" + d] ?? null) !== null && (R.edit[e.id + "|" + d] || "") !== (cur[e.id + "|" + d] || "");
+          return `<td style="padding:2px;background:${colOf(v)}${ch ? ";outline:2px solid #f59e0b" : ""}">${can ? `<select data-rc="${esc(e.id)}|${d}" style="width:100%;min-width:58px;padding:2px;background:transparent;border:0;font-weight:700">${sOpts(v)}</select>` : `<b>${esc(v && byId[v] ? byId[v].name : "—")}</b>`}</td>`; }).join("")}</tr>`).join("") || `<tr><td colspan="${6 + R.days}" class="mut">No employee matches.</td></tr>`}</tbody>
+      <tfoot>${shifts.map((x) => `<tr><td></td>${can ? "<td></td>" : ""}<td colspan="4" style="text-align:right;font-weight:700;background:${colOf(x.id)}">People on ${esc(x.name)}</td>${dates.map((d) => `<td class="num" style="text-align:center;font-weight:700">${emps.filter((e) => val(e.id, d) === x.id).length || ""}</td>`).join("")}</tr>`).join("")}</tfoot></table></div>`;
+    const keep = () => { R.q = V("rs_q"); R.dp = V("rs_dp"); R.pat = V("rs_pat"); };
+    const move = (from, days) => { if (pend && !confirm(`You have ${pend} unsaved change(s). Leave them and move to other dates?`)) return drawRos(); R.edit = {}; R.from = from; R.days = days; drawRos(); };
+    $("#rs_prev").onclick = () => move(addD(R.from, -R.days), R.days);
+    $("#rs_next").onclick = () => move(addD(R.from, R.days), R.days);
+    $("#rs_from").onchange = () => { const v = V("rs_from"); if (v) move(R.days === 7 ? monday(v) : v, R.days); };
+    $("#rs_days").onchange = () => { const n = +V("rs_days"); move(n === 31 ? R.from.slice(0, 8) + "01" : R.from, n); };
+    let tq; $("#rs_q").oninput = () => { clearTimeout(tq); tq = setTimeout(() => { keep(); drawRos().then(() => { const q = $("#rs_q"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 350); };
+    $("#rs_dp").onchange = $("#rs_pat").onchange = () => { keep(); drawRos(); };
+    if (!can) return;
+    el.querySelectorAll("[data-rc]").forEach((s) => (s.onchange = () => { R.edit[s.dataset.rc] = s.value; drawRos(); }));
+    el.querySelectorAll("[data-rsel]").forEach((c) => (c.onchange = () => { R.sel[c.dataset.rsel] = c.checked; drawRos(); }));
+    $("#rs_all").onchange = () => { const on = V("rs_all"); emps.forEach((e) => { R.sel[e.id] = on; }); drawRos(); };
+    $("#rs_fill").onclick = () => {
+      const who = emps.filter((e) => R.sel[e.id]); if (!who.length) return say("Tick the people first (box on the left of each name).");
+      const sid = V("rs_fs"), on = V("rs_fd"), ds = on === "all" ? dates : on === "ms" ? dates.filter((d) => dw(d) !== "Sun") : [on];
+      who.forEach((e) => ds.forEach((d) => { R.edit[e.id + "|" + d] = sid; })); drawRos();
+    };
+    $("#rs_copy").onclick = async () => {
+      try {
+        const pf = addD(R.from, -R.days), prev = await call("kmr_hrms_roster_get", { p_from: pf, p_to: addD(R.from, -1) }), pm = {};
+        (prev || []).forEach((x) => { pm[x.e + "|" + String(x.d).slice(0, 10)] = x.s; });
+        if (!Object.keys(pm).length) return say(`No shift plan saved for ${fmt(pf)} to ${fmt(addD(R.from, -1))}.`);
+        let n = 0; emps.forEach((e) => dates.forEach((d, i) => { const v = pm[e.id + "|" + addD(pf, i)]; if (v !== undefined) { R.edit[e.id + "|" + d] = v; n++; } }));
+        say(`Copied ${n} day(s) from the previous ${R.days === 7 ? "week" : "period"}. Check, change what is different, then press Save.`, true); drawRos();
+      } catch (er) { say(er.message); }
+    };
+    $("#rs_save").onclick = async () => {
+      const rows = Object.keys(R.edit).filter((k) => (R.edit[k] || "") !== (cur[k] || "")).map((k) => { const [employee_id, work_date] = k.split("|"); return { employee_id, work_date, shift_id: R.edit[k] || null }; });
+      if (!rows.length) return;
+      const b = $("#rs_save"); b.disabled = true; b.textContent = "Saving…";
+      try {
+        const tot = { saved: 0, locked: 0 };
+        for (let i = 0; i < rows.length; i += 5000) { const r = await call("kmr_hrms_roster_save", { p: { rows: rows.slice(i, i + 5000) } }); tot.saved += r.saved || 0; tot.locked += r.locked || 0; }
+        R.edit = {}; R.ck = null; say(`Shift plan saved (${rows.length} change${rows.length > 1 ? "s" : ""})` + (tot.locked ? `; ${tot.locked} day(s) in a finalised month were not changed` : "") + ".", true); drawRos();
+      } catch (er) { say(er.message); b.disabled = false; b.textContent = "Save"; }
+    };
   }
   /* ================= employees ================= */
   function drawEmp() {
