@@ -379,6 +379,8 @@
     ["telegram", "evening", "Evening unit report", "Customer schedule, raw material stock, work in progress, job work, idle machines (pictures)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
     ["telegram", "sales", "Product wise sales report", "Day's invoices part by part with tax (picture)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
     ["telegram", "rejection", "Rejection, rework & hold", "Sent by the Send to Telegram button in the Rejection app after the day's entries are typed (not at a fixed time, so How often and Time do not apply): month dashboard + scrap, rework and hold tables (pictures)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
+    ["telegram", "hrm1", "HRM attendance · First shift", "Month dashboard (manpower, absenteeism, attrition with rates), today's status and the table of absent employees of the first shift (one picture). Set the time to your first-shift pattern", "07:30", [1, 2, 3, 4, 5, 6, 7]],
+    ["telegram", "hrm2", "HRM attendance · Second shift", "Same report for the second shift. Set the time to your second-shift pattern", "19:30", [1, 2, 3, 4, 5, 6, 7]],
     ["whatsapp", "evening", "Evening unit report", "Same pictures, for people who have not linked Telegram", "09:30", [1, 2, 3, 4, 5, 6, 7]]];
   const NT_CH = { mail: ["Mail", "Sent to e-mail addresses."], telegram: ["Telegram", "Sent as pictures to people who linked Telegram and to the unit's Telegram group."], whatsapp: ["WhatsApp", "Sent as pictures to mobile numbers of people who have not linked Telegram."] };
   const NT_PARTS = {
@@ -394,7 +396,7 @@
     if (error) { m.querySelector(".msg").textContent = /does not exist|Could not find/i.test(error.message) ? "This needs the latest KMR database update. Please contact KMR support." : error.message; return; }
     const rules = g.rules || [], find = (c, r) => rules.find((x) => x.channel === c && x.report === r);
     const people = (c) => c === "mail" ? g.mail_people || [] : c === "telegram" ? [...(g.group ? [{ key: "group", name: "Unit Telegram group", sub: g.group }] : []), ...(g.phone_people || []).filter((x) => x.tg).map((x) => ({ ...x, sub: x.sub + " · Telegram linked" }))] : (g.phone_people || []).filter((x) => !x.tg);
-    const partsHtml = (r, c, rule) => { const L = NT_PARTS[r]; if (!L) return r === "rejection" ? "" : `<div class="nt-pt"><small>One picture, product wise.</small></div>`; const pk = rule ? rule.parts || [] : [];
+    const partsHtml = (r, c, rule) => { const L = NT_PARTS[r]; if (!L) return r === "rejection" || r === "hrm1" || r === "hrm2" ? "" : `<div class="nt-pt"><small>One picture, product wise.</small></div>`; const pk = rule ? rule.parts || [] : [];
       return `<details class="nt-pt"><summary>What it carries: <span class="nt-ps">${pk.length ? pk.length + " of " + L.length + " chosen" : "everything"}</span></summary><div class="nt-list"><small>Tick only the data to send. Tick none to send everything.</small>${L.map(([k, n]) => `<label><input type="checkbox" class="nt-pp" value="${k}" ${pk.includes(k) ? "checked" : ""}> ${esc(n)}</label>`).join("")}</div></details>`; };
     const row = ([c, r, title, about, t0, d0]) => {
       const rule = find(c, r), on = rule ? rule.enabled : true, fq = rule ? rule.freq : (d0.length === 7 ? "daily" : "weekly"), days = rule ? rule.weekdays : d0, md = rule ? rule.month_day : 1, tm = rule ? rule.send_time : t0, picked = rule ? rule.recipients : [], pp = people(c);
@@ -428,6 +430,33 @@
       <p style="font-size:13px;color:var(--muted);margin:14px 0 0">A report goes out within 30 minutes after the time chosen. Until you save, reports keep going out at their usual times to everyone set up. The Product wise sales report is sent on Telegram only. The detailed content is set under Management mail: content, Evening report: people &amp; sheets and Finance mail: content.</p>
       <div class="nt-bar"><button class="btn" id="ntSave">Save notification settings</button><span class="msg" id="ntMsg"></span></div></div>`;
     bindBack();
+    /* Developer panel: shown only when the signed-in person is the developer (the database decides). A copy of every Telegram notification of this unit goes to his own Telegram; he can switch it off per report and send a TEST SAMPLE (diagonal watermark) to himself. */
+    try {
+      const dv = await sb.rpc("kmr_dev_get", { p_slug: SLUG });
+      if (dv.data && dv.data.dev) {
+        const recv = dv.data.recv || {}, DR = [["evening", "Evening unit report", 1], ["sales", "Product wise sales report", 1], ["rejection", "Rejection, rework & hold", 1], ["hrm1", "HRM attendance · First shift", 1], ["hrm2", "HRM attendance · Second shift", 1], ["idle", "Idle machine alert (QR scan)", 0]];
+        const box = document.createElement("div");
+        box.innerHTML = `<h3 class="nt-h">Developer copy <small>Visible only to you (${esc(dv.data.name || "developer")}). You get a copy of every Telegram notification of this unit. A test goes only to you and carries a diagonal TEST SAMPLE watermark.</small></h3>${dv.data.linked ? "" : '<p class="msg bad">Your Telegram is not linked yet: open the KMR bot, press Start and share your phone number.</p>'}
+          ${DR.map(([k, n, t]) => `<div class="nt-row" style="grid-template-columns:90px 1fr 190px" data-k="${k}"><label class="nt-on"><input type="checkbox" class="dv-en" ${recv[k] === false ? "" : "checked"}><span>${recv[k] === false ? "Off" : "On"}</span></label><div class="nt-name"><b>${esc(n)}</b><small>Receive a copy of this notification</small></div><div class="nt-sm">${t ? '<button class="btn ghost dv-test" type="button">✉ Send test</button>' : ""}<small class="nt-res"></small></div></div>`).join("")}`;
+        m.querySelector(".nt").insertBefore(box, m.querySelector(".nt-bar"));
+        box.querySelectorAll(".dv-en").forEach((c) => (c.onchange = async () => {
+          const r = c.closest(".nt-row"), res = r.querySelector(".nt-res"); c.nextElementSibling.textContent = c.checked ? "On" : "Off";
+          const x = await sb.rpc("kmr_dev_set", { p_slug: SLUG, p_report: r.dataset.k, p_enabled: c.checked });
+          if (x.error) { res.className = "nt-res bad"; res.textContent = x.error.message; c.checked = !c.checked; c.nextElementSibling.textContent = c.checked ? "On" : "Off"; } else { res.className = "nt-res ok"; res.textContent = "Saved."; }
+        }));
+        box.querySelectorAll(".dv-test").forEach((b) => (b.onclick = async () => {
+          const r = b.closest(".nt-row"), res = r.querySelector(".nt-res"); b.disabled = true; res.className = "nt-res"; res.textContent = "Sending test…";
+          try {
+            const ss = await sb.auth.getSession(), tk = ss && ss.data && ss.data.session && ss.data.session.access_token;
+            const x = await fetch("/it/console/api/notif/sample", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (tk || "") }, body: JSON.stringify({ slug: SLUG, report: r.dataset.k, channel: "telegram", parts: [], target: "dev" }) });
+            const j = await x.json().catch(() => ({}));
+            if (!x.ok || !j.ok) throw new Error(j.error || "The test could not be sent.");
+            res.className = "nt-res ok"; res.textContent = `Test sent (${j.sent} picture${j.sent === 1 ? "" : "s"}).`;
+          } catch (e) { res.className = "nt-res bad"; res.textContent = e.message; }
+          b.disabled = false;
+        }));
+      }
+    } catch (e) { /* not available: the developer panel stays hidden */ }
     m.querySelectorAll(".nt-en").forEach((c) => (c.onchange = () => (c.nextElementSibling.textContent = c.checked ? "On" : "Off")));
     m.querySelectorAll(".nt-p").forEach((c) => (c.onchange = () => { const row = c.closest(".nt-row"), n = row.querySelectorAll(".nt-p:checked").length; row.querySelector("summary").textContent = n ? `${n} chosen` : `Everyone set up (${row.querySelectorAll(".nt-p").length})`; }));
     m.querySelectorAll(".nt-pp").forEach((c) => (c.onchange = () => { const row = c.closest(".nt-row"), n = row.querySelectorAll(".nt-pp:checked").length, t = row.querySelectorAll(".nt-pp").length; row.querySelector(".nt-ps").textContent = n ? `${n} of ${t} chosen` : "everything"; }));
