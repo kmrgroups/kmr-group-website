@@ -54,10 +54,12 @@
 
   async function loadAll() { if (S.load && S.loadAt && Date.now() - S.loadAt < 20000) return; S.load = await call("kmr_hrms_load"); S.loadAt = Date.now(); }
   const tabsSetup = () => { const t = document.querySelector('.tab[data-t="pay"]'); if (t) t.style.display = money() ? "" : "none"; };
-  const activeEmps = () => S.load.employees.filter((e) => e.status !== "left");
+  const activeEmps = () => S.load.employees.filter((e) => e.status === "active");
+  /* people who stopped punching are Inactive automatically (and Active again when they punch); payroll and attendance sheets keep them only for months in which they worked */
+  const wasHere = (e, rows) => e.status !== "inactive" || rows.some((r) => r.employee_id === e.id && ["P", "HD", "MP", "L"].includes(r.status));
 
   /* ================= router ================= */
-  const SECTIONS = ["std", "dash", "emp", "att", "hrs", "rev", "pres", "dev", "leave", "pay", "setup"];
+  const SECTIONS = ["std", "dash", "emp", "inact", "att", "hrs", "rev", "pres", "dev", "leave", "pay", "setup"];
   async function route() {
     let go = hashGo();
     if (window.KMRLock && KMRLock.locked(go)) { KMRLock.dialog(go); go = "std"; history.replaceState(null, "", location.pathname + location.search + "#go=std"); }
@@ -67,7 +69,7 @@
     try {
       await loadAll(); tabsSetup(); await autoHolidays();
       if (go === "pay" && !money()) { say("Payroll is for editors and administrators."); return; }
-      ({ dash: drawDash, emp: drawEmp, att: drawAtt, hrs: drawHrs, rev: drawRev, pres: drawPres, dev: drawDev, leave: drawLeave, pay: drawPay, setup: drawSetup })[go]();
+      ({ dash: drawDash, emp: drawEmp, inact: drawInact, att: drawAtt, hrs: drawHrs, rev: drawRev, pres: drawPres, dev: drawDev, leave: drawLeave, pay: drawPay, setup: drawSetup })[go]();
     } catch (e) { say(e.message); }
   }
   document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#go="]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); history.replaceState(null, "", location.pathname + location.search + a.getAttribute("href")); route(); window.scrollTo(0, 0); });
@@ -208,14 +210,35 @@
     await todayBlock($("#dtb"));
   }
 
+
+  /* ================= inactive employees: people who stopped punching move here by themselves and come back when they punch ================= */
+  async function drawInact() {
+    const L = S.load, el = $("#inact"); el.innerHTML = '<p class="mut">Loading…</p>';
+    let g; try { g = await call("kmr_hrms_inactive"); } catch (e) { el.innerHTML = `<div class="empty">${esc(/does not exist|Could not find/i.test(e.message) ? "This needs the latest KMR database update. Please contact KMR support." : e.message)}</div>`; return; }
+    const st = L.settings || {}, rows = g.rows || [], dt = (x) => (x ? fmt(String(x).slice(0, 10)) : "—");
+    el.innerHTML = `<div class="note"><b>How it works.</b> A person who has a Biometric ID and has punched before, but has <b>no punch for ${g.days} days</b>, moves here by himself (not while on approved leave). The moment he <b>punches again</b> he is back in the Employees list. After <b>${g.left_days} days</b> without a punch he is set to <b>Left</b> automatically, with the <b>last punch date as the last working day</b>, and is counted in attrition from that day. If he punches again later he is rejoined.</div>
+      ${ed() ? `<div class="row"><label class="lbl" style="margin:0">Inactive after</label><input type="number" id="ia_d" min="0" value="${esc(String(st.inactive_days ?? 30))}" style="max-width:80px"><span class="mut">days</span><label class="lbl" style="margin:0 0 0 14px">Left (attrition) after</label><input type="number" id="ia_l" min="0" value="${esc(String(st.left_days ?? 90))}" style="max-width:80px"><span class="mut">days (0 = never automatically)</span><button class="btn o s" id="ia_s">Save</button></div>` : ""}
+      <p class="mut" style="margin:10px 0 6px">${rows.length} inactive employee(s)</p>
+      ${rows.length ? `<div class="twrap"><table><thead><tr><th>Sl no</th><th>Code</th><th>Name</th><th>Department · Designation</th><th>Bio ID</th><th>Last punch</th><th>Inactive since</th><th></th></tr></thead><tbody>${rows.map((x, i) => `<tr><td class="num">${i + 1}</td><td>${esc(x.emp_code)}</td><td>${esc(x.name)}</td><td>${esc((x.department || "") + (x.designation ? " · " + x.designation : ""))}</td><td>${esc(x.bio_id || "—")}</td><td>${dt(x.last_punch)}</td><td>${dt(x.inactive_since)}</td><td>${ed() ? `<button class="btn o s" data-ia="${x.id}|active">Make active</button> <button class="btn o s" data-ia="${x.id}|left">Mark as left</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">Nobody is inactive. People who stop punching appear here by themselves.</div>'}`;
+    if ($("#ia_s")) $("#ia_s").onclick = async () => {
+      const a = Math.max(0, Math.round(+V("ia_d"))), b = Math.max(0, Math.round(+V("ia_l")));
+      if (a && b && b <= a) return say("The Left days must be more than the Inactive days.");
+      try { await call("kmr_hrms_settings_save", { p: Object.assign({}, L.settings, { inactive_days: a, left_days: b }) }); S.loadAt = 0; await loadAll(); say("Saved. The rule runs every night.", true); drawInact(); } catch (er) { say(er.message); }
+    };
+    el.querySelectorAll("[data-ia]").forEach((b) => (b.onclick = async () => {
+      const [id, to] = b.dataset.ia.split("|"), x = rows.find((r) => r.id === id);
+      if (to === "left" && !confirm(`Mark ${x.name} as left? His last working day will be his last punch (${dt(x.last_punch)}) and he is counted in attrition.`)) return;
+      try { await call("kmr_hrms_employee_save", { p: to === "active" ? { id, status: "active" } : { id, status: "left", dol: x.last_punch ? String(x.last_punch).slice(0, 10) : null } }); S.loadAt = 0; await loadAll(); say(to === "active" ? x.name + " is active again." : x.name + " is marked as left.", true); drawInact(); } catch (er) { say(er.message); }
+    }));
+  }
   /* ================= employees ================= */
   function drawEmp() {
     const L = S.load, q = (V("eq") || "").toLowerCase(), dp = V("ed") || "", st = V("es") || "active", depts = [...new Set(L.employees.map((e) => e.department).filter(Boolean))].sort();
     const rows = L.employees.filter((e) => (st === "all" || e.status === st) && (!dp || e.department === dp) && (!q || (e.name + " " + e.emp_code + " " + (e.bio_id || "") + " " + (e.designation || "")).toLowerCase().includes(q)));
-    $("#emp").innerHTML = `<div class="row"><input id="eq" placeholder="Search name, code, designation, Biometric ID" style="max-width:300px" value="${esc(V("eq"))}"><select id="ed" style="max-width:180px"><option value="">All departments</option>${opts(depts, dp)}</select><select id="es" style="max-width:150px">${opts([["active", "Active"], ["left", "Left"], ["all", "All"]], st)}</select><span class="grow"></span>
+    $("#emp").innerHTML = `<div class="row"><input id="eq" placeholder="Search name, code, designation, Biometric ID" style="max-width:300px" value="${esc(V("eq"))}"><select id="ed" style="max-width:180px"><option value="">All departments</option>${opts(depts, dp)}</select><select id="es" style="max-width:150px">${opts([["active", "Active"], ["inactive", "Inactive"], ["left", "Left"], ["all", "All"]], st)}</select><span class="grow"></span>
       ${ed() ? `<button class="btn" id="eadd">+ Add employee</button><details class="mm"><summary class="btn o">More ▾</summary><div><button class="btn o s" id="eimp">Import from CSV</button><button class="btn o s" id="etpl">CSV template</button><button class="btn o s" id="ecsv">Export CSV</button>${money() ? '<button class="btn o s" id="epfon">PF on for everyone shown</button><button class="btn o s" id="epfoff">PF off for everyone shown</button>' : ""}</div></details>` : `<button class="btn o s" id="ecsv">Export CSV</button>`}</div>
       <div class="note">${rows.length} of ${L.employees.length} employees. The <b>Biometric ID</b> is the number the person is enrolled with on the fingerprint / face machine; punches are matched to the employee by it.</div>
-      ${rows.length ? `<div class="twrap"><table><thead><tr><th>Code</th><th>Name</th><th>Department · Designation</th><th>Shift</th><th title="Switch on for people who get overtime: hours above the working hours then count as overtime">OT</th><th>Bio ID</th>${money() ? "<th class='num'>Monthly gross</th><th title='Switch on only for the people who pay PF'>PF</th>" : ""}<th>Status</th><th></th></tr></thead><tbody>${rows.map((e) => `<tr><td>${esc(e.emp_code)}</td><td><a href="#" data-e="${e.id}">${esc(e.name)}</a>${e.sample ? ' <span class="chip x">sample</span>' : ""}</td><td>${esc(e.department || "")}<div class="mut">${esc(e.designation || "")}</div></td><td>${esc(shiftFull((shiftOf(e) || {}).name) || "—")}</td><td><label class="sw"><input type="checkbox" data-ot="${e.id}"${e.ot_eligible ? " checked" : ""}${ed() ? "" : " disabled"}><i></i></label></td><td>${esc(e.bio_id || "—")}</td>${money() ? `<td class="num">${e.pay_type === "daily" ? rs0(e.basic) + " /day" : rs0(+e.basic + +e.hra + +e.special + +e.other_allow)}</td><td><label class="sw"><input type="checkbox" data-pf="${e.id}"${e.pf ? " checked" : ""}${ed() ? "" : " disabled"}><i></i></label></td>` : ""}<td>${e.status === "left" ? '<span class="chip x">Left</span>' : '<span class="chip g">Active</span>'}</td><td>${ed() ? `<button class="btn o s" data-e="${e.id}">Edit</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No employees match.</div>`}`;
+      ${rows.length ? `<div class="twrap"><table><thead><tr><th>Code</th><th>Name</th><th>Department · Designation</th><th>Shift</th><th title="Switch on for people who get overtime: hours above the working hours then count as overtime">OT</th><th>Bio ID</th>${money() ? "<th class='num'>Monthly gross</th><th title='Switch on only for the people who pay PF'>PF</th>" : ""}<th>Status</th><th></th></tr></thead><tbody>${rows.map((e) => `<tr><td>${esc(e.emp_code)}</td><td><a href="#" data-e="${e.id}">${esc(e.name)}</a>${e.sample ? ' <span class="chip x">sample</span>' : ""}</td><td>${esc(e.department || "")}<div class="mut">${esc(e.designation || "")}</div></td><td>${esc(shiftFull((shiftOf(e) || {}).name) || "—")}</td><td><label class="sw"><input type="checkbox" data-ot="${e.id}"${e.ot_eligible ? " checked" : ""}${ed() ? "" : " disabled"}><i></i></label></td><td>${esc(e.bio_id || "—")}</td>${money() ? `<td class="num">${e.pay_type === "daily" ? rs0(e.basic) + " /day" : rs0(+e.basic + +e.hra + +e.special + +e.other_allow)}</td><td><label class="sw"><input type="checkbox" data-pf="${e.id}"${e.pf ? " checked" : ""}${ed() ? "" : " disabled"}><i></i></label></td>` : ""}<td>${e.status === "left" ? '<span class="chip x">Left</span>' : e.status === "inactive" ? '<span class="chip a">Inactive</span>' : '<span class="chip g">Active</span>'}</td><td>${ed() ? `<button class="btn o s" data-e="${e.id}">Edit</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No employees match.</div>`}`;
     ["eq", "ed", "es"].forEach((i) => { $("#" + i).oninput = () => { const pos = $("#eq").selectionStart; drawEmp(); if (i === "eq") { $("#eq").focus(); $("#eq").setSelectionRange(pos, pos); } }; });
     document.querySelectorAll("[data-e]").forEach((b) => (b.onclick = (ev) => { ev.preventDefault(); empForm(L.employees.find((x) => x.id === b.dataset.e)); }));
     if ($("#eadd")) { $("#eadd").onclick = () => empForm(null); $("#eimp").onclick = empImport; $("#etpl").onclick = empTemplate; }
@@ -248,7 +271,7 @@
       <div class="frm">${f("f_code", "Employee code", e.emp_code, "", "blank = automatic")}${f("f_name", "Name *", e.name)}<div><label class="lbl">Gender</label><select id="f_gender"><option value=""></option>${opts(["Male", "Female", "Other"], e.gender)}</select></div>${f("f_dob", "Date of birth", e.dob, "date")}${f("f_doj", "Date of joining", e.doj, "date")}${f("f_dol", "Date of leaving", e.dol, "date")}
         <div><label class="lbl">Department</label><input id="f_dep" list="dl_dep" value="${esc(e.department || "")}"></div>${f("f_des", "Designation", e.designation)}${f("f_grade", "Grade", e.grade)}${f("f_mob", "Mobile", e.mobile)}${f("f_mail", "E-mail", e.email, "email")}
         <div><label class="lbl">Shift</label><select id="f_shift"><option value="">—</option>${opts(L.shifts.filter((s) => s.active || s.id === e.shift_id).map((s) => [s.id, s.name + " (" + s.start_time + "–" + s.end_time + ")"]), e.shift_id)}</select></div>
-        ${f("f_bio", "Biometric ID", e.bio_id, "", "ID enrolled on the machine")}<div><label class="lbl">Status</label><select id="f_status">${opts([["active", "Active"], ["left", "Left"]], e.status)}</select></div></div>
+        ${f("f_bio", "Biometric ID", e.bio_id, "", "ID enrolled on the machine")}<div><label class="lbl">Status</label><select id="f_status">${opts([["active", "Active"], ["inactive", "Inactive"], ["left", "Left"]], e.status)}</select></div></div>
       ${money() ? `<details class="opt" open><summary>Salary and statutory</summary><div class="frm" style="margin-top:8px"><div><label class="lbl">Paid</label><select id="f_pt">${opts([["monthly", "Monthly salary (pay for days worked)"], ["daily", "Daily wage"], ["fixed", "Fixed amount (not reduced for absence)"]], e.pay_type)}</select></div>
         ${f("f_hpd", "Working hours per day (for the overtime rate)", e.hours_per_day == null ? 8 : e.hours_per_day, "number")}
         ${f("f_basic", "Basic (₹ per month / per day)", e.basic, "number")}${f("f_hra", "HRA", e.hra, "number")}${f("f_spl", "Special allowance", e.special, "number")}${f("f_oth", "Other allowance", e.other_allow, "number")}</div>
@@ -269,7 +292,7 @@
   /* ================= attendance ================= */
   const ABBR = { P: "P", HD: "½", A: "A", L: "L", U: "U", WO: "W", H: "H", MP: "?" };
   /* a person who has left is listed only for the month he worked in or left in */
-  const shown = (e, A, from) => e.status !== "left" || (e.dol && String(e.dol).slice(0, 10) >= from) || A.attendance.some((r) => r.employee_id === e.id && ["P", "HD", "MP", "L", "U"].includes(r.status));
+  const shown = (e, A, from) => e.status === "active" || (e.dol && String(e.dol).slice(0, 10) >= from) || A.attendance.some((r) => r.employee_id === e.id && ["P", "HD", "MP", "L", "U"].includes(r.status));
   async function drawAtt() {
     const L = S.load; if (!S.month) S.month = L.today.slice(0, 7);
     const { from, to } = C.monthRange(S.month), nd = C.monthDays(S.month), el = $("#att");
@@ -291,7 +314,7 @@
       }).join("")}</tbody></table></div><div class="note"><span class="mnkey"></span> small corner mark = entered or corrected by hand</div>` : `<div class="empty">No employees yet.</div>`}`;
     $("#am").onchange = () => { S.month = V("am") || S.month; drawAtt(); }; $("#ad").onchange = () => drawAtt();
     if ($("#awork")) $("#awork").onclick = workOut; if ($("#apun")) $("#apun").onclick = () => punchForm(); if ($("#aros")) $("#aros").onclick = rosterImport; if ($("#aimp")) $("#aimp").onclick = attendanceImport; if ($("#atidy")) $("#atidy").onclick = async () => {
-      const { from, to } = C.monthRange(S.month), A2 = await getAtt(from, to), act = S.load.employees.filter((e) => e.status !== "left");
+      const { from, to } = C.monthRange(S.month), A2 = await getAtt(from, to), act = S.load.employees.filter((e) => e.status === "active");
       const rowsOf = (e) => A2.attendance.filter((r) => r.employee_id === e.id);
       const gone = act.filter((e) => !rowsOf(e).some((r) => r.status !== "A" && r.status !== "WO" && r.status !== "H")), ot = act.filter((e) => !e.ot_eligible && rowsOf(e).some((r) => r.ot_min > 0));
       if (!gone.length && !ot.length) return say("Nothing to tidy.", true);
@@ -345,7 +368,7 @@
     const t = L.today, end = C.addDays(t, -1), beg = C.addDays(end, -90), A3 = holFix(await getAtt(beg, end)), rows = {};
     A3.attendance.forEach((r) => { (rows[r.employee_id] = rows[r.employee_id] || []).push(r); });
     const N = Math.max(2, +S.rdays || 7), list = [];
-    L.employees.filter((e) => e.status !== "left").forEach((e) => {
+    L.employees.filter((e) => e.status === "active").forEach((e) => {
       const rs = (rows[e.id] || []).sort((x, y) => String(y.work_date).localeCompare(String(x.work_date))); if (!rs.length) return;
       let ab = 0, last = null; for (const r of rs) { if (r.status === "A") ab++; else if (r.status === "WO" || r.status === "H") continue; else { last = String(r.work_date).slice(0, 10); break; } }
       if (ab >= N) list.push({ e, ab, last, since: last ? C.addDays(last, 1) : String(rs[rs.length - 1].work_date).slice(0, 10) });
@@ -714,7 +737,7 @@
   async function liveSlips(per) {
     const L = S.load, { from, to } = C.monthRange(per), last = to > L.today ? L.today : to; if (last < from) return { slips: [], noPay: [] };
     const A = await getAtt(from, to), b = buildFrom(A, from, last), rows = merge(A, b.rows);
-    const emps = L.employees.filter((e) => (!e.doj || String(e.doj).slice(0, 10) <= to) && (e.status !== "left" || (e.dol && String(e.dol).slice(0, 10) >= from)));
+    const emps = L.employees.filter((e) => (!e.doj || String(e.doj).slice(0, 10) <= to) && ((e.status !== "left" && wasHere(e, rows)) || (e.dol && String(e.dol).slice(0, 10) >= from)));
     const noPay = emps.filter((e) => !(+e.basic || +e.hra || +e.special || +e.other_allow));
     return { slips: emps.filter((e) => !noPay.includes(e)).map((e) => C.payOf(e, C.summary(e, rows, per, L.leave_types), per, L.settings)), noPay };
   }
@@ -726,7 +749,7 @@
       const A = await getAtt(from, to), b = buildFrom(A, from, last);
       if (hasF("hrms.attendance") && !A.locked.includes(per)) { try { await saveRows(b.rows, "auto"); } catch (e) { /* payroll still uses the worked-out days below */ } }
       const rows = merge(A, b.rows), cfgv = cfg();
-      const emps = L.employees.filter((e) => (!e.doj || String(e.doj).slice(0, 10) <= to) && (e.status !== "left" || (e.dol && String(e.dol).slice(0, 10) >= from)));
+      const emps = L.employees.filter((e) => (!e.doj || String(e.doj).slice(0, 10) <= to) && ((e.status !== "left" && wasHere(e, rows)) || (e.dol && String(e.dol).slice(0, 10) >= from)));
       const noPay = emps.filter((e) => !(+e.basic || +e.hra || +e.special || +e.other_allow)), slips = emps.filter((e) => !noPay.includes(e)).map((e) => C.payOf(e, C.summary(e, rows, per, L.leave_types), per, L.settings));
       if (!slips.length) throw new Error("No employee has a salary set. Enter the salary in Employees first.");
       await call("kmr_hrms_payroll_save", { p: { period: per, month_days: slips[0].info.month_days || C.monthDays(per), slips } });
@@ -802,6 +825,8 @@
       <h4 style="margin:14px 0 4px">Provident fund, ESI and professional tax</h4><div class="note">Statutory rates and limits change; check the current ones before you run payroll. The values below are the common ones in India.</div>
       <div class="frm">${n("s_pfr", "PF employee % of basic", c.pf_rate)}${n("s_pfc", "PF wage ceiling ₹ / month", c.pf_wage_cap)}${n("s_eps", "EPS % (employer)", c.eps_rate)}${n("s_pfa", "PF admin charge %", c.pf_admin_rate)}${n("s_edli", "EDLI %", c.edli_rate)}${n("s_esie", "ESI employee %", c.esi_emp_rate)}${n("s_esir", "ESI employer %", c.esi_er_rate)}${n("s_esil", "ESI applies up to monthly gross ₹", c.esi_limit)}</div>
       <div style="margin-top:8px"><label class="lbl">Professional tax slabs (one line per slab: <i>monthly gross from, tax amount</i>) - set your state’s slabs</label><textarea id="s_pt" rows="4" style="font-family:ui-monospace,monospace">${esc((c.pt_slabs || []).map((x) => x.from + "," + x.amount).join("\n"))}</textarea></div>
+      <h4 style="margin:14px 0 4px">Employee status rules (inactive and attrition)</h4><div class="frm">${n("s_ina", "Move to Inactive after no punch for (days, 0 = off)", c.inactive_days ?? 30, 1)}${n("s_lft", "Mark as Left (attrition) after no punch for (days, 0 = off)", c.left_days ?? 90, 1)}</div>
+      <div class="note">Set these to your company rule. A person with a Biometric ID who has punched before moves to the Inactive tab after the first period, and is set to Left after the second (last punch date becomes the last working day). One punch brings him back to Active. The Left days must be more than the Inactive days. Changes apply at the next nightly run.</div>
       <h3 style="margin:22px 0 6px">Employee mobile access</h3>
       <div class="row">${sw("s_ess", "Employees can sign in on their mobile (employee ID + date of birth)", c.ess_enabled !== false)}</div>
       <div class="note">Share this link (or the QR) with the employees. They see only their own attendance and payslips and can apply for leave and permission; you approve in the Leave tab. Enter every employee’s <b>date of birth</b> in Employees, otherwise they cannot sign in.</div>
@@ -852,7 +877,8 @@
       const slabs = V("s_pt").split(/\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const [a, b] = l.split(/[,\s]+/); if (!Number.isFinite(+a) || !Number.isFinite(+b)) throw new Error("Professional tax slab lines must look like: 15000,200"); return { from: +a, amount: +b }; });
       if (!slabs.some((x) => x.from === 0)) slabs.unshift({ from: 0, amount: 0 });
       const p = Object.assign({}, S.load.settings, { tz: V("s_tz").trim() || "Asia/Kolkata", emp_prefix: V("s_pre").trim() || "E", month_days_mode: V("s_md") === "calendar" ? "calendar" : +V("s_md"), min_gap_min: +V("s_gap"), status_rule: V("s_rule") === "shift" ? "shift" : "hours", early_grace_min: +V("s_egr") || 0, ot_multiplier: +V("s_otm"), ot_min_after: +V("s_ota"), ot_day_divisor: V("s_otd") === "calendar" ? "calendar" : +V("s_otd"), ot_basis: V("s_otb"), ot_hours_per_day: +V("s_oth"), pf_enabled: V("s_pfe"), esi_enabled: V("s_esie2"), pt_enabled: V("s_pte"), round_net: V("s_rnd"), bonus_amount: +V("s_bon"), bonus_max_short: +V("s_bons"), ess_enabled: V("s_ess"),
-        pf_rate: +V("s_pfr"), pf_wage_cap: +V("s_pfc"), eps_rate: +V("s_eps"), pf_admin_rate: +V("s_pfa"), edli_rate: +V("s_edli"), esi_emp_rate: +V("s_esie"), esi_er_rate: +V("s_esir"), esi_limit: +V("s_esil"), pt_slabs: slabs });
+        pf_rate: +V("s_pfr"), pf_wage_cap: +V("s_pfc"), eps_rate: +V("s_eps"), pf_admin_rate: +V("s_pfa"), edli_rate: +V("s_edli"), esi_emp_rate: +V("s_esie"), esi_er_rate: +V("s_esir"), esi_limit: +V("s_esil"), pt_slabs: slabs, inactive_days: Math.max(0, Math.round(+V("s_ina"))), left_days: Math.max(0, Math.round(+V("s_lft"))) });
+      if (p.inactive_days && p.left_days && p.left_days <= p.inactive_days) throw new Error("The Left days must be more than the Inactive days.");
       try { new Intl.DateTimeFormat("en", { timeZone: p.tz }); } catch (e) { throw new Error("The time zone “" + p.tz + "” is not known. Example: Asia/Kolkata"); }
       await call("kmr_hrms_settings_save", { p }); await loadAll(); say("Rules saved.", true);
     } catch (e) { say(e.message); }
