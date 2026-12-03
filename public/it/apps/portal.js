@@ -430,6 +430,33 @@
       <p style="font-size:13px;color:var(--muted);margin:14px 0 0">A report goes out within 30 minutes after the time chosen. Until you save, reports keep going out at their usual times to everyone set up. The Product wise sales report is sent on Telegram only. The detailed content is set under Management mail: content, Evening report: people &amp; sheets and Finance mail: content.</p>
       <div class="nt-bar"><button class="btn" id="ntSave">Save notification settings</button><span class="msg" id="ntMsg"></span></div></div>`;
     bindBack();
+    /* Developer panel: shown only when the signed-in person is the developer (the database decides). A copy of every Telegram notification of this unit goes to his own Telegram; he can switch it off per report and send a TEST SAMPLE (diagonal watermark) to himself. */
+    try {
+      const dv = await sb.rpc("kmr_dev_get", { p_slug: SLUG });
+      if (dv.data && dv.data.dev) {
+        const recv = dv.data.recv || {}, DR = [["evening", "Evening unit report", 1], ["sales", "Product wise sales report", 1], ["rejection", "Rejection, rework & hold", 1], ["hrm1", "HRM attendance · First shift", 1], ["hrm2", "HRM attendance · Second shift", 1], ["idle", "Idle machine alert (QR scan)", 0]];
+        const box = document.createElement("div");
+        box.innerHTML = `<h3 class="nt-h">Developer copy <small>Visible only to you (${esc(dv.data.name || "developer")}). You get a copy of every Telegram notification of this unit. A test goes only to you and carries a diagonal TEST SAMPLE watermark.</small></h3>${dv.data.linked ? "" : '<p class="msg bad">Your Telegram is not linked yet: open the KMR bot, press Start and share your phone number.</p>'}
+          ${DR.map(([k, n, t]) => `<div class="nt-row" style="grid-template-columns:90px 1fr 190px" data-k="${k}"><label class="nt-on"><input type="checkbox" class="dv-en" ${recv[k] === false ? "" : "checked"}><span>${recv[k] === false ? "Off" : "On"}</span></label><div class="nt-name"><b>${esc(n)}</b><small>Receive a copy of this notification</small></div><div class="nt-sm">${t ? '<button class="btn ghost dv-test" type="button">✉ Send test</button>' : ""}<small class="nt-res"></small></div></div>`).join("")}`;
+        m.querySelector(".nt").insertBefore(box, m.querySelector(".nt-bar"));
+        box.querySelectorAll(".dv-en").forEach((c) => (c.onchange = async () => {
+          const r = c.closest(".nt-row"), res = r.querySelector(".nt-res"); c.nextElementSibling.textContent = c.checked ? "On" : "Off";
+          const x = await sb.rpc("kmr_dev_set", { p_slug: SLUG, p_report: r.dataset.k, p_enabled: c.checked });
+          if (x.error) { res.className = "nt-res bad"; res.textContent = x.error.message; c.checked = !c.checked; c.nextElementSibling.textContent = c.checked ? "On" : "Off"; } else { res.className = "nt-res ok"; res.textContent = "Saved."; }
+        }));
+        box.querySelectorAll(".dv-test").forEach((b) => (b.onclick = async () => {
+          const r = b.closest(".nt-row"), res = r.querySelector(".nt-res"); b.disabled = true; res.className = "nt-res"; res.textContent = "Sending test…";
+          try {
+            const ss = await sb.auth.getSession(), tk = ss && ss.data && ss.data.session && ss.data.session.access_token;
+            const x = await fetch("/it/console/api/notif/sample", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (tk || "") }, body: JSON.stringify({ slug: SLUG, report: r.dataset.k, channel: "telegram", parts: [], target: "dev" }) });
+            const j = await x.json().catch(() => ({}));
+            if (!x.ok || !j.ok) throw new Error(j.error || "The test could not be sent.");
+            res.className = "nt-res ok"; res.textContent = `Test sent (${j.sent} picture${j.sent === 1 ? "" : "s"}).`;
+          } catch (e) { res.className = "nt-res bad"; res.textContent = e.message; }
+          b.disabled = false;
+        }));
+      }
+    } catch (e) { /* not available: the developer panel stays hidden */ }
     m.querySelectorAll(".nt-en").forEach((c) => (c.onchange = () => (c.nextElementSibling.textContent = c.checked ? "On" : "Off")));
     m.querySelectorAll(".nt-p").forEach((c) => (c.onchange = () => { const row = c.closest(".nt-row"), n = row.querySelectorAll(".nt-p:checked").length; row.querySelector("summary").textContent = n ? `${n} chosen` : `Everyone set up (${row.querySelectorAll(".nt-p").length})`; }));
     m.querySelectorAll(".nt-pp").forEach((c) => (c.onchange = () => { const row = c.closest(".nt-row"), n = row.querySelectorAll(".nt-pp:checked").length, t = row.querySelectorAll(".nt-pp").length; row.querySelector(".nt-ps").textContent = n ? `${n} of ${t} chosen` : "everything"; }));
