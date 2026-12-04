@@ -20,6 +20,10 @@
     return r.trim();
   }
   const S = { d: null, month: null, sel: null, edit: null, tx: [], el: null };
+  /* minimum / maximum stock: balance at or below Min = re-order now (red); at or above Max = over-stock (amber). A stock entry that reaches either sends a Telegram alert at once. */
+  const lvl = (b, lo, hi) => (b == null ? "" : lo != null && lo !== "" && Number(b) <= Number(lo) ? "min" : hi != null && hi !== "" && Number(b) >= Number(hi) ? "max" : "");
+  const LV = { min: { bg: "#fee2e2", fg: "#b91c1c", t: "▼ At / below MIN — order now" }, max: { bg: "#fef3c7", fg: "#92400e", t: "▲ At / above MAX — stop ordering" } };
+  const mmIn = (code, k, v) => `<input class="mmin" data-mm="${esc(code)}" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" value="${v == null ? "" : n(v)}" data-v="${v == null ? "" : Number(v)}" placeholder="—" title="Type the ${k === "lo" ? "minimum (re-order level)" : "maximum"} stock; it saves when you leave the box or press Enter" style="width:84px;height:26px;box-sizing:border-box;margin:0;padding:0 6px;text-align:right;font:inherit;font-weight:700;color:${k === "lo" ? "#b91c1c" : "#92400e"};border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc">`;
 
   async function draw(el, month) {
     S.el = el; S.month = month;
@@ -45,9 +49,12 @@
     });
     const cell = (x) => !x ? '<td class="num mut">·</td>' : `<td class="num" style="line-height:1.15">${Number(x.in) ? `<span style="color:#16a34a">+${n(x.in)}</span>` : ""}${Number(x.in) && Number(x.out) ? "<br>" : ""}${Number(x.out) ? `<span style="color:#dc2626">−${n(x.out)}</span>` : ""}</td>`;
     S.el.innerHTML = `<div class="row noprint"><h3 style="margin:0">${esc((d.unit || "").replace("‑", "-"))} · Raw material stock · ${esc(S.month)}</h3><span class="grow"></span>${can ? '<button type="button" class="btn sm" id="rmsaveall" style="background:#16a34a;color:#fff;border:0;font-weight:700">Save opening stock</button> ' : ""}<a class="btn o sm" href="/it/rmstock.html?co=${encodeURIComponent(QP.slug)}" target="_blank">Mobile entry screen</a></div>
-    <p class="note">Quantities are typed on the mobile screen (or here). Green = received, red = issued. Type the opening stock straight in the Opening column; it saves when you leave the box or press Enter, and the Save opening stock button saves everything at once. Click a material name to see, edit or delete its entries. Closing = opening + received − issued; the current balance feeds the planning screens and the evening report.</p>
-    <div class="rmp-sc"><table class="lt"><thead><tr><th style="position:sticky;left:0;z-index:4;background:#EEF2F8">Part</th><th>Material spec</th><th>Unit</th><th class="num">Opening</th>${days.map((x) => `<th class="num" style="min-width:58px">${x.slice(8)}</th>`).join("")}<th class="num">Received</th><th class="num">Issued</th><th class="num">Closing</th><th class="num">Current balance</th></tr></thead><tbody>
-    ${rows.length ? rows.map((r) => `<tr data-mat="${esc(r.m.code)}" style="cursor:pointer;${S.sel === r.m.code ? "background:#e0f2fe;color:#000" : ""}"><td style="position:sticky;left:0;background:${S.sel === r.m.code ? "#e0f2fe" : "var(--card)"};font-weight:700">${esc(r.m.code)}</td><td>${esc(r.m.spec || "")}</td><td>${esc(r.m.unit)}</td><td class="num" data-op="${esc(r.m.code)}" data-v="${Number(r.m.opening)}">${can ? `<input class="opin" type="text" inputmode="decimal" autocomplete="off" value="${n(r.m.opening)}" title="Type the opening stock; it saves when you leave the box or press Enter" style="width:92px;height:26px;box-sizing:border-box;margin:0;padding:0 6px;text-align:right;font:inherit;font-weight:700;color:#0e7490;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc"><span style="display:none">${n(r.m.opening)}</span>` : n(r.m.opening)}</td>${days.map((x) => cell(r.by[x])).join("")}<td class="num" style="color:#16a34a">${n(r.ti)}</td><td class="num" style="color:#dc2626">${n(r.to)}</td><td class="num"><b>${n(r.cl)}</b></td><td class="num"><b>${n(r.m.current)}</b></td></tr>`).join("") : `<tr><td colspan="${days.length + 7}" class="mut">No materials yet. Add them in Materials &amp; BOM first.</td></tr>`}
+    ${(() => { const a = d.materials.filter((m) => lvl(m.current, m.lo, m.hi) === "min"), b = d.materials.filter((m) => lvl(m.current, m.lo, m.hi) === "max");
+      return a.length || b.length ? `<div class="note" style="border-left:5px solid #b91c1c;background:#fff1f2;font-weight:700">⚠ Stock alert: ${a.length ? `<span style="color:#b91c1c">${a.length} material${a.length > 1 ? "s" : ""} at or below MINIMUM (${a.map((m) => esc(m.code)).join(", ")})</span>` : ""}${a.length && b.length ? " · " : ""}${b.length ? `<span style="color:#92400e">${b.length} at or above MAXIMUM (${b.map((m) => esc(m.code)).join(", ")})</span>` : ""}</div>` : ""; })()}
+    <p class="note">Quantities are typed on the mobile screen (or here). Green = received, red = issued. Type the opening stock straight in the Opening column; it saves when you leave the box or press Enter, and the Save opening stock button saves everything at once. Click a material name to see, edit or delete its entries. Closing = opening + received − issued; the current balance feeds the planning screens and the evening report. <b>Min stock</b> (re-order level) and <b>Max stock</b> are typed in their columns: a balance at or below Min shows red, at or above Max shows amber, and a stock entry that reaches either sends an alert to the unit Telegram group at once.</p>
+    <div class="rmp-sc"><table class="lt"><thead><tr><th style="position:sticky;left:0;z-index:4;background:#EEF2F8">Part</th><th>Material spec</th><th>Unit</th><th class="num">Opening</th>${days.map((x) => `<th class="num" style="min-width:58px">${x.slice(8)}</th>`).join("")}<th class="num">Received</th><th class="num">Issued</th><th class="num">Closing</th><th class="num">Current balance</th><th class="num" style="color:#b91c1c">Min stock</th><th class="num" style="color:#92400e">Max stock</th><th>Stock alert</th></tr></thead><tbody>
+    ${rows.length ? rows.map((r) => `<tr data-mat="${esc(r.m.code)}" style="cursor:pointer;${S.sel === r.m.code ? "background:#e0f2fe;color:#000" : ""}"><td style="position:sticky;left:0;background:${S.sel === r.m.code ? "#e0f2fe" : "var(--card)"};font-weight:700">${esc(r.m.code)}</td><td>${esc(r.m.spec || "")}</td><td>${esc(r.m.unit)}</td><td class="num" data-op="${esc(r.m.code)}" data-v="${Number(r.m.opening)}">${can ? `<input class="opin" type="text" inputmode="decimal" autocomplete="off" value="${n(r.m.opening)}" title="Type the opening stock; it saves when you leave the box or press Enter" style="width:92px;height:26px;box-sizing:border-box;margin:0;padding:0 6px;text-align:right;font:inherit;font-weight:700;color:#0e7490;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc"><span style="display:none">${n(r.m.opening)}</span>` : n(r.m.opening)}</td>${days.map((x) => cell(r.by[x])).join("")}<td class="num" style="color:#16a34a">${n(r.ti)}</td><td class="num" style="color:#dc2626">${n(r.to)}</td><td class="num" data-cl><b>${n(r.cl)}</b></td>${(() => { const lv = lvl(r.m.current, r.m.lo, r.m.hi), c = LV[lv];
+        return `<td class="num" data-cur style="${c ? `background:${c.bg};color:${c.fg}` : ""}"><b>${n(r.m.current)}</b></td><td class="num">${can ? mmIn(r.m.code, "lo", r.m.lo) : r.m.lo == null ? "—" : n(r.m.lo)}</td><td class="num">${can ? mmIn(r.m.code, "hi", r.m.hi) : r.m.hi == null ? "—" : n(r.m.hi)}</td><td data-alert style="white-space:nowrap;font-weight:700;${c ? `background:${c.bg};color:${c.fg}` : ""}">${c ? c.t : r.m.lo == null && r.m.hi == null ? '<span class="mut" style="font-weight:400">set Min / Max</span>' : '<span style="color:#16a34a">OK</span>'}</td>`; })()}</tr>`).join("") : `<tr><td colspan="${days.length + 10}" class="mut">No materials yet. Add them in Materials &amp; BOM first.</td></tr>`}
     </tbody></table></div><div id="rmdet"></div>`;
     await detail();
   }
@@ -80,7 +87,7 @@
   document.addEventListener("click", async (ev) => {
     const t = ev.target; if (!$("#rmdet")) return;
     try {
-      if (t.classList && t.classList.contains("opin")) return;
+      if (t.classList && (t.classList.contains("opin") || t.classList.contains("mmin"))) return;
       const tr = t.closest("tr[data-mat]");
       if (tr && !t.closest("button")) { S.sel = tr.dataset.mat; S.edit = null; await paint(); return; }
       const re = t.closest("[data-re]"); if (re) { const all = await call("kmr_rm_txns", { p_from: "2000-01-01", p_to: ist(), p_material: S.sel }); S.edit = all.find((x) => x.id === re.dataset.re) || null; await detail(); $("#rmf") && $("#rmf").scrollIntoView({ block: "nearest" }); return; }
@@ -104,10 +111,10 @@
       const why = await askWhy("Reason for changing the opening stock (required):"); if (!why) { inp.value = n(was); return false; }
       await call("kmr_rm_set_opening", { p_material: td.dataset.op, p_month: S.month, p_qty: v, p_reason: why });
       S.d = await call("kmr_rm_month", { p_month: S.month });
-      const m = S.d.materials.find((x) => x.code === td.dataset.op), c = td.parentElement.cells;
+      const m = S.d.materials.find((x) => x.code === td.dataset.op);
       if (m) {
         const ti = m.days.reduce((a, x) => a + Number(x.in), 0), to = m.days.reduce((a, x) => a + Number(x.out), 0), o = Number(m.opening);
-        td.dataset.v = o; inp.value = n(o); inp.nextElementSibling.textContent = n(o); c[c.length - 2].textContent = n(o + ti - to); c[c.length - 1].textContent = n(m.current);
+        td.dataset.v = o; inp.value = n(o); inp.nextElementSibling.textContent = n(o); td.parentElement.querySelector("[data-cl]").innerHTML = `<b>${n(o + ti - to)}</b>`; td.parentElement.querySelector("[data-cur]").innerHTML = `<b>${n(m.current)}</b>`;
       }
       inp.style.background = "#dcfce7"; setTimeout(() => { inp.style.background = "#f8fafc"; }, 1200);
       return true;
@@ -122,5 +129,21 @@
     for (const inp of document.querySelectorAll("input.opin")) { const td = inp.closest("[data-op]"); if (num(inp.value) !== Number(td.dataset.v)) { if (await saveOpening(inp)) k++; else bad++; } }
     say(k ? `Saved opening stock for ${k} material${k > 1 ? "s" : ""}.` : bad ? "Some entries could not be saved." : "All opening stock is already saved.", !bad);
   });
+  async function saveMinMax(inp) {
+    const code = inp.dataset.mm, row = inp.closest("tr"), lo = row.querySelector('.mmin[data-k="lo"]'), hi = row.querySelector('.mmin[data-k="hi"]');
+    const val = (x) => (x.value.trim() === "" ? null : num(x.value)), a = val(lo), b = val(hi);
+    if ((a != null && !(a >= 0)) || (b != null && !(b >= 0))) { say("Type a number (or leave it empty)."); inp.value = inp.dataset.v === "" ? "" : n(inp.dataset.v); return; }
+    if (a != null && b != null && b <= a) { say("The maximum must be more than the minimum."); inp.value = inp.dataset.v === "" ? "" : n(inp.dataset.v); return; }
+    const was = [lo.dataset.v === "" ? null : Number(lo.dataset.v), hi.dataset.v === "" ? null : Number(hi.dataset.v)];
+    if (was[0] === a && was[1] === b) { inp.value = inp.dataset.v === "" ? "" : n(inp.dataset.v); return; }
+    try {
+      await call("kmr_rm_limits_save", { p_material: code, p_min: a, p_max: b });
+      const m = S.d.materials.find((x) => x.code === code); if (m) { m.lo = a; m.hi = b; }
+      say(`Min / max of ${code} saved (recorded in the stock log).`, true); await paint();
+    } catch (e) { say(e.message); inp.value = inp.dataset.v === "" ? "" : n(inp.dataset.v); }
+  }
+  document.addEventListener("focusin", (ev) => { if (ev.target.classList && ev.target.classList.contains("mmin")) ev.target.select(); });
+  document.addEventListener("keydown", (ev) => { const t = ev.target; if (t.classList && t.classList.contains("mmin")) { if (ev.key === "Enter") { ev.preventDefault(); t.blur(); } else if (ev.key === "Escape") { t.value = t.dataset.v === "" ? "" : n(t.dataset.v); t.blur(); } } });
+  document.addEventListener("change", (ev) => { if (ev.target.classList && ev.target.classList.contains("mmin")) saveMinMax(ev.target); });
   window.RMStock = { draw };
 })();

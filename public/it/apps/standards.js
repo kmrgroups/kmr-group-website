@@ -187,6 +187,8 @@ ppap:[
 ['APQP','Phase 4','Product and process validation','PPAP submission closes the validation phase.'],
 ['VDA','P4','Product and process development realisation','Approval records show readiness before series.']],
 rmp:[
+['IATF','8.5.4','Preservation - minimum / maximum stock','Each raw material carries a Minimum (re-order level) and Maximum stock on the Daily stock (in / out) screen. A balance at or below Min shows red, at or above Max shows amber, and a stock entry that reaches either sends a red STOCK ALERT picture to the unit Telegram group at once; the 9:30 report starts its raw material part with the same alert. Every Min / Max change is kept in the stock log.'],
+['ISO','8.4.1','Control of externally provided materials - re-order level','The Minimum stock tells the buyer when to order and the Maximum when to stop, so purchases are planned from the actual balance rather than by memory.'],
 ['IATF','9.1.1.1 / 8.4.2.4','Monitoring of delivery performance of suppliers','Every morning the Daily management mail shows raw material received against the weekly plan, the materials behind plan (with shortfall), stock below safety, purchase orders past their due date and the planned against actual value, with ACTION / WATCH / ON TRACK status and what Purchase and Stores must do.','mail'],
 ['ISO','8.1','Operational planning and control','Raw-material requirement is calculated from the sales plan and BOM.'],
 ['ISO','8.4.1 / 8.4.3','Control of externally provided processes, products and services','Orders are placed against the plan with supplier, quantity and due date.'],
