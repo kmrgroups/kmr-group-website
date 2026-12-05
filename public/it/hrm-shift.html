@@ -50,6 +50,8 @@ footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
   const spanText = () => { const ds = dates(); return ds.length === 1 ? DW[dowN(ds[0])] + ", " + fmt(ds[0]) : fmt(ds[0]) + " to " + fmt(ds[ds.length - 1]) + " (" + ds.length + " days" + (S.span === "week" ? ", Sundays left out" : "") + ")"; };
   const planned = (eid, d) => S.cur[eid + "|" + d] || "";
   const eff = (e, d) => planned(e.id, d) || e.shift_id || "";
+  const FULL = { GS: "General Shift", MS: "Morning Shift", NS: "Night Shift", SS: "Second Shift", SG: "Staff General Shift", FS: "First Shift" };
+  const full = (n) => FULL[String(n || "").toUpperCase()] || "";
   const nm = (sid) => (sid && byId[sid] ? byId[sid].name : "—");
   const col = (sid) => (sid && byId[sid] ? COL[byId[sid].i % COL.length] : "#f1f5f9");
   const emps = () => (L.employees || []).filter((e) => e.status === "active" && (!S.dp || e.department === S.dp) && (!S.q || (e.name + " " + e.emp_code).toLowerCase().includes(S.q.toLowerCase())) && (!S.only || !planned(e.id, S.day)))
@@ -81,10 +83,10 @@ footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
         <div class="quick"><button data-q="today"${S.day === today ? ' class="on"' : ""}>Today</button><button data-q="tom"${S.day === addD(today, 1) ? ' class="on"' : ""}>Tomorrow</button></div>
         <div class="quick"><button data-sp="day"${S.span === "day" ? ' class="on"' : ""}>This day only</button><button data-sp="week"${S.span === "week" ? ' class="on"' : ""}>6 days (no Sunday)</button><button data-sp="7"${S.span === "7" ? ' class="on"' : ""}>7 days</button></div>
         <div class="mut" style="margin-top:8px;font-weight:700">${esc(spanText())}</div>
-        <div class="sum">${shifts.map((s) => `<span style="background:${col(s.id)}">${esc(s.name)}: ${all.filter((e) => eff(e, d0) === s.id).length}</span>`).join("")}<span style="background:#f1f5f9">No shift: ${all.filter((e) => !eff(e, d0)).length}</span></div>
+        <div class="sum">${shifts.map((s) => `<span style="background:${col(s.id)}" title="${esc(full(s.name))}">${esc(s.name)}: ${all.filter((e) => eff(e, d0) === s.id).length}</span>`).join("")}<span style="background:#f1f5f9">No shift: ${all.filter((e) => !eff(e, d0)).length}</span></div>
       </div>
       ${can ? `<div class="card"><p class="step">2 · Shift</p>
-        <div class="chips">${shifts.map((s) => `<button class="chip${S.pick === s.id ? " on" : ""}" data-pk="${esc(s.id)}" style="background:${col(s.id)}">${esc(s.name)}<small>${esc(String(s.start_time || "").slice(0, 5))} – ${esc(String(s.end_time || "").slice(0, 5))}</small></button>`).join("")}<button class="chip${S.pick === "-" ? " on" : ""}" data-pk="-" style="background:#f1f5f9">Own shift<small>clear the plan</small></button></div>
+        <div class="chips">${shifts.map((s) => `<button class="chip${S.pick === s.id ? " on" : ""}" data-pk="${esc(s.id)}" style="background:${col(s.id)}">${esc(s.name)}<small>${esc(full(s.name))}</small><small>${esc(String(s.start_time || "").slice(0, 5))} – ${esc(String(s.end_time || "").slice(0, 5))}</small></button>`).join("")}<button class="chip${S.pick === "-" ? " on" : ""}" data-pk="-" style="background:#f1f5f9">Own shift<small>clear the plan</small></button></div>
         <div class="tools"><button id="a_copy">Copy last week</button><button id="a_clear"${nsel ? "" : " disabled"}>Untick all (${nsel})</button></div></div>` : `<div class="msg">You can view the shift plan. Only editors can change it.</div>`}
       <div class="card" style="padding:10px"><p class="step">${can ? "3 · Tap the people" : "People"}</p>
         <input id="f_q" placeholder="Search name or code" value="${esc(S.q)}">
