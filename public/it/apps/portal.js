@@ -899,7 +899,7 @@
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return loginView();
     // signed in from a KMR Mobile screen (buttons screen, shift schedule): go straight back to it, not to the app list
-    if (RET && /^\/it\/(m|hrm-shift)\.html/i.test(RET)) { location.replace(RET + (SLUG && !/[?&]co=/.test(RET) ? (RET.includes("?") ? "&" : "?") + "co=" + encodeURIComponent(SLUG) : "")); return; }
+    if (RET && /^\/it\/(m|hrm-shift|review)\.html/i.test(RET)) { location.replace(RET + (SLUG && !/[?&]co=/.test(RET) ? (RET.includes("?") ? "&" : "?") + "co=" + encodeURIComponent(SLUG) : "")); return; }
     if (!SLUG) {   // signed in at the general address: go to this person's own company page
       const { data } = await sb.rpc("kmr_my_portals");
       if (data && data.length === 1) { location.replace(`/it/app/${data[0].slug}${OPEN ? "?open=" + OPEN + (RET ? "&ret=" + encodeURIComponent(RET) : "") : ""}`); return; }
