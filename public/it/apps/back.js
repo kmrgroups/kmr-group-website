@@ -68,7 +68,10 @@
     // the standard KMR footer on every tool
     if (!document.querySelector(".kmr-foot")) {
       const f = document.createElement("div"); f.className = "kmr-foot";
-      const back = portal && portal.slug ? '<a class="kmr-back" href="/it/app/' + encodeURIComponent(portal.slug) + '">← ' + (portal.name ? String(portal.name).replace(/[<>&]/g, "") + " · " : "") + 'KMR Apps</a>' : "";
+      // on a phone (mobile version of the screen) the button goes back to the KMR Mobile buttons screen; on a desktop to the KMR Apps page
+      const mob = window.matchMedia && matchMedia("(max-width: 820px)").matches, co = new URLSearchParams(location.search).get("co") || (portal && portal.slug) || "";
+      const back = mob && co ? '<a class="kmr-back" href="/it/m.html?co=' + encodeURIComponent(co) + '">← Mobile home</a>'
+        : portal && portal.slug ? '<a class="kmr-back" href="/it/app/' + encodeURIComponent(portal.slug) + '">← ' + (portal.name ? String(portal.name).replace(/[<>&]/g, "") + " · " : "") + 'KMR Apps</a>' : "";
       f.innerHTML = '<span class="kmr-slot">' + back + '</span><span>Powered By : <a href="https://www.kmr-groups.com" target="_blank" rel="noopener">KMR Group of Companies</a></span><span class="kmr-slot" style="justify-content:flex-end" id="kmrPlant"></span>';
       document.body.append(f);
       // the plant dropdown lives in the title bar (one only); the footer keeps the plain plant name

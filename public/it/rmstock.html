@@ -35,7 +35,10 @@ details.more{margin-top:6px}details.more summary{font-size:13px;color:var(--b1);
 .savebar .save{margin:0;padding:13px;max-width:536px;display:block;margin-inline:auto}
 body{padding-bottom:84px}
 </style></head><body>
-<header><span class="clogo" id="clogo" hidden></span><div><h1>Raw material stock</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span></header>
+<header><span class="clogo" id="clogo" hidden></span><div><h1>Raw material stock</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span id="role" style="font-size:12px;opacity:.8"></span><a id="kmhome" href="/it/m.html" style="color:#fff;font-size:13px;font-weight:700;margin-left:10px;text-decoration:none;white-space:nowrap">← Home</a></header>
+<script>/* phone: back to the KMR Mobile buttons screen; desktop: back to the KMR Apps page */
+(function(){var co=new URLSearchParams(location.search).get("co")||"";try{if(!co){var p=JSON.parse(localStorage.getItem("kmr-portal")||"null");co=p&&p.slug||""}}catch(e){}
+var a=document.getElementById("kmhome"),mob=matchMedia("(max-width: 820px)").matches;a.href=mob?"/it/m.html"+(co?"?co="+encodeURIComponent(co):""):(co?"/it/app/"+encodeURIComponent(co):"/it/apps.html");a.textContent=mob?"← Mobile home":"← KMR Apps"})();</script>
 <main><div id="msg"></div>
 <div class="card" id="form"></div>
 <div class="card"><h2>Today’s entries</h2><div id="today" class="mut">Loading…</div></div>

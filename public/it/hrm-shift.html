@@ -150,7 +150,7 @@ footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
   (async () => {
     try {
       if (!(await QP.init("hrms"))) return;
-      $("#full").href = "/it/hrm.html?co=" + encodeURIComponent(QP.slug) + "#go=ros"; $("#home").href = "/it/m.html?co=" + encodeURIComponent(QP.slug);
+      $("#full").href = "/it/hrm.html?co=" + encodeURIComponent(QP.slug) + "#go=ros"; { const mob = matchMedia("(max-width: 820px)").matches; $("#home").href = mob ? "/it/m.html?co=" + encodeURIComponent(QP.slug) : "/it/app/" + encodeURIComponent(QP.slug); $("#home").textContent = mob ? "← Mobile home" : "← KMR Apps"; }
       const [ld, pl] = await Promise.all([call("kmr_hrms_load", {}), units()]);
       L = ld; S.units = pl;
       shifts = (L.shifts || []).filter((x) => x.active !== false); shifts.forEach((x, i) => { byId[x.id] = Object.assign({ i }, x); });
