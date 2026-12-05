@@ -123,8 +123,14 @@
     const ctx = { settings: s, holidays: hol, leaves: data.leaves || [], today: today || local(Date.now(), tz).date };
     // shift roster: the shift a person works on a given day (rotating shifts); days without one use the person's own shift
     const roster = {}, hasRoster = {}; (data.roster || []).forEach((r) => { const sh = shifts[r.s]; if (sh) { roster[r.e + "|" + String(r.d).slice(0, 10)] = sh; hasRoster[r.e] = 1; } });
-    const shiftOn = (e, d) => roster[e.id + "|" + d] || shifts[e.shift_id] || firstShift;
+    /* people with no shift of their own and no roster: the shift is found from their first punch of the day (nearest shift start),
+       and a night session (first punch after 20:00 with no punch in the 6 hours before) keeps its morning punches on the same work date */
+    const actShifts = (data.shifts || []).filter((x) => x.active !== false && hhmm(x.start_time) != null);
+    const autoDate = {}, autoShift = {};
+    const isAuto = (e) => !e.shift_id && !hasRoster[e.id] && actShifts.length > 1;
+    const shiftOn = (e, d) => roster[e.id + "|" + d] || shifts[e.shift_id] || autoShift[e.id + "|" + d] || firstShift;
     function dateFor(e, ts) {                                                                           // the work date a punch belongs to
+      if (isAuto(e)) return autoDate[e.id + "|" + new Date(ts).getTime()] || local(ts, tz).date;
       if (!hasRoster[e.id]) return workDateOf(ts, shifts[e.shift_id] || firstShift, tz);
       const l = local(ts, tz), prev = addDays(l.date, -1), sp = roster[e.id + "|" + prev], st = roster[e.id + "|" + l.date];
       if (sp && sp.night) {                                                                             // morning punches after a night shift belong to the night shift's day
@@ -133,14 +139,35 @@
       }
       return l.date;
     }
+    const byId = {}; (data.employees || []).forEach((e) => { byId[e.id] = e; });
+    const empOf = (p) => (p.employee_id && byId[p.employee_id]) || byBio[String(p.bio_id)];
+    if (actShifts.length > 1) {                                                                         // work dates of the "auto shift" people
+      const per = {}; (data.punches || []).forEach((p) => { const e = empOf(p); if (e && isAuto(e)) (per[e.id] || (per[e.id] = [])).push(new Date(p.at).getTime()); });
+      Object.keys(per).forEach((id) => {
+        const t = per[id].sort((a, b) => a - b), dayUse = {}; let night = null;
+        t.forEach((ms) => {
+          const l = local(ms, tz);
+          // a night session starts with a punch after 20:00 when the person has not punched since 10:00 that day (an afternoon shift's out-punch is not a start)
+          if (l.min >= 1200 && !dayUse[l.date] && !(night && night.date === l.date)) night = { start: ms, date: l.date };
+          if (night && ms - night.start <= 12 * 36e5 && (l.date === night.date || l.min < 600)) { autoDate[id + "|" + ms] = night.date; return; }
+          night = null; autoDate[id + "|" + ms] = l.date; if (l.min >= 600) dayUse[l.date] = 1;
+        });
+      });
+    }
     // sort punches into employee -> work date
     const bucket = {}, unknown = {};
     (data.punches || []).forEach((p) => {
-      const e = (p.employee_id && (data.employees || []).find((x) => x.id === p.employee_id)) || byBio[String(p.bio_id)];
+      const e = empOf(p);
       if (!e) { unknown[p.bio_id] = (unknown[p.bio_id] || 0) + 1; return; }
       const d = dateFor(e, p.at);
       if (d < from || d > to) return;
       const k = e.id + "|" + d; (bucket[k] || (bucket[k] = [])).push(p.at);
+    });
+    Object.keys(bucket).forEach((k) => {                                                              // auto shift: the shift whose start is nearest the first punch (within 3 hours)
+      const id = k.split("|")[0], e = byId[id]; if (!e || !isAuto(e)) return;
+      const d = k.split("|")[1], first = Math.min(...bucket[k].map((x) => new Date(x).getTime())), fm = rel(first, d, tz);
+      let best = null, bd = 1e9; actShifts.forEach((x) => { const st = hhmm(x.start_time), dd = Math.abs(fm - st); if (dd < bd) { bd = dd; best = x; } });
+      if (best && bd <= 180) autoShift[k] = best;
     });
     const rows = [];
     (data.employees || []).forEach((e) => {
