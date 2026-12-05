@@ -593,17 +593,21 @@
       for (const per of [prev, cur]) {
         const { from, to } = C.monthRange(per), last = to > t ? t : to; if (last < from) continue;
         const A = await getAtt(from, to); if ((A.locked || []).includes(per)) continue;
-        const have = {}; A.attendance.forEach((r) => { have[r.employee_id + "|" + String(r.work_date).slice(0, 10)] = r; });
-        const tsEq = (a, b) => (a ? Date.parse(a) : 0) === (b ? Date.parse(b) : 0), num = (v) => +v || 0;
-        const rows = buildFrom(A, from, last).rows.filter((r) => { const o = have[r.employee_id + "|" + r.work_date]; return !o || (o.source !== "manual" && (o.status !== r.status || !tsEq(o.in_at, r.in_at) || !tsEq(o.out_at, r.out_at) || num(o.ot_min) !== num(r.ot_min) || num(o.late_min) !== num(r.late_min))); });
+        const rows = changedOnly(A, buildFrom(A, from, last).rows);
         if (rows.length) { const r = await saveRows(rows, "auto"); n += r.saved; }
       }
     } catch (e) { /* quiet: the person can still press the button on the Attendance tab */ }
     return n;
   }
+  /* only the days that differ from what is saved are sent: far fewer rows, so saving is quick */
+  function changedOnly(A, rows) {
+    const have = {}; A.attendance.forEach((r) => { have[r.employee_id + "|" + String(r.work_date).slice(0, 10)] = r; });
+    const tsEq = (a, b) => (a ? Date.parse(a) : 0) === (b ? Date.parse(b) : 0), num = (v) => +v || 0;
+    return rows.filter((r) => { const o = have[r.employee_id + "|" + r.work_date]; return !o || (o.source !== "manual" && (o.status !== r.status || !tsEq(o.in_at, r.in_at) || !tsEq(o.out_at, r.out_at) || num(o.ot_min) !== num(r.ot_min) || num(o.late_min) !== num(r.late_min))); });
+  }
   async function saveRows(rows, mode) {
     const tot = { saved: 0, locked: 0, kept_manual: 0 };
-    for (let i = 0; i < rows.length; i += 3000) { const r = await call("kmr_hrms_att_save", { p: { mode, rows: rows.slice(i, i + 3000).map(slim) } }); tot.saved += r.saved; tot.locked += r.locked; tot.kept_manual += r.kept_manual; }
+    for (let i = 0; i < rows.length; i += 800) { const r = await call("kmr_hrms_att_save", { p: { mode, rows: rows.slice(i, i + 800).map(slim) } }); tot.saved += r.saved; tot.locked += r.locked; tot.kept_manual += r.kept_manual; }
     return tot;
   }
   /* shift roster: who works which shift on which day (rotating shifts). File columns: Employee Code, Date, Shift; optional Start, End, Grace create shifts that do not exist yet. */
@@ -670,7 +674,7 @@
     if (last < from) return say("This month has not started yet.");
     const btn = $("#awork"); btn.disabled = true; btn.textContent = "Working out…";
     try {
-      const A = await getAtt(from, to), b = buildFrom(A, from, last), r = await saveRows(b.rows, "auto"), uk = Object.keys(b.unknown);
+      const A = await getAtt(from, to), b = buildFrom(A, from, last), r = await saveRows(changedOnly(A, b.rows), "auto"), uk = Object.keys(b.unknown);
       say(`Attendance worked out: ${r.saved} day(s) saved${r.kept_manual ? `, ${r.kept_manual} day(s) you entered by hand were kept` : ""}${r.locked ? `, ${r.locked} day(s) in a finalised month were not changed` : ""}.` + (uk.length ? ` Punches from ID ${uk.slice(0, 5).join(", ")} match no employee (set the Biometric ID on the person).` : ""), true);
     } catch (e) { say(e.message); }
     drawAtt();
