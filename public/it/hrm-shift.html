@@ -27,7 +27,7 @@ input,select,button{font:inherit;color:inherit}input,select{padding:12px;border:
 .mut{color:var(--mut)}.tools{display:flex;gap:8px;margin-top:8px}.tools button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;font-weight:700;font-size:14px}
 footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
 </style></head><body>
-<header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>Shift plan · <span id="unitname">…</span></h1><small><span id="co"></span> · <span id="role"></span></small></div><a href="#" id="full" style="color:#fff;font-size:12px">Full HRM</a></header>
+<header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>Shift plan · <span id="unitname">…</span></h1><small><span id="co"></span> · <span id="role"></span></small></div><a href="/it/m.html" id="home" style="color:#fff;font-size:12px;margin-right:8px">Home</a><a href="#" id="full" style="color:#fff;font-size:12px">Full HRM</a></header>
 <main>
   <div id="msg"></div>
   <div id="app"><p class="mut">Loading…</p></div>
@@ -65,8 +65,8 @@ footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
 
   async function units() {
     try {
-      const { data } = await QP.sb.rpc("kmr_plants", { p_slug: QP.slug });
-      const pl = (data || []).filter((x) => x.slug), me = pl.find((x) => x.slug === QP.slug);
+      const h = await call("kmr_mobile_home", {});   // only the units where this person may use the HRM (developer: all)
+      const pl = ((h && h.units) || []).filter((x) => h.developer || (x.apps || []).includes("hrms")), me = pl.find((x) => x.slug === QP.slug);
       $("#unitname").textContent = me ? (me.plant_code || me.name) : (QP.ctx.company || "");
       return pl;
     } catch (e) { $("#unitname").textContent = QP.ctx.company || ""; return []; }
@@ -150,7 +150,7 @@ footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
   (async () => {
     try {
       if (!(await QP.init("hrms"))) return;
-      $("#full").href = "/it/hrm.html?co=" + encodeURIComponent(QP.slug) + "#go=ros";
+      $("#full").href = "/it/hrm.html?co=" + encodeURIComponent(QP.slug) + "#go=ros"; $("#home").href = "/it/m.html?co=" + encodeURIComponent(QP.slug);
       const [ld, pl] = await Promise.all([call("kmr_hrms_load", {}), units()]);
       L = ld; S.units = pl;
       shifts = (L.shifts || []).filter((x) => x.active !== false); shifts.forEach((x, i) => { byId[x.id] = Object.assign({ i }, x); });

@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/it/apps/sso.js"></script><script src="/it/company-config.js"></script>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KMR Mobile"><meta name="theme-color" content="#0c1a3a">
+<title>KMR Mobile · KMR Apps</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#0d9488;--b2:#2563eb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;gap:10px;align-items:center;padding:12px 14px;background:#0c1a3a;color:#fff;position:sticky;top:0;z-index:20}
+header h1{font-size:17px;margin:0}header small{opacity:.8;display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clogo{width:40px;height:40px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;flex:none}.clogo img{max-width:34px;max-height:34px;object-fit:contain}
+main{padding:12px;max-width:720px;margin:auto}
+.step{font-size:13px;font-weight:800;color:var(--b1);text-transform:uppercase;letter-spacing:.3px;margin:14px 2px 8px}
+.units{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}.unit{flex:1;min-width:100px;border:2px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center;font-weight:800;background:var(--card);cursor:pointer;font-size:15px}.unit.on{border-color:var(--b1);background:#ccfbf1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.app{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 12px;text-decoration:none;color:var(--ink);min-height:112px;box-shadow:0 1px 3px #0f172a14}
+.app:active{transform:scale(.98)}.app i{font-style:normal;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
+.app b{font-size:15px;line-height:1.25}.app span{font-size:12px;color:var(--mut);line-height:1.3}
+.msg{padding:12px;border-radius:12px;margin-bottom:10px;background:#fee2e2;color:#991b1b;font-weight:600}.msg.ok{background:#dcfce7;color:#166534}
+.mut{color:var(--mut)}footer{font-size:11px;color:var(--mut);text-align:center;margin:18px 0}
+</style></head><body>
+<header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>KMR Mobile</h1><small><span id="co"></span> · <span id="role"></span></small></div></header>
+<main><div id="msg"></div><div id="app"><p class="mut">Loading…</p></div>
+<footer>One link for all mobile screens. You see only the units and apps you have access to.<br>KMR Apps · Format KMR/MOB/F-01 · Rev 01</footer></main>
+<script>
+/* the unit: from the address, else the last one used on this phone */
+(function () { const u = new URL(location.href); if (!u.searchParams.get("co")) { try { const p = JSON.parse(localStorage.getItem("kmr-portal") || "null"); if (p && p.slug) { u.searchParams.set("co", p.slug); history.replaceState(null, "", u); } } catch (e) {} } })();
+</script>
+<script src="/it/apps/qp-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  const { $, esc, say } = QP;
+  /* mobile screens: app code (licence + user access), title, what it is for, address */
+  const APPS = [
+    { g: "Shop floor entry", c: "hrms", t: "Shift schedule", s: "Plan who works which shift", p: "/it/hrm-shift.html", col: "#0d9488" },
+    { g: "Shop floor entry", c: "rmp", t: "Raw material in & out", s: "Receive and issue material", p: "/it/rmstock.html", col: "#2563eb" },
+    { g: "Shop floor entry", c: "jwk", t: "Job work in & out", s: "Send out and receive back", p: "/it/jobwork.html", col: "#7c3aed" },
+    { g: "Shop floor entry", c: "rej", t: "Rejection entry", s: "Rejection and scrap", p: "/it/rejection.html", col: "#dc2626" },
+    { g: "Shop floor entry", c: "idl", t: "Idle machines", s: "Machine stoppage and reasons", p: "/it/idle.html", col: "#ea580c" },
+    { g: "Shop floor entry", c: "dcg", t: "Delivery challan & GRN", s: "Challans and GRN (Goods Receipt Note)", p: "/it/dcg.html", col: "#0891b2" },
+    { g: "Shop floor entry", c: "calib", t: "Calibration", s: "Gauges due and results", p: "/it/calibration.html", col: "#4f46e5" },
+    { g: "Shop floor entry", c: "tsk", t: "ActionTrack", s: "My tasks and actions", p: "/it/tasks.html", col: "#16a34a" },
+    { g: "Shop floor entry", c: "announce", t: "Shopfloor announcer", s: "Announcements to the floor", p: "/it/announce.html", col: "#db2777" },
+    { g: "People", c: "hrms", t: "Time register", s: "In, out, late, duty, OT (overtime) by day", p: "/it/hrm.html", h: "reg", col: "#0d9488" },
+    { g: "People", c: "hrms", t: "HRM dashboard", s: "Attendance and payroll KPIs", p: "/it/hrm.html", h: "dash", col: "#0f766e" },
+    { g: "People", c: "hrms", t: "Employee self-service", s: "Employees: own attendance, payslip, leave", p: "/it/hrm-me.html", col: "#65a30d" },
+    { g: "Planning & reports", c: "ppl", t: "Production plan", s: "Part and process plan", p: "/it/ppl.html", col: "#9333ea" },
+    { g: "Planning & reports", c: "mlp", t: "Machine loading plan", s: "Machine-wise loading", p: "/it/mlp.html", col: "#c026d3" },
+    { g: "Planning & reports", c: "sales", t: "Sales Flow", s: "Plan, despatch and loss", p: "/it/sales.html", col: "#0284c7" },
+    { g: "Planning & reports", c: "inv", t: "Sales invoicing", s: "Invoices", p: "/it/inv.html", col: "#0369a1" },
+    { g: "Planning & reports", c: "capacity", t: "Capacity planner", s: "Takt time and load", p: "/it/capacity.html", col: "#b45309" },
+    { g: "Planning & reports", c: "bud", t: "Budget", s: "Budget against actual", p: "/it/bud.html", col: "#475569" },
+    { g: "Planning & reports", c: "pnl", t: "Profit & Loss", s: "Monthly P&L", p: "/it/pnl.html", col: "#334155" },
+  ];
+  let H = null, cur = "";
+  const href = (a) => a.p + "?kmr=1&co=" + encodeURIComponent(cur) + (a.h ? "#go=" + a.h : "");
+  function draw() {
+    const units = H.units || [], u = units.find((x) => x.slug === cur) || units[0]; if (!u) { $("#app").innerHTML = '<div class="msg">You have no access to any app of this company. Ask your administrator.</div>'; return; }
+    cur = u.slug;
+    const has = (c) => H.developer || (u.apps || []).includes(c), list = APPS.filter((a) => has(a.c)), groups = [...new Set(list.map((a) => a.g))];
+    $("#app").innerHTML = `${units.length > 1 ? `<p class="step">Unit</p><div class="units">${units.map((x) => `<button class="unit${x.slug === cur ? " on" : ""}" data-u="${esc(x.slug)}">${esc(x.plant_code || x.name)}</button>`).join("")}</div>` : `<p class="step">${esc(u.plant_code || u.name)}</p>`}
+      ${groups.map((g) => `<p class="step">${esc(g)}</p><div class="grid">${list.filter((a) => a.g === g).map((a) => `<a class="app" href="${esc(href(a))}"><i style="background:${a.col}">${esc(a.t.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase())}</i><b>${esc(a.t)}</b><span>${esc(a.s)}</span></a>`).join("")}</div>`).join("") || '<div class="msg">No mobile screen is open for you in this unit.</div>'}`;
+    document.querySelectorAll("[data-u]").forEach((b) => (b.onclick = () => {
+      cur = b.dataset.u; const x = units.find((y) => y.slug === cur);
+      try { const old = JSON.parse(localStorage.getItem("kmr-portal") || "{}"); localStorage.setItem("kmr-portal", JSON.stringify({ ...old, slug: cur, name: x ? x.name : old.name })); } catch (e) {}
+      const url = new URL(location.href); url.searchParams.set("co", cur); history.replaceState(null, "", url); draw();
+    }));
+  }
+  (async () => {
+    try {
+      H = await QP.init("mobile", "kmr_mobile_home"); if (!H) return;
+      $("#co").textContent = H.company || ""; $("#role").textContent = H.developer ? "developer" : H.email || "";
+      cur = QP.slug; draw();
+    } catch (e) { say(e.message); $("#app").innerHTML = ""; }
+  })();
+})();
+</script></body></html>

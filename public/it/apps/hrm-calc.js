@@ -7,7 +7,7 @@
   const DEFAULTS = {
     tz: "Asia/Kolkata", emp_prefix: "E",
     month_days_mode: "calendar",              // calendar = actual days of the month; or a fixed number such as 26 or 30
-    ot_multiplier: 2, ot_min_after: 30, ot_day_divisor: 26, ot_hours_per_day: 8,
+    ot_multiplier: 2, ot_min_after: 60, ot_day_divisor: 26, ot_hours_per_day: 8,
     pf_rate: 12, pf_wage_cap: 15000, eps_rate: 8.33, pf_admin_rate: 0.5, edli_rate: 0.5,
     esi_emp_rate: 0.75, esi_er_rate: 3.25, esi_limit: 21000,
     pt_slabs: [{ from: 0, amount: 0 }],       // professional tax by monthly gross; set the state's slabs in Setup
@@ -79,7 +79,7 @@
         row.late_min = inM > st + num(sh.grace_min) ? inM - st : 0;
         row.early_min = outM < en ? en - outM : 0;
         const extra = outM - en;
-        row.ot_min = emp.ot_eligible && extra >= s.ot_min_after ? extra : 0;
+        row.ot_min = emp.ot_eligible && extra > num(s.ot_min_after) ? extra : 0;   // up to the limit after the shift is not overtime; beyond it, all the time after the shift is overtime
       }
       if (s.status_rule === "shift" && st != null && en0 != null) {                                     // judged by the shift: late arrival or early leaving = half day
         const en = en0 <= st ? en0 + 1440 : en0, late = rel(first, date, tz) > st + num(sh.grace_min), early = rel(last, date, tz) < en - num(s.early_grace_min);
