@@ -61,7 +61,10 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
   const HC = { "Raw material": "#2563eb", "Job work (outside processing)": "#7c3aed", "Tool cost": "#dc2626", "Consumables": "#d97706", "Maintenance & spares": "#0891b2", "Gauges & calibration": "#65a30d", "Packing material": "#a16207", "Power & fuel (diesel)": "#ea580c", "Capital items & civil": "#475569", "Other purchases": "#94a3b8", "Employee cost (salary)": "#0d9488", "Overtime (OT)": "#14b8a6" };
   // indicative ranges (% of sales) used for the colour flags — a rule of thumb for precision machining plants, to be tuned by management
   const BAND = { "Raw material": [45, 55], "Job work (outside processing)": [3, 6], "Tool cost": [2, 4], "Consumables": [1, 2], "Maintenance & spares": [1, 2.5], "Employee cost (salary)": [12, 18], "Overtime (OT)": [0.5, 1] };
-  const S = { unit: "all", D: null };
+  const S = { unit: "all", D: null, X: null };
+  const RC = { M: ["Free capacity", "No work loaded on the machine, holiday or weekly off — spare capacity"], K: ["Other reasons", "Reason written as 'other' — operator moved to other work, bar loading, size problem, cleaning…"], J: ["Layout change / setting", "Part changeover and machine setting"], I: ["Preventive maintenance", "Planned maintenance"], H: ["Electrical problem", "Electrical fault"], G: ["Breakdown", "Machine breakdown"], A: ["No operator", "Machine stopped — no operator"], B: ["No raw material", "Machine stopped — no material"], E: ["Trials", "Trial runs / new part trials"], F: ["Code F", "As entered in ERP"], D: ["Code D", "As entered in ERP"], N: ["Code N", "As entered in ERP"], "0": ["Code 0", "As entered in ERP"] };
+  const rcl = (c) => (RC[c] || ["Code " + c, "As entered in ERP"]);
+  const nf = (v) => Math.round(+v || 0).toLocaleString("en-IN");
   const L = (v) => (v / 1e5);
   const lk = (v) => "₹" + (Math.abs(v) >= 1e7 ? (v / 1e7).toFixed(2) + " Cr" : (v / 1e5).toFixed(1) + " L");
   const pc = (a, b) => (b ? (a / b) * 100 : 0);
@@ -90,6 +93,14 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
       if (u.pay) o.pay.push(Object.assign({ unit: u.code }, u.pay));
       (u.tally || []).forEach((t) => o.tally.push([u.code].concat(t)));
     });
+    // detail: production hours, idle reasons, machines, biggest items (second call)
+    o.pm = {}; M.forEach((m) => (o.pm[m] = [0, 0, 0, 0, 0, 0, 0, 0, 0])); o.rsn = {}; o.mach = []; o.items = {};
+    us.forEach((u) => { const X = ((S.X && S.X.units) || []).find((x) => x.slug === u.slug) || {};
+      Object.entries(X.pm || {}).forEach(([m, a]) => { if (!(m in o.pm)) return; for (let i = 0; i < 6; i++) o.pm[m][i] += +a[i] || 0; o.pm[m][6] = Math.max(o.pm[m][6], +a[6] || 0); });
+      (X.reason_m || []).forEach(([m, rc, v]) => { if (!(m in o.pm)) return; o.rsn[rc] = (o.rsn[rc] || 0) + +v; if (rc === "M") o.pm[m][7] += +v; else o.pm[m][8] += +v; });
+      (X.machines || []).forEach((r) => o.mach.push([u.code].concat(r)));
+      (X.items || []).forEach(([hd, d, p, q, v]) => (o.items[hd] = o.items[hd] || []).push([d, p, +q, +v, u.code])); });
+    o.run = M.reduce((a, m) => a + o.pm[m][3], 0); o.idl = M.reduce((a, m) => a + o.pm[m][4], 0); o.free = M.reduce((a, m) => a + o.pm[m][7], 0); o.loss = M.reduce((a, m) => a + o.pm[m][8], 0); o.logged = M.reduce((a, m) => a + o.pm[m][2], 0); o.pcs = M.reduce((a, m) => a + o.pm[m][0], 0);
     // employee cost: latest finalised payroll month × number of months (an estimate until each month is run in HRM)
     o.payM = o.pay.reduce((a, p) => a + +p.gross, 0); o.otM = o.pay.reduce((a, p) => a + +p.ot_amt, 0);
     o.emp = o.payM * n; o.ot = o.otM * n; o.empN = o.pay.reduce((a, p) => a + +p.employees, 0);
@@ -174,6 +185,7 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
     ${std("IATF 16949 cl. 8.4.2.3.1 (outsourced processes) · 8.4.2.4 (supplier monitoring)")}</div></div>
     <div class="card"><h2>Top suppliers in each cost head</h2><div class="sc"><table><thead><tr><th>Sl no</th><th>Cost head</th><th>Supplier</th><th>Unit</th><th class="n">Amount</th><th class="n">% of head</th></tr></thead><tbody>${(() => { let k = 0; return hs.map(([hd, tot]) => (o.sup[hd] || []).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([p, v, u]) => `<tr><td>${++k}</td><td><span class="dot" style="background:${HC[hd]}"></span>${esc(hd)}</td><td>${esc(p)}</td><td>${esc(u)}</td><td class="n">${lk(v)}</td><td class="n">${p1(pc(v, tot))}</td></tr>`).join("")).join(""); })()}</tbody></table></div>
     ${std("IATF 16949 cl. 8.4.1.2 (supplier selection) · 8.4.2.4 (supplier monitoring)")}</div></section>`;
+    h += purchTables(o, M, hs, rows);
 
     // slide 6: customers
     h += `<section class="slide"><div class="grid"><div class="card"><h2>6. Who buys from us</h2><p class="note">Share of sales by customer. A high share with one customer is a risk if their orders drop.</p>${donut(custL.slice(0, 7).map(([b, v], i) => [b, v, ["#2563eb", "#0d9488", "#7c3aed", "#d97706", "#dc2626", "#65a30d", "#0891b2"][i]]).concat(custL.length > 7 ? [["Others", custL.slice(7).reduce((a, x) => a + x[1], 0), "#94a3b8"]] : []))}${std("IATF 16949 cl. 4.1 (context and risks) · 9.1.2 (customer satisfaction)")}</div>
@@ -181,15 +193,12 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
 
     // slide 7: quality and productivity
     const rejUnits = o.us.filter((u) => (u.rej_m || []).length).map((u) => u.code);
-    const pm = M.map((m) => o.prod[m]);
-    h += `<section class="slide"><div class="grid"><div class="card"><h2>7. Quality loss — rejection &amp; rework</h2><p class="note">${rejUnits.length ? "Recorded in the Rejection app for: " + esc(rejUnits.join(", ")) + ". Other units do not enter rejections yet, so their loss is unknown." : "No unit enters rejections in the Rejection app yet."}</p>
+        h += `<section class="slide"><div><div class="card"><h2>7. Quality loss — rejection &amp; rework</h2><p class="note">${rejUnits.length ? "Recorded in the Rejection app for: " + esc(rejUnits.join(", ")) + ". Other units do not enter rejections yet, so their loss is unknown." : "No unit enters rejections in the Rejection app yet."}</p>
     ${rejUnits.length ? `<div class="kpis"><div class="kpi" style="--c:var(--r)"><span>Scrap / rework value</span><b>${lk(o.rejV)}</b><i>${p1(rejP)} of sales</i></div>${Object.entries(o.rejK).map(([k, v]) => `<div class="kpi" style="--c:var(--a)"><span>${esc(k)}</span><b>${lk(v)}</b></div>`).join("")}</div>
     ${lineBars(M, [{ name: "Rejection value", col: "#dc2626", type: "bar", vals: M.map((m) => o.rej[m]) }])}<h3 style="font-size:14px;margin:10px 0 4px">Top defects</h3>${Object.entries(o.def).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([d, v], i, A) => hb(d, v, A[0][1], "#dc2626")).join("")}` : ""}
     ${std("IATF 16949 cl. 9.3.2.1 (cost of poor quality) · 10.2.3 (problem solving) · 8.7 (nonconforming output)")}</div>
-    <div class="card"><h2>Production and machine idle hours</h2><p class="note">From machine monitoring history. Idle hours are the hours recorded as machine not running.</p>
-    ${lineBars(M, [{ name: "Machine running hours", col: "#0d9488", type: "bar", vals: pm.map((x) => x[3]) }, { name: "Idle hours", col: "#dc2626", type: "bar", vals: pm.map((x) => x[2]) }], "h")}
-    <div class="sc" style="max-height:none"><table><thead><tr><th>Sl no</th><th>Unit</th><th class="n">Pieces made</th><th class="n">Running hours</th><th class="n">Idle hours</th><th class="n">Idle share</th></tr></thead><tbody>${rows.filter((x) => S.unit === "all" || x.us[0].slug === S.unit).map((x, i) => { const t = x.M.reduce((a, m) => [a[0] + x.prod[m][0], a[1] + x.prod[m][3], a[2] + x.prod[m][2]], [0, 0, 0]), sh = pc(t[2], t[1] + t[2]); return `<tr><td>${i + 1}</td><td>${esc(x.us[0].code)}</td><td class="n">${Math.round(t[0]).toLocaleString("en-IN")}</td><td class="n">${Math.round(t[1]).toLocaleString("en-IN")}</td><td class="n">${Math.round(t[2]).toLocaleString("en-IN")}</td><td class="n"><span class="tag ${sh > 40 ? "tr" : sh > 20 ? "ta" : "tg"}">${p1(sh)}</span></td></tr>`; }).join("")}</tbody></table></div>
-    ${std("IATF 16949 cl. 9.1.1.1 (process monitoring) · 8.5.1.5 (TPM — Total Productive Maintenance)")}</div></div></section>`;
+    </div></section>`;
+    h += prodSlide(o, M, rows);
 
     // slide 8: receivables and payables (Tally)
     const rec = o.tally.filter((t) => t[1] === "receivable"), pay = o.tally.filter((t) => t[1] === "payable");
@@ -201,6 +210,42 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
     ${std("IATF 16949 cl. 9.3.3.1 (management review outputs: actions) · 6.2.2 (objectives) · 10.3 (continual improvement)")}</div></section>`;
 
     $("#app").innerHTML = h;
+  }
+  function purchTables(o, M, hs, rows) {
+    const by = {}; o.us.forEach((u) => (u.grn_mh || []).forEach(([m, hd, v]) => { by[hd] = by[hd] || {}; by[hd][m] = (by[hd][m] || 0) + +v; }));
+    const L = (v) => (v ? (v / 1e5).toFixed(2) : "–"), tot = (hd) => M.reduce((a, m) => a + ((by[hd] || {})[m] || 0), 0);
+    const colT = (m, run) => hs.filter(([hd]) => run ? hd !== "Capital items & civil" : true).reduce((a, [hd]) => a + ((by[hd] || {})[m] || 0), 0);
+    let t = `<section class="slide"><div class="card"><h2>5a. Purchases by month and head — exact amounts (₹ lakh)</h2><p class="note">Every GRN (Goods Receipt Note) line × the ERP rate on that line, Dec to Nov. 1 lakh = ₹1,00,000. "–" = nothing bought that month.</p>
+    <div class="sc" style="max-height:none"><table style="font-size:12.5px"><thead><tr><th>Sl no</th><th>Cost head</th>${M.map((m) => `<th class="n">${mname(m)}</th>`).join("")}<th class="n">Total</th><th class="n">% of sales</th></tr></thead><tbody>`;
+    hs.forEach(([hd], i) => { t += `<tr><td>${i + 1}</td><td><span class="dot" style="background:${HC[hd]}"></span>${esc(hd)}</td>${M.map((m) => `<td class="n">${L((by[hd] || {})[m])}</td>`).join("")}<td class="n"><b>${L(tot(hd))}</b></td><td class="n">${p1(pc(tot(hd), o.S))}</td></tr>`; });
+    const runTot = M.reduce((a, m) => a + colT(m, true), 0);
+    t += `<tr style="background:#f8fafc"><td></td><td><b>Running purchases (without capital)</b></td>${M.map((m) => `<td class="n"><b>${L(colT(m, true))}</b></td>`).join("")}<td class="n"><b>${L(runTot)}</b></td><td class="n"><b>${p1(pc(runTot, o.S))}</b></td></tr>`;
+    t += `<tr><td></td><td>Sales</td>${M.map((m) => `<td class="n">${L(o.sales[m])}</td>`).join("")}<td class="n"><b>${L(o.S)}</b></td><td class="n">100%</td></tr>`;
+    t += `<tr><td></td><td>Purchases % of sales</td>${M.map((m) => { const v = pc(colT(m, true), o.sales[m]); return `<td class="n"><span class="tag ${v > 60 ? "tr" : v > 50 ? "ta" : "tg"}">${p1(v)}</span></td>`; }).join("")}<td class="n">${p1(pc(runTot, o.S))}</td><td></td></tr></tbody></table></div>
+    ${std("IATF 16949 cl. 9.1.3 (analysis of data) · 8.4.2.4 (supplier performance)")}</div>`;
+    if (S.unit === "all") {
+      t += `<div class="card"><h2>5b. Purchases by unit and head (₹ lakh)</h2><div class="sc" style="max-height:none"><table><thead><tr><th>Sl no</th><th>Cost head</th>${rows.map((x) => `<th class="n">${esc(x.us[0].code)}</th><th class="n">% of its sales</th>`).join("")}<th class="n">All units</th></tr></thead><tbody>${hs.map(([hd], i) => `<tr><td>${i + 1}</td><td><span class="dot" style="background:${HC[hd]}"></span>${esc(hd)}</td>${rows.map((x) => `<td class="n">${L(x.heads[hd])}</td><td class="n">${fp(hd, pc(x.heads[hd] || 0, x.S))}</td>`).join("")}<td class="n"><b>${L(o.heads[hd])}</b></td></tr>`).join("")}</tbody></table></div></div>`;
+    }
+    t += `<div class="card"><h2>5c. Biggest items inside each head</h2><p class="note">Top items by value (quantity as received in the GRN unit).</p><div class="sc"><table><thead><tr><th>Sl no</th><th>Cost head</th><th>Item</th><th>Supplier</th><th>Unit</th><th class="n">Quantity</th><th class="n">Value</th><th class="n">% of head</th></tr></thead><tbody>${(() => { let k = 0; return hs.map(([hd, tv]) => (o.items[hd] || []).sort((a, b) => b[3] - a[3]).slice(0, 6).map(([d, p, q, v, u]) => `<tr><td>${++k}</td><td><span class="dot" style="background:${HC[hd]}"></span>${esc(hd)}</td><td>${esc(d)}</td><td>${esc(p)}</td><td>${esc(u)}</td><td class="n">${nf(q)}</td><td class="n">${lk(v)}</td><td class="n">${p1(pc(v, tv))}</td></tr>`).join("")).join(""); })()}</tbody></table></div></div></section>`;
+    return t;
+  }
+  function prodSlide(o, M, rows) {
+    const util = (r, l) => pc(r, l);
+    let t = `<section class="slide"><div class="card"><h2>7a. Production and machine hours — where the numbers come from</h2>
+    <div class="warn" style="margin:6px 0 10px"><b>Source:</b> the ERP daily production report (ERP table <i>toolchanging</i>). For every machine and every shift the supervisor enters the part, process, quantity made, hours, <b>machine running hours</b>, <b>idle hours</b> and the <b>idle reason code</b>. The ERP bridge program on each unit's ERP computer copies these entries into KMR every day (Machine monitoring history). Nothing is estimated here — these are the ERP entries as typed.<br>
+    <b>Important:</b> most idle hours are code <b>M "Free capacity"</b> = no work loaded on the machine (or holiday). That is <b>spare capacity to sell</b>, not a breakdown. The real losses are the other codes (setting, maintenance, breakdown, no operator / material, other). Unit-2 enters mainly the hours worked, so its free capacity is under-recorded.</div>
+    <div class="kpis"><div class="kpi" style="--c:var(--b2)"><span>Pieces made</span><b>${nf(o.pcs)}</b></div><div class="kpi" style="--c:var(--b1)"><span>Machine running hours</span><b>${nf(o.run)}</b><i>${p1(util(o.run, o.logged))} of hours entered</i></div>
+    <div class="kpi" style="--c:var(--a)"><span>Free capacity hours (code M)</span><b>${nf(o.free)}</b><i>${p1(pc(o.free, o.logged))} of hours entered</i></div><div class="kpi" style="--c:var(--r)"><span>Real loss hours (other codes)</span><b>${nf(o.loss)}</b><i>${p1(pc(o.loss, o.logged))} of hours entered</i></div>
+    <div class="kpi" style="--c:#64748b"><span>Hours entered in ERP</span><b>${nf(o.logged)}</b></div></div>
+    ${lineBars(M, [{ name: "Running hours", col: "#0d9488", type: "bar", vals: M.map((m) => o.pm[m][3]) }, { name: "Free capacity hours", col: "#d97706", type: "bar", vals: M.map((m) => o.pm[m][7]) }, { name: "Real loss hours", col: "#dc2626", type: "bar", vals: M.map((m) => o.pm[m][8]) }], "h")}
+    <div class="sc" style="max-height:none"><table style="font-size:12.5px"><thead><tr><th>Sl no</th><th>Month</th><th class="n">Days entered</th><th class="n">Machines entered</th><th class="n">Pieces made</th><th class="n">Scrap pieces</th><th class="n">Hours entered</th><th class="n">Running hours</th><th class="n">Idle hours</th><th class="n">of which free capacity</th><th class="n">of which real loss</th><th class="n">Running % of hours entered</th><th class="n">Hours entered per machine per day</th></tr></thead><tbody>${M.map((m, i) => { const a = o.pm[m], u = util(a[3], a[2]); return `<tr><td>${i + 1}</td><td>${mname(m)}</td><td class="n">${nf(a[6])}</td><td class="n">${nf(a[5])}</td><td class="n">${nf(a[0])}</td><td class="n">${nf(a[1])}</td><td class="n">${nf(a[2])}</td><td class="n">${nf(a[3])}</td><td class="n">${nf(a[4])}</td><td class="n">${nf(a[7])}</td><td class="n">${nf(a[8])}</td><td class="n"><span class="tag ${u >= 75 ? "tg" : u >= 50 ? "ta" : "tr"}">${p1(u)}</span></td><td class="n">${a[5] && a[6] ? (a[2] / a[5] / a[6]).toFixed(1) : "-"}</td></tr>`; }).join("")}
+    <tr style="background:#f8fafc"><td></td><td><b>Total</b></td><td></td><td></td><td class="n"><b>${nf(o.pcs)}</b></td><td class="n"><b>${nf(M.reduce((a, m) => a + o.pm[m][1], 0))}</b></td><td class="n"><b>${nf(o.logged)}</b></td><td class="n"><b>${nf(o.run)}</b></td><td class="n"><b>${nf(o.idl)}</b></td><td class="n"><b>${nf(o.free)}</b></td><td class="n"><b>${nf(o.loss)}</b></td><td class="n"><b>${p1(util(o.run, o.logged))}</b></td><td></td></tr></tbody></table></div>
+    ${std("IATF 16949 cl. 9.1.1.1 (monitoring of manufacturing processes) · 8.5.1.5 (TPM — Total Productive Maintenance) · 7.1.3 (infrastructure)")}</div>`;
+    if (S.unit === "all") t += `<div class="card"><h2>7b. By unit</h2><div class="sc" style="max-height:none"><table><thead><tr><th>Sl no</th><th>Unit</th><th class="n">Machines entered</th><th class="n">Pieces made</th><th class="n">Hours entered</th><th class="n">Running hours</th><th class="n">Free capacity hours</th><th class="n">Real loss hours</th><th class="n">Running %</th></tr></thead><tbody>${rows.map((x, i) => { const mcs = new Set(x.mach.map((r) => r[1])).size, u = util(x.run, x.logged); return `<tr><td>${i + 1}</td><td><b>${esc(x.us[0].code)}</b></td><td class="n">${nf(mcs)}</td><td class="n">${nf(x.pcs)}</td><td class="n">${nf(x.logged)}</td><td class="n">${nf(x.run)}</td><td class="n">${nf(x.free)}</td><td class="n">${nf(x.loss)}</td><td class="n"><span class="tag ${u >= 75 ? "tg" : u >= 50 ? "ta" : "tr"}">${p1(u)}</span></td></tr>`; }).join("")}</tbody></table></div></div>`;
+    const rs = Object.entries(o.rsn).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    t += `<div class="grid"><div class="card"><h2>7c. Idle hours by reason (ERP reason code)</h2><p class="note">An entry with two codes is counted under its real-loss code (not M).</p><div class="sc" style="max-height:none"><table><thead><tr><th>Sl no</th><th>Code</th><th>Reason</th><th class="n">Hours</th><th class="n">% of idle</th><th>What it means</th></tr></thead><tbody>${rs.map(([c, v], i) => `<tr><td>${i + 1}</td><td><b>${esc(c)}</b></td><td>${esc(rcl(c)[0])}</td><td class="n">${nf(v)}</td><td class="n">${p1(pc(v, o.idl))}</td><td style="font-size:12.5px">${esc(rcl(c)[1])}</td></tr>`).join("")}</tbody></table></div></div>
+    <div class="card"><h2>7d. Machines with the most idle hours</h2><div class="sc"><table style="font-size:12.5px"><thead><tr><th>Sl no</th><th>Unit</th><th>Machine</th><th class="n">Pieces</th><th class="n">Running h</th><th class="n">Free capacity h</th><th class="n">Real loss h</th><th class="n">Running %</th></tr></thead><tbody>${o.mach.slice().sort((a, b) => b[4] - a[4]).slice(0, 25).map(([u, mc, q, run, idl, fr, ls], i) => { const r = util(+run, +run + +idl); return `<tr><td>${i + 1}</td><td>${esc(u)}</td><td><b>${esc(mc)}</b></td><td class="n">${nf(q)}</td><td class="n">${nf(run)}</td><td class="n">${nf(fr)}</td><td class="n">${nf(ls)}</td><td class="n"><span class="tag ${r >= 75 ? "tg" : r >= 50 ? "ta" : "tr"}">${p1(r)}</span></td></tr>`; }).join("")}</tbody></table></div></div></div></section>`;
+    return t;
   }
   const hb = (l, v, mx, c) => `<div class="hb"><span>${esc(l)}</span><div class="t"><div style="width:${Math.max(1, (v / mx) * 100)}%;background:${c}"></div></div><b style="text-align:right">${lk(v)}</b></div>`;
   function stack(M, o, hs) {
@@ -225,7 +270,8 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
     const li = (a) => "<ul>" + a.map((x) => "<li>" + x + "</li>").join("") + "</ul>";
     const worst = (hd) => rows.map((x) => [x.us[0].code, pc(x.heads[hd] || 0, x.S), x]).sort((a, b) => b[1] - a[1])[0];
     const tw = worst("Tool cost"), jw = worst("Job work (outside processing)"), mt = worst("Maintenance & spares");
-    const idle = rows.map((x) => { const t = x.M.reduce((a, m) => [a[0] + x.prod[m][3], a[1] + x.prod[m][2]], [0, 0]); return [x.us[0].code, pc(t[1], t[0] + t[1])]; }).sort((a, b) => b[1] - a[1]);
+    const idle = rows.map((x) => [x.us[0].code, pc(x.run, x.logged), x.free, x.loss]).sort((a, b) => a[1] - b[1]);
+    const perRun = o.run ? o.S / o.run : 0, fill = o.free * 0.1 * perRun;
     const hap = [
       `Sales were <b>${lk(o.S)}</b> in ${o.M.length} months; the second half was ${k.gr >= 0 ? "<b>up " + p1(k.gr) + "</b>" : "<b>down " + p1(-k.gr) + "</b>"} on the first half.`,
       `Purchases were <b>${lk(o.P)}</b> (${p1(pc(o.P, o.S))} of sales); raw material alone was <b>${p1(k.rm)}</b> of sales.`,
@@ -237,13 +283,14 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
       `<b>Tool cost</b> is highest in ${esc(tw[0])} at <b>${p1(tw[1])}</b> of sales${tw[1] > 4 ? " — above the 2–4% range" : ""}.`,
       jw[1] > 0 ? `<b>Job work</b> is highest in ${esc(jw[0])} at <b>${p1(jw[1])}</b> of sales.` : "",
       `<b>Maintenance &amp; spares</b> is highest in ${esc(mt[0])} at <b>${p1(mt[1])}</b> of sales.`,
-      idle[0] ? `<b>Machine idle time</b>: ${idle.map(([u, v]) => esc(u) + " " + p1(v)).join(", ")} of recorded machine hours.` : "",
+      o.logged ? `<b>Machine hours</b>: machines ran ${p1(pc(o.run, o.logged))} of the hours entered in ERP (${idle.map(([u, v]) => esc(u) + " " + p1(v)).join(", ")}). <b>${nf(o.free)} hours</b> were free capacity (no work loaded) and <b>${nf(o.loss)} hours</b> were real losses (setting, maintenance, breakdown, other).` : "",
       `<b>Quality loss</b> is only measured in ${esc(o.us.filter((u) => (u.rej_m || []).length).map((u) => u.code).join(", ") || "no unit")}: ${lk(o.rejV)} (${p1(k.rejP)} of sales).`,
       `<b>Blind spots:</b> power bill, other overheads and receivables / payables are not in the apps yet (Tally).`].filter(Boolean);
     const next = [
       `<b>Tool cost</b> (KPI gap: tool cost % of sales in ${esc(tw[0])} vs 2–4% target) — set tool life per part in the app, issue tools against job card, regrind instead of buying new, review top 5 tool suppliers' prices. <i>Owner: Production + Purchase.</i>`,
       `<b>Raw material yield</b> (KPI gap: raw material ${p1(k.rm)} of sales) — check bar length / cut-off and scrap weight per part, recover scrap sale value, renegotiate with top 3 material suppliers quarterly. <i>Owner: Purchase + Planning.</i>`,
-      `<b>Machine idle time</b> (KPI gap: idle share ${idle[0] ? p1(idle[0][1]) : "-"} in ${idle[0] ? esc(idle[0][0]) : "-"}) — record idle reasons daily in Machine idle entry, fix top 3 reasons (material wait, setting, breakdown), plan preventive maintenance. <i>Owner: Maintenance + Production.</i>`,
+      `<b>Fill free machine capacity</b> (KPI gap: running ${idle[0] ? p1(idle[0][1]) : "-"} of hours in ${idle[0] ? esc(idle[0][0]) : "-"}; ${nf(o.free)} free hours) — list the free machines (section 7d), quote new parts / customers for them, move work between units before buying machines. <i>Owner: Management + Sales + Planning.</i>`,
+      `<b>Cut real machine losses</b> (KPI gap: ${nf(o.loss)} loss hours) — "Other reasons" must name the real reason; quicker part changeover (setting) with presetting and standard set-up sheets; preventive maintenance plan. <i>Owner: Production + Maintenance.</i>`,
       `<b>Overtime</b> (KPI gap: OT ${lk(o.otM)}/month) — approve OT only against a customer schedule shortfall; plan shifts in the Shift schedule app. <i>Owner: HR + Production.</i>`,
       `<b>Quality loss</b> (KPI gap: rejection measured in one unit only) — start daily rejection / rework entry in all units, then attack the top 3 defects with 8D. <i>Owner: Quality.</i>`,
       `<b>Customer spread</b> (KPI gap: top customer ${p1(k.top1)} of sales) — target new parts / customers so no customer is above 40%. <i>Owner: Management + Sales.</i>`,
@@ -253,9 +300,10 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
       `Cutting tool cost by 15% saves about <b>${lk(sav("Tool cost", 0.15))}</b> a year.`,
       `Improving raw material yield by 2% saves about <b>${lk(sav("Raw material", 0.02))}</b> a year.`,
       `Halving overtime saves about <b>${lk(o.ot / 2)}</b> a year.`,
+      perRun ? `Filling just 10% of the free capacity (${nf(o.free * 0.1)} hours) at today's sales per running hour (${lk(perRun)}) brings about <b>${lk(fill)}</b> more sales a year (estimate).` : "",
       `Cutting consumables and maintenance spend by 10% saves about <b>${lk(sav("Consumables", 0.1) + sav("Maintenance & spares", 0.1))}</b> a year.`,
       `Together that is about <b>${lk(sav("Tool cost", 0.15) + sav("Raw material", 0.02) + o.ot / 2 + sav("Consumables", 0.1) + sav("Maintenance & spares", 0.1))}</b> a year — about <b>${p1(pc(sav("Tool cost", 0.15) + sav("Raw material", 0.02) + o.ot / 2 + sav("Consumables", 0.1) + sav("Maintenance & spares", 0.1), o.S))}</b> more margin on the same sales — plus less idle time means more output from the same machines and people.`];
-    return `<h3>What happened</h3>${li(hap)}<h3>Where we are now</h3>${li(now)}<h3>What we need to do next, and how</h3>${li(next)}<h3>Benefit to the organisation (estimate)</h3>${li(ben)}`;
+    return `<h3>What happened</h3>${li(hap)}<h3>Where we are now</h3>${li(now)}<h3>What we need to do next, and how</h3>${li(next)}<h3>Benefit to the organisation (estimate)</h3>${li(ben.filter(Boolean))}`;
   }
 
   /* ---------- presentation (full screen, one section per screen) ---------- */
@@ -271,6 +319,7 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
     const f = $("#f").value ? $("#f").value + "-01" : null, tv = $("#t").value;
     const t = tv ? new Date(Date.UTC(+tv.slice(0, 4), +tv.slice(5), 0)).toISOString().slice(0, 10) : null;
     S.D = await call("kmr_mgmt_review", { p_from: f, p_to: t });
+    S.X = await call("kmr_mgmt_review_detail", { p_from: S.D.from, p_to: S.D.to });
     $("#f").value = S.D.from.slice(0, 7); $("#t").value = S.D.to.slice(0, 7);
     $("#units").innerHTML = [["all", "All units"]].concat(S.D.units.map((u) => [u.slug, u.code])).map(([s, n]) => `<button class="chip${S.unit === s ? " on" : ""}" data-u="${esc(s)}">${esc(n)}</button>`).join(" ");
     $("#ref").textContent = "MR-" + S.D.to.slice(0, 7).replace("-", "") + "-" + (S.unit === "all" ? "ALL" : S.unit.slice(-4).toUpperCase());
