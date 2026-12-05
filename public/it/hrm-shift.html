@@ -3,35 +3,37 @@
 <title>Shift plan (mobile) · HRM &amp; Payroll · KMR Apps</title>
 <style>
 :root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#0d9488;--b2:#2563eb;--g:#16a34a;--r:#dc2626}
-*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:96px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:110px}
 header{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#0c1a3a;color:#fff;position:sticky;top:0;z-index:20}
-header h1{font-size:16px;margin:0}header small{opacity:.75;display:block;font-size:12px}
-.clogo{width:38px;height:38px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;flex:none}.clogo img{max-width:32px;max-height:32px;object-fit:contain}
-main{padding:10px 12px;max-width:760px;margin:auto}
-input,select,button{font:inherit;color:inherit}input,select{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);width:100%;min-width:0}
-.btn{border:0;border-radius:11px;padding:11px 14px;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--b1),var(--b2));cursor:pointer}.btn.o{background:var(--card);color:var(--b1);border:1.5px solid var(--b1)}.btn:disabled{opacity:.45}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g3{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
-.lbl{font-size:12px;color:var(--mut);font-weight:700;display:block;margin:6px 0 3px}
-.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{border:2px solid transparent;border-radius:99px;padding:8px 13px;font-weight:800;cursor:pointer;background:#eef2f7}.chip.on{border-color:var(--ink)}
-.sum{display:flex;gap:6px;flex-wrap:wrap;font-size:13px}.sum span{padding:3px 9px;border-radius:8px;font-weight:700}
-.list{position:relative}.lh{position:sticky;top:58px;z-index:10;background:var(--bg);display:grid;grid-template-columns:44px 34px 1fr 88px;gap:6px;padding:6px 4px;font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;border-bottom:2px solid var(--line)}
-.it{display:grid;grid-template-columns:44px 34px 1fr 88px;gap:6px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);background:var(--card)}
-.it input[type=checkbox]{width:24px;height:24px}.it .nm b{display:block;font-size:14px}.it .nm small{color:var(--mut);font-size:12px}
-.it .sh{text-align:center;font-weight:800;border-radius:9px;padding:6px 2px;font-size:13px}.it.ch .sh{outline:2.5px solid #f59e0b}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:30;box-shadow:0 -4px 16px #0001}
-.bar .btn{flex:1}
-.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;background:#fee2e2;color:#991b1b}.msg.ok{background:#dcfce7;color:#166534}
-.mut{color:var(--mut)}.note{font-size:12.5px;color:var(--mut)}
+header h1{font-size:17px;margin:0}header small{opacity:.8;display:block;font-size:12px}
+.clogo{width:40px;height:40px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;flex:none}.clogo img{max-width:34px;max-height:34px;object-fit:contain}
+main{padding:10px 12px;max-width:720px;margin:auto}
+input,select,button{font:inherit;color:inherit}input,select{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);width:100%;min-width:0;font-size:16px}
+.btn{border:0;border-radius:14px;padding:14px;font-weight:800;color:#fff;background:linear-gradient(90deg,var(--b1),var(--b2));cursor:pointer;font-size:16px}.btn.o{background:var(--card);color:var(--b1);border:2px solid var(--b1)}.btn:disabled{opacity:.4}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.step{font-size:13px;font-weight:800;color:var(--b1);text-transform:uppercase;letter-spacing:.3px;margin:0 0 8px}
+.units{display:flex;gap:8px;overflow-x:auto}.unit{flex:1;min-width:96px;border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center;font-weight:800;background:var(--card);text-decoration:none;color:var(--ink)}.unit.on{border-color:var(--b1);background:#ccfbf1}
+.days{display:grid;grid-template-columns:52px 1fr 52px;gap:8px;align-items:center}.days .btn{padding:12px 0}
+.quick{display:flex;gap:6px;margin-top:8px}.quick button{flex:1;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:9px 4px;font-weight:700;font-size:14px}.quick button.on{border-color:var(--b1);background:#ccfbf1}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.chip{border:3px solid transparent;border-radius:14px;padding:12px 8px;font-weight:800;cursor:pointer;text-align:center;font-size:16px}.chip small{display:block;font-weight:600;font-size:12px}.chip.on{border-color:var(--ink);box-shadow:0 0 0 3px #0f172a22}
+.sum{display:flex;gap:6px;flex-wrap:wrap;font-size:14px;margin-top:8px}.sum span{padding:4px 10px;border-radius:10px;font-weight:700}
+.lh{position:sticky;top:60px;z-index:10;background:var(--bg);display:grid;grid-template-columns:40px 1fr 96px;gap:8px;padding:8px 6px;font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;border-bottom:2px solid var(--line)}
+.it{display:grid;grid-template-columns:40px 1fr 96px;gap:8px;align-items:center;padding:12px 6px;border-bottom:1px solid var(--line);background:var(--card);cursor:pointer;user-select:none}
+.it.sel{background:#ecfeff;box-shadow:inset 5px 0 0 var(--b1)}.it .no{color:var(--mut);text-align:center;font-weight:700}.it.sel .no{color:#fff;background:var(--b1);border-radius:50%;width:30px;height:30px;display:grid;place-items:center;margin:auto}
+.it .nm b{display:block;font-size:15px}.it .nm small{color:var(--mut);font-size:12.5px}.it .sh{text-align:center;font-weight:800;border-radius:10px;padding:8px 2px;font-size:14px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:30;box-shadow:0 -4px 16px #0002}
+.bar .btn{width:100%}.bar .hint{font-size:13px;color:var(--mut);text-align:center;margin-bottom:6px}
+.msg{padding:12px;border-radius:12px;margin-bottom:10px;background:#fee2e2;color:#991b1b;font-weight:600}.msg.ok{background:#dcfce7;color:#166534}
+.mut{color:var(--mut)}.tools{display:flex;gap:8px;margin-top:8px}.tools button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;font-weight:700;font-size:14px}
 footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
 </style></head><body>
-<header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>Shift plan</h1><small><span id="co"></span> · <span id="role"></span></small></div><a href="#" id="full" style="color:#fff;font-size:12px">Full HRM</a></header>
+<header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>Shift plan · <span id="unitname">…</span></h1><small><span id="co"></span> · <span id="role"></span></small></div><a href="#" id="full" style="color:#fff;font-size:12px">Full HRM</a></header>
 <main>
   <div id="msg"></div>
   <div id="app"><p class="mut">Loading…</p></div>
   <footer>Ref. format F-HR-SHIFT-01 · Rev 01 · KMR HRM &amp; Payroll<br>Standards: IATF 16949 cl. 7.1.2 (People) and 7.2 (Competence – right person on the right shift) · Factories Act 1948 s.54–59 (working hours, overtime)</footer>
 </main>
-<div class="bar" id="bar" hidden><button class="btn o" id="b_undo">Undo</button><button class="btn" id="b_save" disabled>Save</button></div>
+<div class="bar" id="bar" hidden><div class="hint" id="hint"></div><button class="btn" id="b_save" disabled>Save</button></div>
 <script src="/it/apps/qp-core.js"></script>
 <script>
 (function () {
@@ -39,88 +41,120 @@ footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
   const { $, esc, say, call, fmt } = QP;
   const COL = ["#dcfce7", "#fef3c7", "#dbeafe", "#fce7f3", "#e0e7ff", "#ccfbf1", "#ffedd5", "#f3e8ff"];
   const addD = (d, n) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-  const dw = (d) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(d + "T00:00:00Z").getUTCDay()];
-  const S = { day: "", days: 1, pick: "", q: "", dp: "", sel: {}, edit: {}, cur: {}, ck: "" };
-  let L = null, shifts = [], byId = {};
+  const dowN = (d) => new Date(d + "T00:00:00Z").getUTCDay();
+  const DW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const S = { day: "", span: "day", pick: "", q: "", dp: "", only: false, sel: {}, cur: {}, ck: "" };
+  let L = null, shifts = [], byId = {}, today = "";
 
-  const emps = () => (L.employees || []).filter((e) => e.status === "active" && (!S.dp || e.department === S.dp) && (!S.q || (e.name + " " + e.emp_code).toLowerCase().includes(S.q.toLowerCase())))
-    .sort((a, b) => String(a.department || "").localeCompare(String(b.department || "")) || String(a.name).localeCompare(String(b.name)));
-  const dates = () => Array.from({ length: S.days }, (_, i) => addD(S.day, i));
-  const val = (eid, d) => { const k = eid + "|" + d; return k in S.edit ? S.edit[k] : S.cur[k] || ""; };
-  const own = (e) => e.shift_id || "";
-  const eff = (eid, d, e) => val(eid, d) || own(e);
+  const dates = () => { if (S.span === "day") return [S.day]; if (S.span === "week") { const out = []; for (let i = 0; i < 7; i++) { const d = addD(S.day, i); if (dowN(d) !== 0) out.push(d); } return out; } return Array.from({ length: 7 }, (_, i) => addD(S.day, i)); };
+  const spanText = () => { const ds = dates(); return ds.length === 1 ? DW[dowN(ds[0])] + ", " + fmt(ds[0]) : fmt(ds[0]) + " to " + fmt(ds[ds.length - 1]) + " (" + ds.length + " days" + (S.span === "week" ? ", Sundays left out" : "") + ")"; };
+  const planned = (eid, d) => S.cur[eid + "|" + d] || "";
+  const eff = (e, d) => planned(e.id, d) || e.shift_id || "";
   const nm = (sid) => (sid && byId[sid] ? byId[sid].name : "—");
   const col = (sid) => (sid && byId[sid] ? COL[byId[sid].i % COL.length] : "#f1f5f9");
-  const pend = () => Object.keys(S.edit).filter((k) => (S.edit[k] || "") !== (S.cur[k] || ""));
+  const emps = () => (L.employees || []).filter((e) => e.status === "active" && (!S.dp || e.department === S.dp) && (!S.q || (e.name + " " + e.emp_code).toLowerCase().includes(S.q.toLowerCase())) && (!S.only || !planned(e.id, S.day)))
+    .sort((a, b) => String(a.department || "").localeCompare(String(b.department || "")) || String(a.name).localeCompare(String(b.name)));
 
   async function loadRoster() {
-    const key = S.day + "|" + S.days; if (S.ck === key) return;
-    const r = await call("kmr_hrms_roster_get", { p_from: addD(S.day, -7), p_to: addD(S.day, S.days - 1) });
+    const ds = dates(), key = ds[0] + "|" + ds[ds.length - 1]; if (S.ck === key) return;
+    const r = await call("kmr_hrms_roster_get", { p_from: addD(ds[0], -7), p_to: ds[ds.length - 1] });
     S.cur = {}; (r || []).forEach((x) => { S.cur[x.e + "|" + String(x.d).slice(0, 10)] = x.s; }); S.ck = key;
+  }
+
+  async function units() {
+    try {
+      const { data } = await QP.sb.rpc("kmr_plants", { p_slug: QP.slug });
+      const pl = (data || []).filter((x) => x.slug), me = pl.find((x) => x.slug === QP.slug);
+      $("#unitname").textContent = me ? (me.plant_code || me.name) : (QP.ctx.company || "");
+      return pl;
+    } catch (e) { $("#unitname").textContent = QP.ctx.company || ""; return []; }
   }
 
   async function draw() {
     try { await loadRoster(); } catch (e) { $("#app").innerHTML = `<div class="msg">${esc(e.message)}</div>`; return; }
     const E = emps(), ds = dates(), d0 = ds[0], can = QP.canEdit, depts = [...new Set((L.employees || []).map((e) => e.department).filter(Boolean))].sort();
-    const nsel = E.filter((e) => S.sel[e.id]).length, p = pend().length;
+    const all = (L.employees || []).filter((e) => e.status === "active"), nsel = Object.keys(S.sel).filter((k) => S.sel[k]).length;
     $("#app").innerHTML = `
-      <div class="card">
-        <div class="g3"><button class="btn o" id="d_prev">◀</button><input type="date" id="d_day" value="${esc(S.day)}"><button class="btn o" id="d_next">▶</button></div>
-        <div class="g2" style="margin-top:8px"><div><span class="lbl">Plan for</span><select id="d_days">${[[1, "This day only"], [6, "6 days (Mon–Sat)"], [7, "7 days"]].map(([v, t]) => `<option value="${v}"${+v === S.days ? " selected" : ""}>${t}</option>`).join("")}</select></div>
-        <div><span class="lbl">Day</span><div style="padding:10px 2px;font-weight:800">${dw(d0)}${S.days > 1 ? " → " + dw(ds[ds.length - 1]).slice(0, 3) + " " + fmt(ds[ds.length - 1]) : ""}</div></div></div>
-        <div class="sum" style="margin-top:8px">${shifts.map((s) => `<span style="background:${col(s.id)}">${esc(s.name)}: ${E.filter((e) => eff(e.id, d0, e) === s.id).length}</span>`).join("")}<span style="background:#f1f5f9">No shift: ${E.filter((e) => !eff(e.id, d0, e)).length}</span></div>
+      ${S.units.length > 1 ? `<div class="card"><p class="step">Unit</p><div class="units">${S.units.map((u) => `<a class="unit${u.slug === QP.slug ? " on" : ""}" href="?co=${encodeURIComponent(u.slug)}">${esc(u.plant_code || u.name)}</a>`).join("")}</div></div>` : ""}
+      <div class="card"><p class="step">1 · Day</p>
+        <div class="days"><button class="btn o" id="d_prev" aria-label="Previous day">◀</button><input type="date" id="d_day" value="${esc(S.day)}"><button class="btn o" id="d_next" aria-label="Next day">▶</button></div>
+        <div class="quick"><button data-q="today"${S.day === today ? ' class="on"' : ""}>Today</button><button data-q="tom"${S.day === addD(today, 1) ? ' class="on"' : ""}>Tomorrow</button></div>
+        <div class="quick"><button data-sp="day"${S.span === "day" ? ' class="on"' : ""}>This day only</button><button data-sp="week"${S.span === "week" ? ' class="on"' : ""}>6 days (no Sunday)</button><button data-sp="7"${S.span === "7" ? ' class="on"' : ""}>7 days</button></div>
+        <div class="mut" style="margin-top:8px;font-weight:700">${esc(spanText())}</div>
+        <div class="sum">${shifts.map((s) => `<span style="background:${col(s.id)}">${esc(s.name)}: ${all.filter((e) => eff(e, d0) === s.id).length}</span>`).join("")}<span style="background:#f1f5f9">No shift: ${all.filter((e) => !eff(e, d0)).length}</span></div>
       </div>
-      ${can ? `<div class="card">
-        <span class="lbl">1. Tap a shift</span>
-        <div class="chips">${shifts.map((s) => `<button class="chip${S.pick === s.id ? " on" : ""}" data-pk="${esc(s.id)}" style="background:${col(s.id)}">${esc(s.name)}<br><small style="font-weight:600">${esc(s.start_time || "")}–${esc(s.end_time || "")}</small></button>`).join("")}<button class="chip${S.pick === "-" ? " on" : ""}" data-pk="-">Own shift</button></div>
-        <span class="lbl">2. Tick the people below (${nsel} ticked) &nbsp;3. Press</span>
-        <div class="g2"><button class="btn" id="a_set"${S.pick && nsel ? "" : " disabled"}>Set ${nsel || ""} to ${S.pick === "-" ? "own shift" : esc(nm(S.pick))}</button><button class="btn o" id="a_copy">Copy last week's ${S.days > 1 ? "days" : dw(d0)}</button></div>
-      </div>` : `<div class="msg">Only editors can change the shift plan. You can view it.</div>`}
-      <div class="card" style="padding:8px">
-        <div class="g2"><input id="f_q" placeholder="Search name or code" value="${esc(S.q)}"><select id="f_dp"><option value="">All departments</option>${depts.map((x) => `<option${x === S.dp ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
+      ${can ? `<div class="card"><p class="step">2 · Shift</p>
+        <div class="chips">${shifts.map((s) => `<button class="chip${S.pick === s.id ? " on" : ""}" data-pk="${esc(s.id)}" style="background:${col(s.id)}">${esc(s.name)}<small>${esc(String(s.start_time || "").slice(0, 5))} – ${esc(String(s.end_time || "").slice(0, 5))}</small></button>`).join("")}<button class="chip${S.pick === "-" ? " on" : ""}" data-pk="-" style="background:#f1f5f9">Own shift<small>clear the plan</small></button></div>
+        <div class="tools"><button id="a_copy">Copy last week</button><button id="a_clear"${nsel ? "" : " disabled"}>Untick all (${nsel})</button></div></div>` : `<div class="msg">You can view the shift plan. Only editors can change it.</div>`}
+      <div class="card" style="padding:10px"><p class="step">${can ? "3 · Tap the people" : "People"}</p>
+        <input id="f_q" placeholder="Search name or code" value="${esc(S.q)}">
+        <div class="quick"><select id="f_dp"><option value="">All departments</option>${depts.map((x) => `<option${x === S.dp ? " selected" : ""}>${esc(x)}</option>`).join("")}</select><button id="f_only"${S.only ? ' class="on"' : ""} style="flex:0 0 auto;padding:9px 12px">Not planned</button></div>
+        ${can ? `<div class="quick"><button id="s_all">Tick all shown (${E.length})</button></div>` : ""}
       </div>
-      <div class="list">
-        <div class="lh"><span>Sl no</span><span>${can ? `<input type="checkbox" id="s_all" title="Tick all shown"${E.length && nsel === E.length ? " checked" : ""}>` : ""}</span><span>Name · code · department</span><span style="text-align:center">Shift ${S.days > 1 ? "(" + d0.slice(8) + ")" : ""}</span></div>
-        ${E.map((e, i) => { const v = eff(e.id, d0, e), chg = ds.some((d) => (e.id + "|" + d) in S.edit && (S.edit[e.id + "|" + d] || "") !== (S.cur[e.id + "|" + d] || ""));
-          return `<label class="it${chg ? " ch" : ""}"><span class="mut" style="text-align:right">${i + 1}</span><span>${can ? `<input type="checkbox" data-s="${esc(e.id)}"${S.sel[e.id] ? " checked" : ""}>` : ""}</span>
-          <span class="nm"><b>${esc(e.name)}</b><small>${esc(e.emp_code)}${e.department ? " · " + esc(e.department) : ""}${val(e.id, d0) ? "" : " · own shift"}</small></span>
-          <span class="sh" style="background:${col(v)}">${esc(nm(v))}</span></label>`; }).join("") || `<p class="mut" style="padding:12px">No employee matches.</p>`}
+      <div>
+        <div class="lh"><span style="text-align:center">Sl no</span><span>Name · code · department</span><span style="text-align:center">Shift ${ds.length > 1 ? d0.slice(8) + "-" + d0.slice(5, 7) : ""}</span></div>
+        ${E.map((e, i) => { const v = eff(e, d0);
+          return `<div class="it${S.sel[e.id] ? " sel" : ""}" data-e="${esc(e.id)}"><span class="no">${S.sel[e.id] ? "✓" : i + 1}</span>
+          <span class="nm"><b>${esc(e.name)}</b><small>${esc(e.emp_code)}${e.department ? " · " + esc(e.department) : ""}${planned(e.id, d0) ? "" : " · own shift"}</small></span>
+          <span class="sh" style="background:${col(v)}">${esc(nm(v))}</span></div>`; }).join("") || `<p class="mut" style="padding:12px">No employee matches.</p>`}
       </div>`;
-    $("#bar").hidden = !can; $("#b_save").disabled = !p; $("#b_save").textContent = p ? `Save (${p} change${p > 1 ? "s" : ""})` : "Save"; $("#b_undo").disabled = !p;
-    const move = (d, n) => { if (pend().length && !confirm(`You have ${pend().length} unsaved change(s). Leave them?`)) return; S.edit = {}; S.day = d; if (n) S.days = n; draw(); };
+    bar();
+    const move = (d) => { S.day = d; S.sel = {}; draw(); };
     $("#d_prev").onclick = () => move(addD(S.day, -1)); $("#d_next").onclick = () => move(addD(S.day, 1));
     $("#d_day").onchange = () => { const v = $("#d_day").value; if (v) move(v); };
-    $("#d_days").onchange = () => move(S.day, +$("#d_days").value);
+    document.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => move(b.dataset.q === "today" ? today : addD(today, 1))));
+    document.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => { S.span = b.dataset.sp; draw(); }));
     let tq; $("#f_q").oninput = () => { clearTimeout(tq); tq = setTimeout(() => { S.q = $("#f_q").value; draw().then(() => { const q = $("#f_q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 350); };
     $("#f_dp").onchange = () => { S.dp = $("#f_dp").value; draw(); };
+    $("#f_only").onclick = () => { S.only = !S.only; draw(); };
     if (!can) return;
     document.querySelectorAll("[data-pk]").forEach((b) => (b.onclick = () => { S.pick = b.dataset.pk; draw(); }));
-    document.querySelectorAll("[data-s]").forEach((c) => (c.onchange = () => { S.sel[c.dataset.s] = c.checked; draw(); }));
-    $("#s_all").onchange = (ev) => { E.forEach((e) => { S.sel[e.id] = ev.target.checked; }); draw(); };
-    $("#a_set").onclick = () => { const sid = S.pick === "-" ? "" : S.pick; E.filter((e) => S.sel[e.id]).forEach((e) => ds.forEach((d) => { S.edit[e.id + "|" + d] = sid; })); S.sel = {}; draw(); };
-    $("#a_copy").onclick = () => { let n = 0; E.forEach((e) => ds.forEach((d) => { const v = S.cur[e.id + "|" + addD(d, -7)]; if (v !== undefined) { S.edit[e.id + "|" + d] = v; n++; } }));
-      say(n ? `Copied ${n} day(s) from last week. Check, then press Save.` : "Nothing saved for last week to copy.", !!n); draw(); };
+    document.querySelectorAll("[data-e]").forEach((r) => (r.onclick = () => { S.sel[r.dataset.e] = !S.sel[r.dataset.e]; r.classList.toggle("sel", !!S.sel[r.dataset.e]); r.querySelector(".no").textContent = S.sel[r.dataset.e] ? "✓" : [...r.parentNode.querySelectorAll("[data-e]")].indexOf(r) + 1; bar(); const c = $("#a_clear"); if (c) { const n = Object.keys(S.sel).filter((k) => S.sel[k]).length; c.textContent = "Untick all (" + n + ")"; c.disabled = !n; } }));
+    $("#s_all").onclick = () => { E.forEach((e) => { S.sel[e.id] = true; }); draw(); };
+    $("#a_clear").onclick = () => { S.sel = {}; draw(); };
+    $("#a_copy").onclick = copyWeek;
+  }
+
+  function bar() {
+    const can = QP.canEdit, n = Object.keys(S.sel).filter((k) => S.sel[k]).length, b = $("#b_save");
+    $("#bar").hidden = !can; if (!can) return;
+    const what = S.pick === "-" ? "their own shift" : S.pick ? nm(S.pick) : "";
+    b.disabled = !(n && S.pick);
+    b.textContent = n && S.pick ? `Save: ${n} ${n > 1 ? "people" : "person"} → ${what}` : "Save";
+    $("#hint").textContent = !S.pick ? "Step 2: tap a shift" : !n ? "Step 3: tap the people" : spanText();
   }
 
   async function save() {
-    const rows = pend().map((k) => { const [employee_id, work_date] = k.split("|"); return { employee_id, work_date, shift_id: S.edit[k] || null }; });
-    if (!rows.length) return;
+    const ids = Object.keys(S.sel).filter((k) => S.sel[k]), sid = S.pick === "-" ? null : S.pick, ds = dates();
+    if (!ids.length || !S.pick) return;
+    const rows = []; ids.forEach((e) => ds.forEach((d) => rows.push({ employee_id: e, work_date: d, shift_id: sid })));
     const b = $("#b_save"); b.disabled = true; b.textContent = "Saving…";
-    try { const r = await call("kmr_hrms_roster_save", { p: { rows } }); S.edit = {}; S.ck = "";
-      say(`Saved ${rows.length} change(s).` + (r && r.locked ? ` ${r.locked} day(s) are in a finalised payroll month and were not changed.` : ""), true); draw();
-    } catch (e) { say(e.message); b.disabled = false; b.textContent = "Save"; }
+    try {
+      const r = await call("kmr_hrms_roster_save", { p: { rows } });
+      S.sel = {}; S.ck = "";
+      say(`Saved: ${ids.length} ${ids.length > 1 ? "people" : "person"} on ${sid ? nm(sid) : "their own shift"} for ${ds.length} day(s).` + (r && r.locked ? ` ${r.locked} day(s) are in a finalised payroll month and were not changed.` : ""), true);
+      window.scrollTo(0, 0); draw();
+    } catch (e) { say(e.message); bar(); }
+  }
+
+  async function copyWeek() {
+    const ds = dates(), rows = [];
+    emps().forEach((e) => ds.forEach((d) => { const v = S.cur[e.id + "|" + addD(d, -7)]; if (v && v !== S.cur[e.id + "|" + d]) rows.push({ employee_id: e.id, work_date: d, shift_id: v }); }));
+    if (!rows.length) return say("Nothing to copy: last week has no saved plan for these people, or it is the same.");
+    if (!confirm(`Copy last week's plan to ${spanText()} for ${new Set(rows.map((r) => r.employee_id)).size} people?`)) return;
+    try { const r = await call("kmr_hrms_roster_save", { p: { rows } }); S.ck = ""; say(`Copied ${r.saved || rows.length} day(s) from last week.`, true); draw(); } catch (e) { say(e.message); }
   }
 
   (async () => {
     try {
       if (!(await QP.init("hrms"))) return;
       $("#full").href = "/it/hrm.html?co=" + encodeURIComponent(QP.slug) + "#go=ros";
-      L = await call("kmr_hrms_load", {});
+      const [ld, pl] = await Promise.all([call("kmr_hrms_load", {}), units()]);
+      L = ld; S.units = pl;
       shifts = (L.shifts || []).filter((x) => x.active !== false); shifts.forEach((x, i) => { byId[x.id] = Object.assign({ i }, x); });
       if (!shifts.length) { $("#app").innerHTML = `<div class="msg">No shifts yet. Add the shifts in HRM → Setup first.</div>`; return; }
-      S.day = L.today || QP.today();
-      $("#b_save").onclick = save; $("#b_undo").onclick = () => { S.edit = {}; draw(); };
-      window.addEventListener("beforeunload", (ev) => { if (pend().length) { ev.preventDefault(); ev.returnValue = ""; } });
+      today = L.today || QP.today(); S.day = today;
+      $("#b_save").onclick = save;
       draw();
     } catch (e) { say(e.message); $("#app").innerHTML = ""; }
   })();

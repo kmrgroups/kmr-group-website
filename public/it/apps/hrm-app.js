@@ -68,7 +68,7 @@
     if (go === "std") { KMRStd.draw($("#std"), "hrms"); return; }
     try {
       await loadAll(); tabsSetup(); await autoHolidays();
-      if (go === "pay" && !money()) { say("Payroll is for editors and administrators."); return; }
+      if (go === "pay" && !money()) { say("Salary and payroll are shown only to the people allowed by the developer."); return; }
       ({ dash: drawDash, emp: drawEmp, inact: drawInact, att: drawAtt, ros: drawRos, hrs: drawHrs, rev: drawRev, pres: drawPres, dev: drawDev, leave: drawLeave, pay: drawPay, setup: drawSetup })[go]();
     } catch (e) { say(e.message); }
   }
@@ -130,10 +130,10 @@
   const inSvc = (e, d) => (!e.doj || String(e.doj).slice(0, 10) <= d) && (e.status !== "left" ? (!e.dol || String(e.dol).slice(0, 10) >= d) : !!(e.dol && String(e.dol).slice(0, 10) >= d));
   async function dashLoad(force) {
     const y = S.dm.slice(0, 4); if (!force && S.dc && S.dc.year === y) return;
-    const rows = [];
-    for (const [a, b] of [["01-01", "03-31"], ["04-01", "06-30"], ["07-01", "09-30"], ["10-01", "12-31"]]) { const A = holFix(await call("kmr_hrms_att_get", { p_from: y + "-" + a, p_to: y + "-" + b })); (A.attendance || []).forEach((r) => rows.push(r)); }
-    const idx = {}, months = {}; rows.forEach((r) => { (idx[r.employee_id] = idx[r.employee_id] || []).push(r); months[String(r.work_date).slice(0, 7)] = 1; });
-    S.dc = { year: y, idx, months };
+    const [raw, kpi] = await Promise.all([call("kmr_hrms_att_lite", { p_from: y + "-01-01", p_to: y + "-12-31" }), money() ? call("kmr_hrms_kpi", { p_year: +y }).catch(() => null) : Promise.resolve(null)]);
+    const A = holFix({ attendance: (raw || []).map((a) => ({ employee_id: a[0], work_date: String(a[1]).slice(0, 10), status: a[2], ot_min: a[3], late_min: a[4], leave_code: a[5], worked_min: a[6], in_at: a[7], remarks: a[8], out_at: a[9] })) });
+    const idx = {}, months = {}; A.attendance.forEach((r) => { (idx[r.employee_id] = idx[r.employee_id] || []).push(r); months[String(r.work_date).slice(0, 7)] = 1; });
+    S.dc = { year: y, idx, months, kpi };
   }
   function dashStats(per, pick) {
     const L = S.load, { from, to } = C.monthRange(per), prev = C.addDays(from, -1), cost = money();
@@ -159,6 +159,33 @@
       return `<g data-m="${i + 1}" style="cursor:pointer"><rect x="${x}" y="${pt - 4}" width="${bw * 0.72}" height="${H - pt - pb + 4}" fill="transparent"/>${v == null ? "" : `<rect x="${x}" y="${y}" width="${bw * 0.72}" height="${Math.max(h, 1)}" rx="3" style="fill:${color};opacity:${i + 1 === cur ? 1 : 0.45}"/><text x="${x + bw * 0.36}" y="${y - 3}" font-size="12" font-weight="600" text-anchor="middle" style="fill:var(--ink)">${f(v)}</text>`}<text x="${x + bw * 0.36}" y="${H - 8}" font-size="12" text-anchor="middle" style="fill:var(--mut);font-weight:${i + 1 === cur ? 700 : 400}">${MON[i].slice(0, 3)}</text></g>`;
     }).join("")}</svg></div>`;
   }
+  /* payroll and HR cost KPIs of every month: from the payroll when one is made, otherwise estimated from attendance and the salary master */
+  function payKpis(yr, y) {
+    const K = (S.dc && S.dc.kpi) || {}, runs = {}; (K.runs || []).forEach((r) => { runs[r.period] = r; });
+    return yr.map((x) => {
+      const per = x.per, r = runs[per], man = (K.sales_manual || {})[per], erp = (K.sales_erp || {})[per];
+      const sales = man != null ? +man : erp != null ? +erp : null, cost = r ? +r.gross + +r.er : x.has ? x.cost : null, ot = r ? +r.ot : x.has ? x.otCost : null;
+      const avgHead = (x.start + x.head) / 2, pc = (a, b) => (a != null && b ? (a / b) * 100 : null);
+      return { per, x, run: r, src: r ? (r.status === "final" ? "Payroll (final)" : "Payroll (draft)") : x.has ? "Estimate" : "", sales, salesSrc: man != null ? "typed" : erp != null ? "Sales Flow" : "", cost, ot, net: r ? +r.net : null, er: r ? +r.er : null,
+        costPct: pc(cost, sales), otPct: pc(ot, cost), otSales: pc(ot, sales), perHead: sales != null && x.head ? sales / x.head : null, costHead: cost != null && x.head ? cost / x.head : null, attr: x.attr, avgHead };
+    });
+  }
+  function payKpiBlock(P, cur, y) {
+    const m = P[cur - 1], pc = (v) => (v == null ? "—" : v.toFixed(1) + "%"), rr = (v) => (v == null ? "—" : "₹ " + rs0(v)), k = (t, v, c, tip) => `<div class="kpi" style="--c:${c || "var(--b1)"}"${tip ? ` title="${esc(tip)}"` : ""}><b>${v}</b><span>${t}</span></div>`;
+    const sum = (f) => P.slice(0, cur).reduce((a, p) => a + (f(p) || 0), 0), ySales = sum((p) => p.sales), yCost = sum((p) => p.cost), yOt = sum((p) => p.ot);
+    const yLeft = P.slice(0, cur).reduce((a, p) => a + p.x.left, 0), hs = P.slice(0, cur).filter((p) => p.x.head), yHead = hs.length ? hs.reduce((a, p) => a + p.x.head, 0) / hs.length : 0;
+    const canSales = ed();
+    return `<h3 style="margin:16px 0 6px">Payroll &amp; HR cost KPIs · ${perName(m.per)} <span class="mut" style="font-weight:400;font-size:12px">(${esc(m.src || "no data")}; sales: ${esc(m.salesSrc || "not entered")})</span></h3>
+      <div class="kpis">${k("Sales value", rr(m.sales), "#2563eb", "From Sales Flow (ERP invoices), or typed by hand below")}${k("Employee cost", rr(m.cost), "var(--b1)", "Gross pay + employer PF and ESI")}${k("Employee cost % of sales", pc(m.costPct), m.costPct != null && m.costPct > 15 ? "var(--r)" : "var(--g)")}
+        ${k("OT (overtime) cost", rr(m.ot), "#7c3aed", "Overtime (+ travel & conveyance in the Excel method)")}${k("OT cost % of employee cost", pc(m.otPct), m.otPct != null && m.otPct > 8 ? "var(--r)" : "var(--g)")}${k("OT cost % of sales", pc(m.otSales), "#7c3aed")}
+        ${k("Sales per employee", rr(m.perHead), "#2563eb")}${k("Cost per employee", rr(m.costHead), "var(--b1)")}${k("Net pay", rr(m.net), "var(--b1)", "Only when a payroll is made for the month")}${k("Employer PF + ESI", rr(m.er), "var(--b1)")}
+        ${k("Manpower turnover (attrition) %", pc(m.attr), "var(--r)", "Leavers ÷ average headcount of the month")}${k("Turnover % year to date", yHead ? pc((yLeft / yHead) * 100) : "—", "var(--r)")}</div>
+      <div class="note">Year to date ${y}: sales ₹ ${rs0(ySales)} · employee cost ₹ ${rs0(yCost)} (${ySales ? ((yCost / ySales) * 100).toFixed(1) + "% of sales" : "no sales value"}) · OT cost ₹ ${rs0(yOt)} (${yCost ? ((yOt / yCost) * 100).toFixed(1) : "0.0"}% of employee cost) · leavers ${yLeft} on an average headcount of ${yHead.toFixed(0)}.</div>
+      <div class="twrap" style="max-height:420px"><table style="min-width:0"><thead><tr><th>Sl no</th><th>Month</th><th class="num">Sales value ₹</th><th class="num">Headcount</th><th class="num">Employee cost ₹</th><th class="num">Cost % of sales</th><th class="num">OT cost ₹</th><th class="num">OT % of cost</th><th class="num">Net pay ₹</th><th class="num">Sales per employee ₹</th><th class="num">Leavers</th><th class="num">Turnover %</th><th>Cost from</th></tr></thead>
+      <tbody>${P.map((p, i) => `<tr${i === cur - 1 ? ' class="cur"' : ""}><td class="num">${i + 1}</td><td>${MON[i]}</td><td class="num">${canSales ? `<input type="number" min="0" step="1" data-sales="${p.per}" value="${p.sales == null ? "" : Math.round(p.sales)}" placeholder="type" title="${p.salesSrc === "Sales Flow" ? "From Sales Flow; type a value to replace it" : "Type the sales value of the month"}" style="width:120px;text-align:right;padding:4px">` : p.sales == null ? "—" : rs0(p.sales)}</td>
+        <td class="num">${p.x.head || "—"}</td><td class="num">${p.cost == null ? "—" : rs0(p.cost)}</td><td class="num">${pc(p.costPct)}</td><td class="num">${p.ot == null ? "—" : rs0(p.ot)}</td><td class="num">${pc(p.otPct)}</td><td class="num">${p.net == null ? "—" : rs0(p.net)}</td><td class="num">${p.perHead == null ? "—" : rs0(p.perHead)}</td><td class="num">${p.x.left}</td><td class="num">${pc(p.attr)}</td><td>${esc(p.src)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="note">Sales value comes from the Sales Flow app (ERP invoices: rate × quantity). Where a month has none, type it in the table; a typed value replaces the Sales Flow value (clear it to go back). Employee cost is taken from the payroll when one is made for the month, otherwise estimated from attendance and each person's salary.</div>`;
+  }
   function dashPaint() {
     const L = S.load, el = $("#dmain"), per = S.dm, y = +per.slice(0, 4), cur = +per.slice(5, 7), cost = money(), dd = S.dd || "", de = S.de || "";
     const pick = (e) => (!dd || e.department === dd) && (!de || e.id === de), depts = [...new Set(L.employees.map((e) => e.department).filter(Boolean))].sort();
@@ -179,14 +206,20 @@
         ${de || dd ? '<button class="btn o s" id="dclr">Show everyone</button>' : ""}</div>
       <div class="note" style="margin:10px 0 6px"><b>${emp ? esc(emp.name) + " · " + esc(emp.emp_code) : dd ? esc(dd) : "All employees"}</b> — ${perName(per)}${m.has ? "" : ' · <span style="color:var(--r)">no attendance recorded for this month yet (Attendance tab → Work out, or import)</span>'}</div>
       <div class="kpis">${emp ? "" : k("Headcount (month end)", m.head) + k("Joined", m.join, "#2563eb") + k("Left", m.left, "var(--r)") + k("Attrition", pc(m.attr), "var(--r)")}${k("Attendance", pc(m.pct), "var(--g)")}${k("Absent days", m.has ? Math.round(m.absent * 10) / 10 : "—", "var(--r)")}${k("Late days", m.has ? m.late : "—", "var(--a)")}${k("OT hours", m.has ? m.otH.toFixed(1) : "—", "#7c3aed")}${cost ? k("Manpower cost ₹", m.has ? rs0(m.cost) : "—", "#0d9488") + k("OT cost ₹", m.has ? rs0(m.otCost) : "—", "#7c3aed") : ""}</div>
+      ${cost && !emp && !dd && S.dc.kpi ? payKpiBlock(payKpis(yr, y), cur, y) : ""}
       ${cost && m.has && m.noPay ? `<div class="note">${m.noPay} employee(s) have no salary set, so their cost shows as 0. <a href="#go=emp">Employees</a></div>` : ""}
       <h3 style="margin:14px 0 6px">${y} · month by month <span class="mut" style="font-weight:400;font-size:12px">(click a bar to open that month)</span></h3>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:12px" id="dch">
         ${dashChart("Attendance %", ser((x) => x.pct), (v) => v.toFixed(0), "var(--g)", cur)}${dashChart("Attrition % (leavers ÷ average headcount)", yr.map((x) => (x.attr == null || (!x.has && !x.left) ? null : x.attr)), (v) => v.toFixed(1), "var(--r)", cur)}
         ${cost ? dashChart("Manpower cost ₹ (pay + employer PF/ESI)", ser((x) => x.cost), lakh, "var(--b1)", cur) + dashChart("OT cost ₹", ser((x) => x.otCost), lakh, "#7c3aed", cur) : ""}
+        ${cost && !emp && !dd && S.dc.kpi ? (() => { const P = payKpis(yr, y); return dashChart("Employee cost % of sales", P.map((p) => p.costPct), (v) => v.toFixed(1), "#dc2626", cur) + dashChart("Sales value ₹", P.map((p) => p.sales), lakh, "#2563eb", cur); })() : ""}
         ${dashChart("OT hours", ser((x) => x.otH), (v) => v.toFixed(0), "var(--a)", cur)}${emp ? "" : dashChart("Headcount", hcs, (v) => v, "#2563eb", cur)}</div>
       <div class="note">${y}: ${emp ? "" : `average headcount ${yHead.toFixed(0)} · leavers ${yLeft} · attrition ${yHead ? ((yLeft / yHead) * 100).toFixed(1) : "0.0"}%`}${cost ? ` · manpower cost ₹ ${rs0(yCost)} · OT cost ₹ ${rs0(yOt)}` : ""} · OT ${yOtH.toFixed(0)} h. Cost is estimated from each person's salary master and the recorded attendance; no payroll run is needed.</div>
       ${emp ? dashDays(emp, per) : m.has && m.list.length ? `<h3 style="margin:14px 0 6px">${perName(per)} · by employee</h3><div class="twrap"><table class="sortable"><thead><tr>${[["name", "Employee", ""], ["present", "Present", "num"], ["hd", "Half", "num"], ["absent", "Absent", "num"], ["late", "Late", "num"], ["pct", "Attend %", "num"], ["otH", "OT h", "num"]].concat(cost ? [["cost", "Cost ₹", "num"], ["otCost", "OT cost ₹", "num"]] : []).map(([key, t, c]) => `<th class="${c}" data-sk="${key}" style="cursor:pointer;white-space:nowrap" title="Click to sort; click again to reverse">${t} ${sk.k === key ? (sk.d > 0 ? "▲" : "▼") : '<span class="mut">↕</span>'}</th>`).join("")}</tr></thead><tbody>${m.list.sort(srt).map((r) => `<tr><td><a href="#" data-pe="${r.e.id}">${esc(r.e.name)}</a><div class="mut">${esc(r.e.emp_code)} · ${esc(r.e.department || "")}</div></td><td class="num">${r.sm.present}</td><td class="num">${r.sm.hd || ""}</td><td class="num">${r.sm.absent + r.sm.missed || ""}</td><td class="num">${r.sm.late_count || ""}</td><td class="num">${r.exp ? Math.min(100, (r.att / r.exp) * 100).toFixed(0) + "%" : "—"}</td><td class="num">${r.otH ? r.otH.toFixed(1) : ""}</td>${cost ? `<td class="num">${rs0(r.cost)}</td><td class="num">${r.otCost ? rs0(r.otCost) : ""}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : ""}`;
+    el.querySelectorAll("[data-sales]").forEach((inp) => (inp.onchange = async () => {
+      const v = inp.value === "" ? null : Math.max(0, +inp.value || 0);
+      try { await call("kmr_hrms_sales_save", { p_period: inp.dataset.sales, p_value: v }); const K = S.dc.kpi; K.sales_manual = Object.assign({}, K.sales_manual); if (v == null) delete K.sales_manual[inp.dataset.sales]; else K.sales_manual[inp.dataset.sales] = v; say("Sales value saved.", true); dashPaint(); } catch (er) { say(er.message); }
+    }));
     const go = () => { S.dm = V("dm") || S.dm; S.dd = V("dd"); S.de = V("de"); return (S.dc && S.dc.year === S.dm.slice(0, 4) ? Promise.resolve() : dashLoad()).then(dashPaint).catch((e) => say(e.message)); };
     ["dm", "dd", "de"].forEach((i) => ($("#" + i).onchange = () => { if (i === "dd") $("#de").value = ""; go(); }));
     $("#dmp").onclick = () => { $("#dm").value = C.addDays(per + "-01", -1).slice(0, 7); go(); };
@@ -203,7 +236,7 @@
   }
   async function drawDash() {
     const el = $("#dash"); if (!S.dm) S.dm = S.load.today.slice(0, 7);
-    await autoWork();
+    autoWork().then((n) => { if (n && hashGo() === "dash") { dashLoad(true).then(dashPaint).catch(() => {}); } });   // in the background: the dashboard does not wait
     el.innerHTML = `<div id="dmain">${hasF("hrms.attendance") ? '<div class="note">Loading…</div>' : ""}</div><details class="card" id="dtod" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Today · ${fmt(S.load.today)} — live attendance and alerts</summary><div id="dtb" style="margin-top:10px"></div></details>`;
     if (hasF("hrms.attendance")) { try { await dashLoad(true); dashPaint(); } catch (e) { say(e.message); } }
     else $("#dtod").open = true;
@@ -235,6 +268,17 @@
      One screen: week (or 2 weeks / month) across, people down; each day cell is a shift drop-down.
      Blank = the person's own shift. Tick people and use "Fill" to set many at once; "Copy previous" repeats the last period.
      Saved days decide the shift used for attendance and for the shift-wise Telegram attendance reports. */
+  /* the mobile shift plan screen: one link and QR code for every unit (supervisors scan the one of their unit) */
+  async function mobLinks() {
+    const el = $("#rs_mob"); if (!el || !QP.slug) return;
+    let pl = S.plants; if (!pl) { try { const { data } = await QP.sb.rpc("kmr_plants", { p_slug: QP.slug }); pl = S.plants = (data || []).filter((x) => x.slug); } catch (e) { pl = S.plants = []; } }
+    if (!pl.length) pl = [{ slug: QP.slug, plant_code: (QP.ctx && QP.ctx.company) || "This unit" }];
+    const url = (x) => location.origin + "/it/hrm-shift.html?co=" + encodeURIComponent(x.slug);
+    const qr = (x) => { try { const q = qrcode(0, "M"); q.addData(url(x)); q.make(); return `<img alt="QR code" width="88" height="88" src="${q.createDataURL(3, 1)}">`; } catch (e) { return ""; } };
+    el.innerHTML = `<b>Mobile shift plan screen — one link per unit</b> (scan the QR code of the unit with the phone camera; same KMR sign-in):
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">${pl.map((x) => `<div style="border:${x.slug === QP.slug ? "2px solid var(--b1)" : "1px solid var(--line)"};border-radius:10px;padding:8px;text-align:center;min-width:130px"><b>${esc(x.plant_code || x.name)}</b><br>${window.qrcode ? qr(x) : ""}<br><a href="${esc(url(x))}" target="_blank">Open</a> · <a href="#" data-cp="${esc(url(x))}">Copy link</a></div>`).join("")}</div>`;
+    el.querySelectorAll("[data-cp]").forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); navigator.clipboard.writeText(a.dataset.cp).then(() => say("Link copied.", true), () => say(a.dataset.cp)); }));
+  }
   async function drawRos() {
     const L = S.load, el = $("#ros"), shifts = (L.shifts || []).filter((x) => x.active !== false);
     const addD = (d, n) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -261,7 +305,7 @@
     const sOpts = (sel) => `<option value="">—</option>` + shifts.map((x) => `<option value="${esc(x.id)}"${x.id === sel ? " selected" : ""}>${esc(x.name)}</option>`).join("");
     const can = ed();
     el.innerHTML = `<div class="note"><b>Shift plan.</b> Choose the shift each person works on each day. <b>—</b> = his own shift (set on the Employees screen). Tick people on the left and use <b>Fill</b> to set many cells at once, then press <b>Save</b>. The saved plan decides the shift used for attendance and for the first / second shift attendance reports on Telegram.
-        <br><b>On a mobile phone:</b> <a href="${esc(location.origin + "/it/hrm-shift.html?co=" + encodeURIComponent(QP.slug || ""))}" target="_blank">open the mobile shift plan screen</a> <span id="rs_qr" style="vertical-align:middle;display:inline-block"></span> (scan with the phone camera; the same KMR sign-in).
+        <div id="rs_mob" style="margin:8px 0"></div>
         <br>Shifts: ${shifts.map((x) => `<span style="background:${colOf(x.id)};padding:1px 7px;border-radius:6px;font-weight:700">${esc(shiftFull(x.name))}</span> ${esc(x.start_time || "")}–${esc(x.end_time || "")}`).join(" &nbsp; ")}</div>
       <div class="row">
         <button class="btn o s" id="rs_prev">◀ Previous</button>
@@ -286,7 +330,7 @@
         ${dates.map((d) => { const v = val(e.id, d), ch = (R.edit[e.id + "|" + d] ?? null) !== null && (R.edit[e.id + "|" + d] || "") !== (cur[e.id + "|" + d] || "");
           return `<td style="padding:2px;background:${colOf(v)}${ch ? ";outline:2px solid #f59e0b" : ""}">${can ? `<select data-rc="${esc(e.id)}|${d}" style="width:100%;min-width:58px;padding:2px;background:transparent;border:0;font-weight:700">${sOpts(v)}</select>` : `<b>${esc(v && byId[v] ? byId[v].name : "—")}</b>`}</td>`; }).join("")}</tr>`).join("") || `<tr><td colspan="${6 + R.days}" class="mut">No employee matches.</td></tr>`}</tbody>
       <tfoot>${shifts.map((x) => `<tr><td></td>${can ? "<td></td>" : ""}<td colspan="4" style="text-align:right;font-weight:700;background:${colOf(x.id)}">People on ${esc(x.name)}</td>${dates.map((d) => `<td class="num" style="text-align:center;font-weight:700">${emps.filter((e) => val(e.id, d) === x.id).length || ""}</td>`).join("")}</tr>`).join("")}</tfoot></table></div>`;
-    try { if (window.qrcode && QP.slug) { const q = qrcode(0, "M"); q.addData(location.origin + "/it/hrm-shift.html?co=" + encodeURIComponent(QP.slug)); q.make(); $("#rs_qr").innerHTML = `<img alt="QR code of the mobile shift plan" width="72" height="72" src="${q.createDataURL(3, 1)}">`; } } catch (e) { /* the link still works */ }
+    mobLinks();
     const keep = () => { R.q = V("rs_q"); R.dp = V("rs_dp"); R.pat = V("rs_pat"); };
     const move = (from, days) => { if (pend && !confirm(`You have ${pend} unsaved change(s). Leave them and move to other dates?`)) return drawRos(); R.edit = {}; R.from = from; R.days = days; drawRos(); };
     $("#rs_prev").onclick = () => move(addD(R.from, -R.days), R.days);
@@ -519,6 +563,12 @@
             { id: "otc", name: "Overtime cost", value: m.has ? m.otCost : null, unit: "₹", prev: pickp(pm, (x) => x.otCost), trend: ser((x) => x.otCost), std: [["ISO", "8.1"], ["ISO", "9.1.3"]], why: "The overtime earnings line of the payroll." },
             { id: "otp", name: "Overtime cost % of manpower cost", value: m.has ? otPct(m) : null, unit: "%", target: 8, tol: 25, dir: "low", prev: pickp(pm, otPct), trend: ser(otPct), std: [["ISO", "8.1"], ["ISO", "9.1.3"]], why: "Overtime cost divided by manpower cost." },
             { id: "cph", name: "Cost per employee", value: m.has ? cph(m) : null, unit: "₹", prev: pickp(pm, cph), trend: ser(cph), std: [["ISO", "9.1.3"]], why: "Manpower cost divided by headcount." });
+          if (S.dc && S.dc.kpi) {
+            const P = payKpis(yr, y), pm2 = cur > 1 ? P[cur - 2] : null, mp = P[cur - 1];
+            kpis.push({ id: "cps", name: "Employee cost % of sales", value: mp.costPct, unit: "%", target: 15, tol: 10, dir: "low", prev: pm2 ? pm2.costPct : null, trend: P.map((p) => p.costPct), std: [["ISO", "9.1.3"], ["ISO", "9.3.2"]], why: "Employee cost (from the payroll, or estimated) divided by the month's sales value (Sales Flow invoices, or typed on the Dashboard)." },
+              { id: "sph", name: "Sales per employee", value: mp.perHead, unit: "₹", prev: pm2 ? pm2.perHead : null, trend: P.map((p) => p.perHead), std: [["ISO", "9.1.3"]], why: "Sales value divided by the month-end headcount." },
+              { id: "ots", name: "Overtime cost % of sales", value: mp.otSales, unit: "%", target: 1.5, tol: 25, dir: "low", prev: pm2 ? pm2.otSales : null, trend: P.map((p) => p.otSales), std: [["ISO", "8.1"], ["ISO", "9.1.3"]], why: "Overtime cost divided by sales value." });
+          }
         }
         const charts = [
           { title: "Attendance % - month by month", kind: "line", kpi: "att", labels: lab, series: [{ name: "Attendance %", values: ser((x) => x.pct) }], note: "Target 95%. Months without attendance records are left blank." },
@@ -928,6 +978,30 @@
   }
 
   /* ================= setup ================= */
+  /* who can see salary and money data: only the developer changes the list; every change is kept in the log */
+  async function moneyAccess() {
+    const el = $("#s_money"); if (!el) return;
+    let g; try { g = await call("kmr_hrms_money_access_get"); } catch (e) { el.innerHTML = ""; return; }
+    if (!g || !g.money) { el.innerHTML = ""; return; }
+    const dev = !!g.developer, users = g.users || [], log = g.log || [];
+    el.innerHTML = `<h3 style="margin:22px 0 6px">Who can see salary and money data</h3>
+      <div class="note">Salary, bank and statutory numbers, payroll, payslips and cost KPIs are shown only to the developer and the people below (they also need HRM access in this unit). ${dev ? "Only the developer login can add or remove people." : "Only the developer can change this list."}</div>
+      <div class="twrap" style="max-height:260px"><table style="min-width:0"><thead><tr><th>Sl no</th><th>E-mail (login)</th><th>Added by</th><th>Added on</th>${dev ? "<th></th>" : ""}</tr></thead><tbody>
+        <tr><td class="num">1</td><td><b>Developer (KMR)</b></td><td>—</td><td>—</td>${dev ? "<td></td>" : ""}</tr>
+        ${users.map((u, i) => `<tr><td class="num">${i + 2}</td><td>${esc(u.email)}</td><td>${esc(u.added_by || "")}</td><td>${fmt(String(u.added_at).slice(0, 10))}</td>${dev ? `<td><button class="btn r s" data-mrm="${esc(u.email)}">Remove</button></td>` : ""}</tr>`).join("")}</tbody></table></div>
+      ${dev ? `<div class="row" style="margin-top:8px"><input id="m_em" type="email" placeholder="name@company.com" style="max-width:280px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="m_all" checked style="width:auto"> for all units of this company</label><button class="btn s" id="m_add">Add</button></div>
+        ${log.length ? `<details class="opt"><summary>Change log (${log.length})</summary><div class="twrap" style="max-height:260px"><table style="min-width:0"><thead><tr><th>Sl no</th><th>Date and time</th><th>E-mail</th><th>Change</th><th>By</th></tr></thead><tbody>${log.map((l, i) => `<tr><td class="num">${i + 1}</td><td>${esc(new Date(l.at).toLocaleString("en-IN"))}</td><td>${esc(l.email)}</td><td>${esc(l.action)}</td><td>${esc(l.by_email || "")}</td></tr>`).join("")}</tbody></table></div></details>` : ""}` : ""}`;
+    if (!dev) return;
+    $("#m_add").onclick = async () => {
+      try { const r = await call("kmr_hrms_money_access_save", { p_email: V("m_em"), p_action: "add", p_all_units: V("m_all") }); say(`Added for ${r.units} unit(s).`, true); moneyAccess(); } catch (e) { say(e.message); }
+    };
+    el.querySelectorAll("[data-mrm]").forEach((b) => (b.onclick = async () => {
+      const em = b.dataset.mrm;
+      if (!confirm(`Remove ${em}? This person will no longer see salary and money data.`)) return;
+      if (!confirm(`Second confirmation: really remove ${em}${V("m_all") ? " from all units of this company" : ""}? The change is logged.`)) return;
+      try { const r = await call("kmr_hrms_money_access_save", { p_email: em, p_action: "remove", p_all_units: V("m_all") }); say(`Removed from ${r.units} unit(s).`, true); moneyAccess(); } catch (e) { say(e.message); }
+    }));
+  }
   function drawSetup() {
     const L = S.load, c = cfg(), el = $("#setup"), hy = S.holYear || +L.today.slice(0, 4), hrows = L.holidays.filter((h) => String(h.hdate).slice(0, 4) === String(hy));
     const sw = (id, label, on) => `<label style="display:flex;gap:8px;align-items:center;font-weight:600"><span class="sw"><input type="checkbox" id="${id}"${on ? " checked" : ""}><i></i></span> ${label}</label>`;
@@ -940,9 +1014,9 @@
       <div class="note">“By the shift” follows the attendance-machine software: arriving after the shift start plus its grace, or leaving before the shift end, makes the day a half day. Each shift’s grace is set in the Shifts table below.</div>
       <h4 style="margin:14px 0 4px">What is deducted from pay</h4><div class="note">One switch for the whole company. When a switch is off, nobody pays it, whatever is set on the employee. When it is on, it applies to the employees who have it ticked (Employees tab: the PF column).</div>
       <div class="row">${sw("s_pfe", "Provident fund (PF)", c.pf_enabled !== false)}${sw("s_esie2", "ESI", c.esi_enabled !== false)}${sw("s_pte", "Professional tax", c.pt_enabled !== false)}${sw("s_rnd", "Pay whole rupees (round the net pay)", !!c.round_net)}</div>
-      <h4 style="margin:14px 0 4px">Salary method</h4><div class="frm"><div><label class="lbl" for="s_pm">How the salary is worked out</label><select id="s_pm">${opts([["standard", "KMR standard (basic + allowances, PF on basic)"], ["excel", "As per the Esbee salary sheet (Excel)"], ["statutory", "Esbee sheet corrected to the statutory rules"]], c.pay_method || "standard")}</select></div>
+      ${money() ? `      <h4 style="margin:14px 0 4px">Salary method</h4><div class="frm"><div><label class="lbl" for="s_pm">How the salary is worked out</label><select id="s_pm">${opts([["standard", "KMR standard (basic + allowances, PF on basic)"], ["excel", "As per the Esbee salary sheet (Excel)"], ["statutory", "Esbee sheet corrected to the statutory rules"]], c.pay_method || "standard")}</select></div>
         ${n("s_otc", "Excel method: overtime paid as overtime up to (hours a month)", c.ot_cap_hours ?? 25, 1)}${n("s_pfs", "PF 12 % on wages up to ₹ (voluntary PF above)", c.pf_sheet_cap ?? 25000, 1)}${n("s_ptf", "Professional tax from monthly wages ₹", c.pt_from ?? 25000, 1)}${n("s_pta", "Professional tax amount ₹", c.pt_amount ?? 200, 1)}${n("s_mw", "Minimum wage ₹ a month (Basic + DA) - warning", c.min_wage ?? 25714.07)}${n("s_otl", "Overtime limit (hours a month) - warning", c.ot_month_limit ?? 48, 1)}</div>
-      <div class="note"><b>Excel</b> works out pay exactly like the Esbee “Wages &amp; Salary” workbook: overtime above the hour limit is paid as travel &amp; conveyance, ESI and PT on salary only. <b>Corrected</b> pays all overtime as overtime at least twice the ordinary rate (Factories Act s.59), takes ESI on overtime and bonus (ESI Act s.2(22)) and PT on the whole month’s wages, and warns about minimum wage and overtime hours. Switch between them on the Payroll screen; the salary heads (conveyance, performance incentive, bonus, overtime rate, production bonus, advance) are on each employee.</div>
+      <div class="note"><b>Excel</b> works out pay exactly like the Esbee “Wages &amp; Salary” workbook: overtime above the hour limit is paid as travel &amp; conveyance, ESI and PT on salary only. <b>Corrected</b> pays all overtime as overtime at least twice the ordinary rate (Factories Act s.59), takes ESI on overtime and bonus (ESI Act s.2(22)) and PT on the whole month’s wages, and warns about minimum wage and overtime hours. Switch between them on the Payroll screen; the salary heads (conveyance, performance incentive, bonus, overtime rate, production bonus, advance) are on each employee.</div>` : ""}
       <h4 style="margin:14px 0 4px">Overtime</h4><div class="frm">${n("s_otm", "Pay rate (× normal hourly)", c.ot_multiplier)}${n("s_ota", "Counts only after (minutes beyond shift end)", c.ot_min_after)}<div><label class="lbl">Days to divide the salary by (monthly staff)</label><select id="s_otd">${opts([["calendar", "Actual days of the month"], ["26", "26 days"], ["30", "30 days"]], String(c.ot_day_divisor))}</select></div><div><label class="lbl">Hourly rate is worked out from</label><select id="s_otb">${opts([["basic", "Basic salary"], ["gross", "Full salary (basic + allowances)"]], c.ot_basis)}</select></div>${n("s_oth", "Hours in a day (when the employee has none set)", c.ot_hours_per_day)}</div>
       <div class="note">The hourly rate is the daily salary ÷ the employee’s own “working hours per day” (set on the employee).</div>
       <h4 style="margin:14px 0 4px">Attendance bonus</h4><div class="frm">${n("s_bon", "Bonus amount ₹ (0 = none)", c.bonus_amount)}${n("s_bons", "Paid when at most this many days are short", c.bonus_max_short)}</div><div class="note">Only for employees ticked “Attendance bonus eligible”.</div>
@@ -953,6 +1027,7 @@
       <div class="note">An absent person who reached this limit is shown highlighted in the notification, and the remarks tell the story: how many days, which dates, how many days in a row. Approved leave, holidays and weekly off are not counted.</div>
       <h4 style="margin:14px 0 4px">Employee status rules (inactive and attrition)</h4><div class="frm">${n("s_ina", "Move to Inactive after no punch for (days, 0 = off)", c.inactive_days ?? 30, 1)}${n("s_lft", "Mark as Left (attrition) after no punch for (days, 0 = off)", c.left_days ?? 90, 1)}</div>
       <div class="note">Set these to your company rule. A person with a Biometric ID who has punched before moves to the Inactive tab after the first period, and is set to Left after the second (last punch date becomes the last working day). One punch brings him back to Active. The Left days must be more than the Inactive days. Changes apply at the next nightly run.</div>
+      <div id="s_money"></div>
       <h3 style="margin:22px 0 6px">Employee mobile access</h3>
       <div class="row">${sw("s_ess", "Employees can sign in on their mobile (employee ID + date of birth)", c.ess_enabled !== false)}</div>
       <div class="note">Share this link (or the QR) with the employees. They see only their own attendance and payslips and can apply for leave and permission; you approve in the Leave tab. Enter every employee’s <b>date of birth</b> in Employees, otherwise they cannot sign in.</div>
@@ -968,6 +1043,7 @@
       <table style="min-width:0"><thead><tr><th>Code</th><th>Name</th><th>Pay</th><th class="num">Yearly quota</th><th></th></tr></thead><tbody>${L.leave_types.map((t) => `<tr><td>${esc(t.code)}</td><td>${esc(t.name)}${t.active ? "" : ' <span class="chip x">inactive</span>'}</td><td>${t.paid ? "Paid" : "Unpaid (loss of pay)"}</td><td class="num">${+t.annual_quota || "–"}</td><td>${ed() ? `<button class="btn o s" data-lt="${t.id}">Edit</button>` : ""}</td></tr>`).join("")}</tbody></table>
       <h3 style="margin:22px 0 6px">Backup</h3><div class="row"><button class="btn o" id="bex">Export JSON</button>${ed() ? '<button class="btn o" id="bim">Import JSON</button>' : ""}</div><div class="note">The backup holds company rules, shifts, holidays, leave types and employees (not punches, attendance or payroll, which stay in the database and are backed up daily). Import adds what is missing.</div>`;
     if ($("#ssv")) $("#ssv").onclick = saveSettings;
+    moneyAccess();
     if ($("#shadd")) $("#shadd").onclick = () => shiftForm(null); document.querySelectorAll("[data-sh]").forEach((b) => (b.onclick = () => shiftForm(L.shifts.find((x) => x.id === b.dataset.sh))));
     $("#h_y").onchange = () => { S.holYear = +V("h_y"); drawSetup(); };
     if ($("#hadd")) $("#hadd").onclick = async () => { try { await call("kmr_hrms_holiday_save", { p: { hdate: V("h_d"), name: V("h_n") } }); await loadAll(); drawSetup(); } catch (e) { say(e.message); } };
@@ -1003,8 +1079,8 @@
       const slabs = V("s_pt").split(/\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const [a, b] = l.split(/[,\s]+/); if (!Number.isFinite(+a) || !Number.isFinite(+b)) throw new Error("Professional tax slab lines must look like: 15000,200"); return { from: +a, amount: +b }; });
       if (!slabs.some((x) => x.from === 0)) slabs.unshift({ from: 0, amount: 0 });
       const p = Object.assign({}, S.load.settings, { tz: V("s_tz").trim() || "Asia/Kolkata", emp_prefix: V("s_pre").trim() || "E", month_days_mode: V("s_md") === "calendar" ? "calendar" : +V("s_md"), min_gap_min: +V("s_gap"), status_rule: V("s_rule") === "shift" ? "shift" : "hours", early_grace_min: +V("s_egr") || 0, ot_multiplier: +V("s_otm"), ot_min_after: +V("s_ota"), ot_day_divisor: V("s_otd") === "calendar" ? "calendar" : +V("s_otd"), ot_basis: V("s_otb"), ot_hours_per_day: +V("s_oth"), pf_enabled: V("s_pfe"), esi_enabled: V("s_esie2"), pt_enabled: V("s_pte"), round_net: V("s_rnd"), bonus_amount: +V("s_bon"), bonus_max_short: +V("s_bons"), ess_enabled: V("s_ess"),
-        pf_rate: +V("s_pfr"), pf_wage_cap: +V("s_pfc"), eps_rate: +V("s_eps"), pf_admin_rate: +V("s_pfa"), edli_rate: +V("s_edli"), esi_emp_rate: +V("s_esie"), esi_er_rate: +V("s_esir"), esi_limit: +V("s_esil"), pt_slabs: slabs, freq_days: Math.max(1, Math.round(+V("s_fqd")) || 3), freq_window: Math.min(90, Math.max(7, Math.round(+V("s_fqw")) || 30)), inactive_days: Math.max(0, Math.round(+V("s_ina"))), left_days: Math.max(0, Math.round(+V("s_lft"))),
-        pay_method: ["excel", "statutory"].includes(V("s_pm")) ? V("s_pm") : "standard", ot_cap_hours: Math.max(0, +V("s_otc") || 0), pf_sheet_cap: Math.max(0, +V("s_pfs") || 25000), pt_from: Math.max(0, +V("s_ptf") || 0), pt_amount: Math.max(0, +V("s_pta") || 0), min_wage: Math.max(0, +V("s_mw") || 0), ot_month_limit: Math.max(0, +V("s_otl") || 0) });
+        pf_rate: +V("s_pfr"), pf_wage_cap: +V("s_pfc"), eps_rate: +V("s_eps"), pf_admin_rate: +V("s_pfa"), edli_rate: +V("s_edli"), esi_emp_rate: +V("s_esie"), esi_er_rate: +V("s_esir"), esi_limit: +V("s_esil"), pt_slabs: slabs, freq_days: Math.max(1, Math.round(+V("s_fqd")) || 3), freq_window: Math.min(90, Math.max(7, Math.round(+V("s_fqw")) || 30)), inactive_days: Math.max(0, Math.round(+V("s_ina"))), left_days: Math.max(0, Math.round(+V("s_lft")))
+      }, $("#s_pm") ? { pay_method: ["excel", "statutory"].includes(V("s_pm")) ? V("s_pm") : "standard", ot_cap_hours: Math.max(0, +V("s_otc") || 0), pf_sheet_cap: Math.max(0, +V("s_pfs") || 25000), pt_from: Math.max(0, +V("s_ptf") || 0), pt_amount: Math.max(0, +V("s_pta") || 0), min_wage: Math.max(0, +V("s_mw") || 0), ot_month_limit: Math.max(0, +V("s_otl") || 0) } : {});
       if (p.inactive_days && p.left_days && p.left_days <= p.inactive_days) throw new Error("The Left days must be more than the Inactive days.");
       try { new Intl.DateTimeFormat("en", { timeZone: p.tz }); } catch (e) { throw new Error("The time zone “" + p.tz + "” is not known. Example: Asia/Kolkata"); }
       await call("kmr_hrms_settings_save", { p }); await loadAll(); say("Rules saved.", true);
