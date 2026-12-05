@@ -491,7 +491,7 @@
     const by = {}; A.attendance.forEach((r) => { by[r.employee_id + "|" + r.work_date] = r; });
     const days = Array.from({ length: nd }, (_, i) => from.slice(0, 8) + String(i + 1).padStart(2, "0"));
     const dep = S.rd || "", q = (S.rq || "").toLowerCase(), depts = [...new Set(L.employees.map((e) => e.department).filter(Boolean))].sort();
-    const E = L.employees.filter((e) => shown(e, A, from) && (!dep || e.department === dep) && (!q || (e.name + " " + e.emp_code).toLowerCase().includes(q))).sort((a, b) => String(a.emp_code).localeCompare(String(b.emp_code)));
+    const E = L.employees.filter((e) => shown(e, A, from) && (!dep || e.department === dep) && (!q || (e.name + " " + e.emp_code).toLowerCase().includes(q))).sort((a, b) => (/^new employee/i.test(a.name) ? 1 : 0) - (/^new employee/i.test(b.name) ? 1 : 0) || String(a.name).localeCompare(String(b.name)));
     const hm = (m) => { m = Math.round(+m || 0); return m ? Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") : ""; };
     const sh = (e) => shiftOf(e) || L.shifts.find((x) => x.active) || C.DEFAULT_SHIFT;
     const ITEMS = [["in", "In time"], ["out", "Out time"], ["late", "Late (h:mm)"], ["duty", "Duty (h:mm)"], ["ot", "OT (h:mm)"]];
@@ -881,7 +881,7 @@
     if (!codes.length) { el.innerHTML = '<div class="empty">Add leave types in Setup.</div>'; return; }
     if (!S.lbType || !codes.includes(S.lbType)) S.lbType = codes.includes("EL") ? "EL" : codes[0];
     const code = S.lbType, by = {}; B.filter((b) => b.leave_code === code).forEach((b) => { by[b.employee_id] = b; });
-    const q = (S.lbQ || "").toLowerCase(), E = activeEmps().filter((e) => !q || (e.name + " " + e.emp_code).toLowerCase().includes(q)), can = ed();
+    const q = (S.lbQ || "").toLowerCase(), E = activeEmps().filter((e) => !q || (e.name + " " + e.emp_code).toLowerCase().includes(q)).sort((a, b) => (by[b.id] ? 1 : 0) - (by[a.id] ? 1 : 0) || String(a.emp_code).localeCompare(String(b.emp_code))), can = ed();
     const n = (v) => (v == null || v === "" ? "" : +v), bal = (b) => (b ? +b.opening + +b.earned - +b.taken - +b.after : null);
     const inp = (e, f, v, w) => can ? `<input type="${f === "as_of" ? "date" : "number"}" ${f === "as_of" ? "" : 'step="0.5" min="0"'} data-lb="${e.id}|${f}" value="${esc(v == null ? "" : String(v).slice(0, 10))}" style="width:${w || 80}px;padding:4px;text-align:right">` : esc(f === "as_of" ? (v ? fmt(String(v).slice(0, 10)) : "") : v == null ? "" : String(v));
     const tName = (c) => (types.find((t) => t.code === c) || {}).name || c;
