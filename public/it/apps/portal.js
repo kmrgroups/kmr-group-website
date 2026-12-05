@@ -106,7 +106,18 @@
           <div class="msg" id="lm">${esc(note || "")}</div>
           <button class="btn block" type="submit">Sign in</button>
         </form>
-        <div class="links"><button id="forgot" type="button">Forgot password? Email me a sign-in link</button></div>
+        <div class="links"><button id="forgot" type="button">Forgot password? Reset it with a code sent to your e-mail</button></div>
+        <form id="rf" hidden>
+          <p class="sub" style="margin:6px 0 10px"><b>Reset your password</b> — we e-mail you a 6-digit code (valid 10 minutes).</p>
+          <label class="f">Email<div class="in"><input name="email" type="email" autocomplete="username" required></div></label>
+          <button class="btn block" type="button" id="rsend">Send the code to my e-mail</button>
+          <label class="f" style="margin-top:12px">Code from the e-mail<div class="in"><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digits"></div></label>
+          <label class="f">New password (at least 8 characters)<div class="in"><input name="pw1" type="password" autocomplete="new-password" minlength="8"><button type="button" class="eye" aria-label="Show password">👁</button></div></label>
+          <label class="f">New password again<div class="in"><input name="pw2" type="password" autocomplete="new-password" minlength="8"></div></label>
+          <div class="msg" id="rm"></div>
+          <button class="btn block" type="submit">Set the new password and sign in</button>
+          <div class="links"><button id="rback" type="button">Back to sign in</button></div>
+        </form>
       </div></section></div>`;
     window.KMR_SCENE && window.KMR_SCENE($("#vis"));
     const f = $("#lf"), msg = $("#lm");
@@ -117,10 +128,33 @@
       if (error) { msg.textContent = /Invalid login/i.test(error.message) ? "Wrong email or password." : error.message; return; }
       start();
     };
-    $("#forgot").onclick = async () => {
-      const email = f.email.value.trim(); if (!email) { msg.textContent = "Enter your email first."; return; }
-      const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.href } });
-      msg.className = error ? "msg" : "msg ok"; msg.textContent = error ? "Could not send the link. Please try again in a minute." : `If ${email} has a KMR login, a sign-in link is on its way.`;
+    // forgot password: a 6-digit code by e-mail, then a new password - all on this screen
+    const rf = $("#rf"), rm = $("#rm"), show = (reset) => { f.hidden = reset; $("#forgot").parentNode.hidden = reset; rf.hidden = !reset; };
+    $("#forgot").onclick = () => { rf.email.value = f.email.value.trim(); show(true); rm.textContent = ""; };
+    $("#rback").onclick = () => show(false);
+    rf.querySelector(".eye").onclick = () => { const t = rf.pw1.type === "password" ? "text" : "password"; rf.pw1.type = t; rf.pw2.type = t; };
+    $("#rsend").onclick = async () => {
+      const email = rf.email.value.trim(); rm.className = "msg"; if (!email) { rm.textContent = "Enter your e-mail first."; return; }
+      $("#rsend").disabled = true; rm.textContent = "Sending…";
+      try { const r = await fetch("/it/console/api/auth/pw-otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) }); const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Could not send the code. Please try again in a minute.");
+        rm.className = "msg ok"; rm.textContent = `If ${email} has a KMR login, the code is on its way. Check the inbox and spam folder.`; rf.code.focus();
+      } catch (e) { rm.textContent = e.message; }
+      setTimeout(() => { $("#rsend").disabled = false; }, 30000);
+    };
+    rf.onsubmit = async (e) => {
+      e.preventDefault(); rm.className = "msg";
+      const email = rf.email.value.trim(), code = rf.code.value.trim();
+      if (!/^\d{6}$/.test(code)) { rm.textContent = "Type the 6-digit code from the e-mail."; return; }
+      if (rf.pw1.value.length < 8) { rm.textContent = "The new password must have at least 8 characters."; return; }
+      if (rf.pw1.value !== rf.pw2.value) { rm.textContent = "The two new passwords are not the same."; return; }
+      rm.textContent = "Saving…";
+      const { data, error } = await sb.rpc("kmr_pw_reset_otp", { p_email: email, p_code: code, p_password: rf.pw1.value });
+      if (error || !data || !data.ok) { rm.textContent = (data && data.error) || (error && error.message) || "Could not reset the password."; return; }
+      rm.className = "msg ok"; rm.textContent = "Password changed. Signing you in…";
+      const si = await sb.auth.signInWithPassword({ email, password: rf.pw1.value });
+      if (si.error) { show(false); f.email.value = email; msg.className = "msg ok"; msg.textContent = "Password changed. Sign in with the new password."; return; }
+      start();
     };
   }
 
@@ -822,7 +856,7 @@
         ${tools.map((t) => `<label class="f">${esc(t.name)}${t.code === "pnl" && !DEV ? " (given by KMR only)" : ""}<div class="in"><select id="uR_${t.code}"${t.code === "pnl" && !DEV ? " disabled title='Profit & Loss access is given by KMR only'" : ""}>${ROLE_OPTS.other.map((o) => `<option value="${o[0]}" ${((u.roles || {})[t.code] || "") === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select></div></label>`).join("")}
         </div>
         <label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="uA" ${u.is_admin ? "checked" : ""}> Company administrator (Administration pages, users, company details)</label>
-        ${isNew || u.has_login === false ? `<label class="f">Password for a new login<div class="in"><input id="uP" type="text" placeholder="${isNew ? "At least 8 characters — only if this email has no KMR login yet" : "This person has no login yet — set a password (at least 8 characters)"}"></div></label>` : (u.login_owned ? `<label class="f">New password (optional)<div class="in"><input id="uP" type="text" placeholder="Leave empty to keep the current password. If you change the e-mail, this is the password for the new e-mail's login (only if it has none yet)"></div></label>` : `<label class="f">Password (only if you change the e-mail)<div class="in"><input id="uP" type="text" placeholder="Needed only when the new e-mail has no KMR login yet"></div></label>`)}
+        ${isNew || u.has_login === false ? `<label class="f">Password for a new login<div class="in"><input id="uP" type="text" placeholder="${isNew ? "At least 8 characters — only if this email has no KMR login yet" : "This person has no login yet — set a password (at least 8 characters)"}"></div></label>` : (u.login_owned || DEV ? `<label class="f">New password (optional${DEV && !u.login_owned ? " — developer: sets it without a code" : ""})<div class="in"><input id="uP" type="text" placeholder="Leave empty to keep the current password. If you change the e-mail, this is the password for the new e-mail's login (only if it has none yet)"></div></label>` : `<label class="f">Password (only if you change the e-mail)<div class="in"><input id="uP" type="text" placeholder="Needed only when the new e-mail has no KMR login yet"></div></label>`)}
         <span class="msg" id="uM"></span>`,
         `<button class="btn" id="uSave">Save</button>${isNew ? "" : `<button class="btn ghost" id="uDel" style="color:#B00E28">Remove from all apps</button>`}`);
       const dl = document.querySelector(".veil .dlg"); if (dl) dl.classList.add("wide");
@@ -834,7 +868,7 @@
         const r = await sb.rpc("kmr_admin_save_user", { p_slug: SLUG, p: { email: newE, name: $("#uN").value.trim(), is_admin: $("#uA").checked, roles, password: isNew || u.has_login === false || changed ? pw : "" } });
         if (r.error) { msg.textContent = r.error.message; return; }
         if (changed) { const rm = await sb.rpc("kmr_admin_remove_user", { p_slug: SLUG, p_email: u.email }); if (rm.error) { msg.textContent = "The new e-mail was added, but the old one could not be removed: " + rm.error.message; return; } }
-        if (!changed && !isNew && u.has_login !== false && u.login_owned && pw) { const rp = await sb.rpc("kmr_admin_reset_password", { p_slug: SLUG, p_email: u.email, p_password: pw }); if (rp.error) { msg.textContent = rp.error.message; return; } }
+        if (!changed && !isNew && u.has_login !== false && (u.login_owned || DEV) && pw) { const rp = await sb.rpc("kmr_admin_reset_password", { p_slug: SLUG, p_email: u.email, p_password: pw }); if (rp.error) { msg.textContent = rp.error.message; return; } }
         document.querySelector(".veil")?.remove();
         const em = esc($("#uE") ? $("#uE").value : u.email);
         usersView(r.data && r.data.new_login ? `<b>Saved.</b> Send this person the link <b>${esc(location.origin + "/it/app/" + SLUG)}</b>, their email and the password you set. They can change it under "Change password".` : `<b>Saved.</b> Access updated in every app.${isNew ? " This email already had a KMR login — they use their existing password." : ""}`);

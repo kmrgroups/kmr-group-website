@@ -96,6 +96,8 @@ const {$,esc,say,call}=QP,APP='rej',TABS=['std','dash','scr','rwk','hld','ana','
 /* Mobile / tablet in portrait: only the entry screen. Register (view, edit, delete), month summary and setup are on the desktop. */
 const MOB=matchMedia('(max-width:820px)').matches;if(MOB)document.documentElement.classList.add('mob');
 const S={L:null,e:{date:'',shift:'',part:'',machine:'',kind:'Scrap',rows:{},saved:{},extra:[]},pq:'',mon:'',mrows:null,medit:{},R12:null};
+/* opened from KMR Mobile as "Rework entry": ?kind=Rework starts the entry screen on Rework */
+{const k=new URLSearchParams(location.search).get('kind');if(['Scrap','Rework','Hold'].includes(k))S.e.kind=k}
 const n=(v,d=0)=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:d});
 const rs=(v)=>'₹'+n(v);
 const ist=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
