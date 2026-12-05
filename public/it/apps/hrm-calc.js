@@ -210,7 +210,9 @@
   }
 
   /* ---------- pay of one employee for one month ---------- */
-  function payOf(emp, sum, period, settings) {
+  function payOf(emp, sum, period, settings, method) {
+    const m = method || (settings && settings.pay_method);
+    if (m === "excel" || m === "statutory") return payEsbee(emp, sum, period, cfg(settings), m);
     const s = cfg(settings), md = s.month_days_mode === "calendar" ? monthDays(period) : Math.max(1, num(s.month_days_mode, 30));
     const daily = emp.pay_type === "daily", fixed = emp.pay_type === "fixed";
     const full = { basic: num(emp.basic), hra: num(emp.hra), special: num(emp.special), other: num(emp.other_allow) };
@@ -251,6 +253,62 @@
     Object.assign(info, { present: sum.present, half_days: sum.hd, weekly_off: sum.wo, holidays: sum.h, paid_leave: sum.paid_leave, unpaid_leave: sum.unpaid_leave, absent: sum.absent, missed_punch: sum.missed, unrecorded: sum.unrecorded, late_count: sum.late_count });
     return { employee_id: emp.id, emp_code: emp.emp_code, emp_name: emp.name, department: emp.department || null, designation: emp.designation || null,
       paid_days: sum.paid_days, lop_days: sum.lop_days, ot_hours: otHours, earnings, deductions, gross, deduct, net: s.round_net ? Math.round(gross - deduct) : r2(gross - deduct), info };
+  }
+
+  /* ---------- Esbee salary sheet method ("excel") and the same method corrected to the statutory rules ("statutory") ----------
+     Heads per employee: basic = Basic + DA, hra, special = special allowance, other_allow; emp.pay_heads: conv (conveyance, CA), perf (performance incentive),
+     bonus (monthly bonus), ot_rate (₹ per OT hour), adv (salary advance recovered per month), pb (production bonus per month, PB1+PB2+PB3), vpf (false = no voluntary PF).
+     excel     = exactly as the Esbee "Wages & Salary" workbook: every head pro-rated by pay days / calendar days and rounded to the rupee; overtime up to
+                 ot_cap hours (25) paid as overtime with ESI 0.75 %, hours above the cap paid as "Travel & conveyance" (no ESI); PF 12 % of (gross − HRA − bonus)
+                 up to ₹25,000 + VPF above it; ESI 0.75 % of (gross − CA) when the fixed (gross − CA) is up to ₹21,000; PT ₹200 when the earned gross is ₹25,000 or more.
+     statutory = the same sheet corrected: all overtime hours paid as overtime at least twice the ordinary rate (Basic + DA ÷ 26 ÷ 8 × 2, Factories Act s.59),
+                 ESI on all wages incl. overtime and production bonus (ESI Act s.2(22)), PT on the whole month's wages, minimum-wage and overtime-hour warnings. */
+  function payEsbee(emp, sum, period, s, mode) {
+    const md = monthDays(period), ph = emp.pay_heads || {}, R = Math.round, pd = num(sum.paid_days), f = pd / md, corrected = mode === "statutory";
+    const fix = { BASIC: num(emp.basic), HRA: num(emp.hra), CA: num(ph.conv), PI: num(ph.perf), BON: num(ph.bonus), SPL: num(emp.special), OTH: num(emp.other_allow) };
+    const NAMES = { BASIC: "Basic + DA", HRA: "House rent allowance", CA: "Conveyance allowance", PI: "Performance incentive", BON: "Bonus", SPL: "Special allowance", OTH: "Other allowance" };
+    const earnings = Object.keys(fix).map((k) => ({ code: k, name: NAMES[k], amount: R(fix[k] * f) })).filter((x) => x.amount !== 0 || x.code === "BASIC");
+    const e = (c) => (earnings.find((x) => x.code === c) || {}).amount || 0;
+    const fixedGross = Object.values(fix).reduce((a, x) => a + x, 0), earned = earnings.reduce((a, x) => a + x.amount, 0);
+    const otH = r2(num(sum.ot_min) / 60), cap = num(s.ot_cap_hours, 25), stdRate = r2((fix.BASIC / num(s.ot_day_divisor, 26) / num(s.ot_hours_per_day, 8)) * num(s.ot_multiplier, 2));
+    const rate = corrected ? Math.max(num(ph.ot_rate), stdRate) : num(ph.ot_rate) || stdRate;
+    const otPaidH = !emp.ot_eligible ? 0 : corrected ? otH : Math.min(otH, cap), trvH = !emp.ot_eligible || corrected ? 0 : r2(otH - otPaidH);
+    const otAmt = R(otPaidH * rate), trv = R(trvH * rate);
+    if (otAmt) earnings.push({ code: "OT", name: "Overtime", amount: otAmt });
+    if (trv) earnings.push({ code: "TRV", name: "Travel & conveyance", amount: trv });
+    const pbDays = r2(Math.max(0, pd - num(sum.paid_leave))), pb = num(ph.pb) ? r2(num(ph.pb) / md * pbDays) : 0;
+    if (pb) earnings.push({ code: "PB", name: "Production bonus", amount: pb });
+    const gross = r2(earnings.reduce((a, x) => a + x.amount, 0)), deductions = [];
+    const info = { method: mode, month_days: md, gross_monthly: r2(fixedGross), earned_salary: earned, ot_hours_total: otH, ot_rate: rate, ot_rate_statutory: stdRate, ot_paid_hours: otPaidH, travel_hours: trvH, pb_days: pbDays };
+    const esiOn = emp.esi && s.esi_enabled !== false && fixedGross - fix.CA <= num(s.esi_limit, 21000);
+    if (esiOn) {
+      if (corrected) { const w = earned - e("CA") + otAmt + pb, ee = Math.ceil(w * 0.0075 - 1e-9); if (ee) deductions.push({ code: "ESI", name: "ESI 0.75 % (wages incl. overtime and bonus)", amount: ee }); Object.assign(info, { esi_wage: r2(w), er_esi: Math.ceil(w * 0.0325 - 1e-9) }); }
+      else {
+        const w = earned - e("CA"), ee = w < num(s.esi_limit, 21000) ? R(w * 0.0075) : 0, eo = R(otAmt * 0.0075);
+        if (ee) deductions.push({ code: "ESI", name: "ESI 0.75 % on (gross − CA)", amount: ee });
+        if (eo) deductions.push({ code: "ESIOT", name: "ESI on overtime", amount: eo });
+        Object.assign(info, { esi_wage: r2(w + otAmt), er_esi: Math.ceil((w + otAmt) * 0.0325 - 1e-9) });
+      }
+    }
+    if (emp.pf && s.pf_enabled !== false) {
+      const pfw = earned - e("HRA") - e("BON"), cap25 = num(s.pf_sheet_cap, 25000), pf = R(Math.min(pfw, cap25) * 0.12), vpf = ph.vpf === false || pfw < cap25 ? 0 : R(pfw * 0.12 - cap25 * 0.12);
+      if (pf) deductions.push({ code: "PF", name: "Provident fund 12 %", amount: pf });
+      if (vpf) deductions.push({ code: "VPF", name: "Voluntary PF", amount: vpf });
+      const cw = Math.min(pfw, num(s.pf_wage_cap, 15000)), eps = R(cw * 0.0833);
+      Object.assign(info, { pf_wage: pfw, er_eps: eps, er_epf: R(Math.min(pfw, cap25) * 0.12) - eps, er_admin: R(cw * 0.005), er_edli: R(cw * 0.005) });
+    }
+    const ptBase = corrected ? gross : earned;
+    if (emp.pt && s.pt_enabled !== false && ptBase >= num(s.pt_from, 25000)) deductions.push({ code: "PT", name: "Professional tax", amount: num(s.pt_amount, 200) });
+    if (num(ph.adv)) deductions.push({ code: "ADV", name: "Salary advance", amount: num(ph.adv) });
+    const deduct = r2(deductions.reduce((a, x) => a + x.amount, 0)), warn = [];
+    if (corrected) {
+      const mw = num(s.min_wage, 25714.07); if (mw && fix.BASIC < mw) warn.push("Basic + DA ₹" + fix.BASIC + " is below the minimum wage ₹" + mw);
+      const lim = num(s.ot_month_limit, 48); if (otH > lim) warn.push("Overtime " + otH + " h is above " + lim + " h a month");
+    } else if (trvH) warn.push(trvH + " overtime hours paid as travel & conveyance");
+    if (warn.length) info.warnings = warn;
+    Object.assign(info, { present: sum.present, half_days: sum.hd, weekly_off: sum.wo, holidays: sum.h, paid_leave: sum.paid_leave, unpaid_leave: sum.unpaid_leave, absent: sum.absent, missed_punch: sum.missed, unrecorded: sum.unrecorded, late_count: sum.late_count });
+    return { employee_id: emp.id, emp_code: emp.emp_code, emp_name: emp.name, department: emp.department || null, designation: emp.designation || null,
+      paid_days: pd, lop_days: sum.lop_days, ot_hours: otH, earnings, deductions, gross, deduct, net: r2(gross - deduct), info };
   }
 
   /* totals of a payslip list */
@@ -307,6 +365,6 @@
   function dirOf(v) { v = String(v == null ? "" : v).trim().toLowerCase(); if (v === "0" || v === "i" || /^(in|check ?in|c\/in|entry|enter)/.test(v)) return "in"; if (v === "1" || v === "o" || /^(out|check ?out|c\/out|exit)/.test(v)) return "out"; return null; }
   function verOf(v) { v = String(v == null ? "" : v).trim().toLowerCase(); if (v === "1" || /finger|fp/.test(v)) return "finger"; if (/^(15|16|17|18)$/.test(v) || /face/.test(v)) return "face"; if (/^(2|3|4)$/.test(v) || /card|rf/.test(v)) return "card"; if (v === "0" || /pass|pw|pin/.test(v)) return "password"; if (v === "25" || /palm/.test(v)) return "palm"; return "other"; }
 
-  const api = { DEFAULTS, cfg, r2, local, dnum, dstr, addDays, dow, monthDays, monthRange, rel, clock, hhmm, workDateOf, dayRow, buildAttendance, holFix, summary, payOf, totals, reslip, parsePunchFile, parseDate, parseTime, DEFAULT_SHIFT };
+  const api = { DEFAULTS, cfg, r2, local, dnum, dstr, addDays, dow, monthDays, monthRange, rel, clock, hhmm, workDateOf, dayRow, buildAttendance, holFix, summary, payOf, payEsbee, totals, reslip, parsePunchFile, parseDate, parseTime, DEFAULT_SHIFT };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.HRMCalc = api;
 })(typeof window !== "undefined" ? window : globalThis);

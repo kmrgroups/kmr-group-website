@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/it/apps/sso.js"></script><script src="/it/company-config.js"></script>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Shift Plan"><meta name="theme-color" content="#0c1a3a">
+<title>Shift plan (mobile) · HRM &amp; Payroll · KMR Apps</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#0d9488;--b2:#2563eb;--g:#16a34a;--r:#dc2626}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:96px}
+header{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#0c1a3a;color:#fff;position:sticky;top:0;z-index:20}
+header h1{font-size:16px;margin:0}header small{opacity:.75;display:block;font-size:12px}
+.clogo{width:38px;height:38px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;flex:none}.clogo img{max-width:32px;max-height:32px;object-fit:contain}
+main{padding:10px 12px;max-width:760px;margin:auto}
+input,select,button{font:inherit;color:inherit}input,select{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);width:100%;min-width:0}
+.btn{border:0;border-radius:11px;padding:11px 14px;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--b1),var(--b2));cursor:pointer}.btn.o{background:var(--card);color:var(--b1);border:1.5px solid var(--b1)}.btn:disabled{opacity:.45}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g3{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+.lbl{font-size:12px;color:var(--mut);font-weight:700;display:block;margin:6px 0 3px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{border:2px solid transparent;border-radius:99px;padding:8px 13px;font-weight:800;cursor:pointer;background:#eef2f7}.chip.on{border-color:var(--ink)}
+.sum{display:flex;gap:6px;flex-wrap:wrap;font-size:13px}.sum span{padding:3px 9px;border-radius:8px;font-weight:700}
+.list{position:relative}.lh{position:sticky;top:58px;z-index:10;background:var(--bg);display:grid;grid-template-columns:44px 34px 1fr 88px;gap:6px;padding:6px 4px;font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;border-bottom:2px solid var(--line)}
+.it{display:grid;grid-template-columns:44px 34px 1fr 88px;gap:6px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);background:var(--card)}
+.it input[type=checkbox]{width:24px;height:24px}.it .nm b{display:block;font-size:14px}.it .nm small{color:var(--mut);font-size:12px}
+.it .sh{text-align:center;font-weight:800;border-radius:9px;padding:6px 2px;font-size:13px}.it.ch .sh{outline:2.5px solid #f59e0b}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:30;box-shadow:0 -4px 16px #0001}
+.bar .btn{flex:1}
+.msg{padding:10px 12px;border-radius:10px;margin-bottom:10px;background:#fee2e2;color:#991b1b}.msg.ok{background:#dcfce7;color:#166534}
+.mut{color:var(--mut)}.note{font-size:12.5px;color:var(--mut)}
+footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
+</style></head><body>
+<header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>Shift plan</h1><small><span id="co"></span> · <span id="role"></span></small></div><a href="#" id="full" style="color:#fff;font-size:12px">Full HRM</a></header>
+<main>
+  <div id="msg"></div>
+  <div id="app"><p class="mut">Loading…</p></div>
+  <footer>Ref. format F-HR-SHIFT-01 · Rev 01 · KMR HRM &amp; Payroll<br>Standards: IATF 16949 cl. 7.1.2 (People) and 7.2 (Competence – right person on the right shift) · Factories Act 1948 s.54–59 (working hours, overtime)</footer>
+</main>
+<div class="bar" id="bar" hidden><button class="btn o" id="b_undo">Undo</button><button class="btn" id="b_save" disabled>Save</button></div>
+<script src="/it/apps/qp-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  const { $, esc, say, call, fmt } = QP;
+  const COL = ["#dcfce7", "#fef3c7", "#dbeafe", "#fce7f3", "#e0e7ff", "#ccfbf1", "#ffedd5", "#f3e8ff"];
+  const addD = (d, n) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const dw = (d) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(d + "T00:00:00Z").getUTCDay()];
+  const S = { day: "", days: 1, pick: "", q: "", dp: "", sel: {}, edit: {}, cur: {}, ck: "" };
+  let L = null, shifts = [], byId = {};
+
+  const emps = () => (L.employees || []).filter((e) => e.status === "active" && (!S.dp || e.department === S.dp) && (!S.q || (e.name + " " + e.emp_code).toLowerCase().includes(S.q.toLowerCase())))
+    .sort((a, b) => String(a.department || "").localeCompare(String(b.department || "")) || String(a.name).localeCompare(String(b.name)));
+  const dates = () => Array.from({ length: S.days }, (_, i) => addD(S.day, i));
+  const val = (eid, d) => { const k = eid + "|" + d; return k in S.edit ? S.edit[k] : S.cur[k] || ""; };
+  const own = (e) => e.shift_id || "";
+  const eff = (eid, d, e) => val(eid, d) || own(e);
+  const nm = (sid) => (sid && byId[sid] ? byId[sid].name : "—");
+  const col = (sid) => (sid && byId[sid] ? COL[byId[sid].i % COL.length] : "#f1f5f9");
+  const pend = () => Object.keys(S.edit).filter((k) => (S.edit[k] || "") !== (S.cur[k] || ""));
+
+  async function loadRoster() {
+    const key = S.day + "|" + S.days; if (S.ck === key) return;
+    const r = await call("kmr_hrms_roster_get", { p_from: addD(S.day, -7), p_to: addD(S.day, S.days - 1) });
+    S.cur = {}; (r || []).forEach((x) => { S.cur[x.e + "|" + String(x.d).slice(0, 10)] = x.s; }); S.ck = key;
+  }
+
+  async function draw() {
+    try { await loadRoster(); } catch (e) { $("#app").innerHTML = `<div class="msg">${esc(e.message)}</div>`; return; }
+    const E = emps(), ds = dates(), d0 = ds[0], can = QP.canEdit, depts = [...new Set((L.employees || []).map((e) => e.department).filter(Boolean))].sort();
+    const nsel = E.filter((e) => S.sel[e.id]).length, p = pend().length;
+    $("#app").innerHTML = `
+      <div class="card">
+        <div class="g3"><button class="btn o" id="d_prev">◀</button><input type="date" id="d_day" value="${esc(S.day)}"><button class="btn o" id="d_next">▶</button></div>
+        <div class="g2" style="margin-top:8px"><div><span class="lbl">Plan for</span><select id="d_days">${[[1, "This day only"], [6, "6 days (Mon–Sat)"], [7, "7 days"]].map(([v, t]) => `<option value="${v}"${+v === S.days ? " selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div><span class="lbl">Day</span><div style="padding:10px 2px;font-weight:800">${dw(d0)}${S.days > 1 ? " → " + dw(ds[ds.length - 1]).slice(0, 3) + " " + fmt(ds[ds.length - 1]) : ""}</div></div></div>
+        <div class="sum" style="margin-top:8px">${shifts.map((s) => `<span style="background:${col(s.id)}">${esc(s.name)}: ${E.filter((e) => eff(e.id, d0, e) === s.id).length}</span>`).join("")}<span style="background:#f1f5f9">No shift: ${E.filter((e) => !eff(e.id, d0, e)).length}</span></div>
+      </div>
+      ${can ? `<div class="card">
+        <span class="lbl">1. Tap a shift</span>
+        <div class="chips">${shifts.map((s) => `<button class="chip${S.pick === s.id ? " on" : ""}" data-pk="${esc(s.id)}" style="background:${col(s.id)}">${esc(s.name)}<br><small style="font-weight:600">${esc(s.start_time || "")}–${esc(s.end_time || "")}</small></button>`).join("")}<button class="chip${S.pick === "-" ? " on" : ""}" data-pk="-">Own shift</button></div>
+        <span class="lbl">2. Tick the people below (${nsel} ticked) &nbsp;3. Press</span>
+        <div class="g2"><button class="btn" id="a_set"${S.pick && nsel ? "" : " disabled"}>Set ${nsel || ""} to ${S.pick === "-" ? "own shift" : esc(nm(S.pick))}</button><button class="btn o" id="a_copy">Copy last week's ${S.days > 1 ? "days" : dw(d0)}</button></div>
+      </div>` : `<div class="msg">Only editors can change the shift plan. You can view it.</div>`}
+      <div class="card" style="padding:8px">
+        <div class="g2"><input id="f_q" placeholder="Search name or code" value="${esc(S.q)}"><select id="f_dp"><option value="">All departments</option>${depts.map((x) => `<option${x === S.dp ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
+      </div>
+      <div class="list">
+        <div class="lh"><span>Sl no</span><span>${can ? `<input type="checkbox" id="s_all" title="Tick all shown"${E.length && nsel === E.length ? " checked" : ""}>` : ""}</span><span>Name · code · department</span><span style="text-align:center">Shift ${S.days > 1 ? "(" + d0.slice(8) + ")" : ""}</span></div>
+        ${E.map((e, i) => { const v = eff(e.id, d0, e), chg = ds.some((d) => (e.id + "|" + d) in S.edit && (S.edit[e.id + "|" + d] || "") !== (S.cur[e.id + "|" + d] || ""));
+          return `<label class="it${chg ? " ch" : ""}"><span class="mut" style="text-align:right">${i + 1}</span><span>${can ? `<input type="checkbox" data-s="${esc(e.id)}"${S.sel[e.id] ? " checked" : ""}>` : ""}</span>
+          <span class="nm"><b>${esc(e.name)}</b><small>${esc(e.emp_code)}${e.department ? " · " + esc(e.department) : ""}${val(e.id, d0) ? "" : " · own shift"}</small></span>
+          <span class="sh" style="background:${col(v)}">${esc(nm(v))}</span></label>`; }).join("") || `<p class="mut" style="padding:12px">No employee matches.</p>`}
+      </div>`;
+    $("#bar").hidden = !can; $("#b_save").disabled = !p; $("#b_save").textContent = p ? `Save (${p} change${p > 1 ? "s" : ""})` : "Save"; $("#b_undo").disabled = !p;
+    const move = (d, n) => { if (pend().length && !confirm(`You have ${pend().length} unsaved change(s). Leave them?`)) return; S.edit = {}; S.day = d; if (n) S.days = n; draw(); };
+    $("#d_prev").onclick = () => move(addD(S.day, -1)); $("#d_next").onclick = () => move(addD(S.day, 1));
+    $("#d_day").onchange = () => { const v = $("#d_day").value; if (v) move(v); };
+    $("#d_days").onchange = () => move(S.day, +$("#d_days").value);
+    let tq; $("#f_q").oninput = () => { clearTimeout(tq); tq = setTimeout(() => { S.q = $("#f_q").value; draw().then(() => { const q = $("#f_q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 350); };
+    $("#f_dp").onchange = () => { S.dp = $("#f_dp").value; draw(); };
+    if (!can) return;
+    document.querySelectorAll("[data-pk]").forEach((b) => (b.onclick = () => { S.pick = b.dataset.pk; draw(); }));
+    document.querySelectorAll("[data-s]").forEach((c) => (c.onchange = () => { S.sel[c.dataset.s] = c.checked; draw(); }));
+    $("#s_all").onchange = (ev) => { E.forEach((e) => { S.sel[e.id] = ev.target.checked; }); draw(); };
+    $("#a_set").onclick = () => { const sid = S.pick === "-" ? "" : S.pick; E.filter((e) => S.sel[e.id]).forEach((e) => ds.forEach((d) => { S.edit[e.id + "|" + d] = sid; })); S.sel = {}; draw(); };
+    $("#a_copy").onclick = () => { let n = 0; E.forEach((e) => ds.forEach((d) => { const v = S.cur[e.id + "|" + addD(d, -7)]; if (v !== undefined) { S.edit[e.id + "|" + d] = v; n++; } }));
+      say(n ? `Copied ${n} day(s) from last week. Check, then press Save.` : "Nothing saved for last week to copy.", !!n); draw(); };
+  }
+
+  async function save() {
+    const rows = pend().map((k) => { const [employee_id, work_date] = k.split("|"); return { employee_id, work_date, shift_id: S.edit[k] || null }; });
+    if (!rows.length) return;
+    const b = $("#b_save"); b.disabled = true; b.textContent = "Saving…";
+    try { const r = await call("kmr_hrms_roster_save", { p: { rows } }); S.edit = {}; S.ck = "";
+      say(`Saved ${rows.length} change(s).` + (r && r.locked ? ` ${r.locked} day(s) are in a finalised payroll month and were not changed.` : ""), true); draw();
+    } catch (e) { say(e.message); b.disabled = false; b.textContent = "Save"; }
+  }
+
+  (async () => {
+    try {
+      if (!(await QP.init("hrms"))) return;
+      $("#full").href = "/it/hrm.html?co=" + encodeURIComponent(QP.slug) + "#go=ros";
+      L = await call("kmr_hrms_load", {});
+      shifts = (L.shifts || []).filter((x) => x.active !== false); shifts.forEach((x, i) => { byId[x.id] = Object.assign({ i }, x); });
+      if (!shifts.length) { $("#app").innerHTML = `<div class="msg">No shifts yet. Add the shifts in HRM → Setup first.</div>`; return; }
+      S.day = L.today || QP.today();
+      $("#b_save").onclick = save; $("#b_undo").onclick = () => { S.edit = {}; draw(); };
+      window.addEventListener("beforeunload", (ev) => { if (pend().length) { ev.preventDefault(); ev.returnValue = ""; } });
+      draw();
+    } catch (e) { say(e.message); $("#app").innerHTML = ""; }
+  })();
+})();
+</script></body></html>

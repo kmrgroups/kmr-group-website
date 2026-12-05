@@ -13,7 +13,8 @@ var CAT={
  PPAP:['AIAG PPAP (4th ed.)','Production part approval'],
  MSA:['AIAG MSA (4th ed.)','Measurement systems analysis'],
  SPC:['AIAG SPC (2nd ed.)','Statistical process control'],
- GST:['CGST Act and Rules 2017','Delivery challan and job work (India)']
+ GST:['CGST Act and Rules 2017','Delivery challan and job work (India)'],
+ LAW:['Indian labour laws','Wages, overtime and statutory deductions (India)']
 };
 var A={
 layout:[
@@ -432,6 +433,10 @@ hrms:[
 ['ISO','9.1.1','Monitoring, measurement, analysis and evaluation - same figures everywhere','The employee mobile page and the HR Hours sheet use one shared calculation (holidays, weekly offs, overtime, days worked, working hours), so the same person shows the same numbers on both; the mobile page shows the employee ID and company logo, and printed payslips carry the logo, reference number and format / revision footer.'],
 ['ISO','8.1','Operational planning and control - pay rules','PF, ESI and professional tax have a company-wide on / off switch plus a per-employee setting; the overtime rate basis, attendance bonus rule and rounding are visible in Setup; the live salary of the running month is shown from the machine punches before it is finalised.'],
 ['IATF','7.1.2','People (supplemental) - shift plan','The Shift plan screen sets who works which shift on which day (rotation), week by week, with the number of people on each shift per day; the saved plan is used for attendance and for the first / second shift attendance reports, and changes in a finalised month are refused.'],
+['IATF','7.1.2','People (supplemental) - mobile shift plan','Supervisors set the shift plan on the shop floor from a mobile phone (pick a shift, tick people, save for one day or the week, copy last week); it saves into the same plan the HRM uses, with the same sign-in, edit rights and month lock, and shows the people on each shift for the day.'],
+['LAW','Code on Wages 2019 / Minimum Wages Act 1948','Minimum wages','Payroll can run the company\'s existing salary sheet method or the corrected (statutory) method, switched by one toggle on the Payroll screen; the corrected method warns when Basic + DA is below the minimum wage set in Setup (Karnataka notification, Zone 1).'],
+['LAW','Factories Act 1948 s.59 and s.64','Overtime wages and limits','In the corrected method all overtime hours are paid as overtime at twice the ordinary rate (Basic + DA ÷ 26 ÷ 8) or the person\'s own rate if higher; payslips over the monthly overtime limit set in Setup (48 hours) are flagged. The salary sheet method keeps the sheet rule (overtime above 25 hours paid as travel) only to match old records.'],
+['LAW','ESI Act 1948 s.2(22) / EPF Act 1952 / Karnataka PT Act 1976','Statutory deductions','Corrected method: ESI (Employees\' State Insurance) on all wages including overtime and production bonus; PF (Provident Fund) 12 % on Basic + DA + allowances other than HRA and bonus up to the cap; PT (Professional Tax) on the month\'s full gross. "Compare both methods" shows the difference for every person before finalising.'],
 ['VDA','P6','Process / service - resources (personnel)','Who was present on which shift and for how long is available per day, to support the staffing evidence asked for in a process audit.']],
 mom:[
 ['ISO','10.2','Nonconformity and corrective action - follow-up in ActionTrack','Where the company also has ActionTrack, any point can be turned into a task with a named person, due date and priority; it keeps a link back to the meeting and the person is alerted on phone or computer. The point itself stays in these minutes.'],
