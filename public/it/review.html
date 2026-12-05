@@ -1,0 +1,291 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="/it/apps/sso.js"></script><script src="/it/company-config.js"></script>
+<title>Management review · Revenue &amp; expenses · KMR Apps</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#0d9488;--b2:#2563eb;--g:#16a34a;--a:#d97706;--r:#dc2626;--nv:#0c1a3a}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--nv);color:#fff;position:sticky;top:0;z-index:30}
+header h1{font-size:18px;margin:0}header small{opacity:.8;font-size:12px}
+.clogo{width:42px;height:42px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;flex:none}.clogo img{max-width:36px;max-height:36px;object-fit:contain}
+header a{color:#fff;font-size:13px}
+main{max-width:1280px;margin:auto;padding:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;font:inherit;font-weight:700}.chip.on{border-color:var(--b1);background:#ccfbf1}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--b1),var(--b2));cursor:pointer;font:inherit;font-weight:700}.btn.o{background:var(--card);color:var(--b1);border:2px solid var(--b1)}
+input[type=month]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;border-left:6px solid var(--c,#94a3b8)}
+.kpi b{display:block;font-size:22px}.kpi span{font-size:12.5px;color:var(--mut)}.kpi i{font-style:normal;font-size:12px;font-weight:700;color:var(--c)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0}
+.card h2{font-size:16px;margin:0 0 4px}.card .note{font-size:12.5px;color:var(--mut);margin:0 0 10px}
+.std{font-size:11.5px;color:#475569;background:#f1f5f9;border-radius:8px;padding:5px 8px;margin-top:8px}
+.sc{overflow:auto;max-height:520px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#eef2f7;z-index:2;font-size:12px;text-transform:uppercase;color:#334155}td.n,th.n{text-align:right}td.n{white-space:nowrap}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+.tg{background:#dcfce7;color:#166534}.ta{background:#fef3c7;color:#92400e}.tr{background:#fee2e2;color:#991b1b}.tn{background:#e2e8f0;color:#334155}
+.hb{display:grid;grid-template-columns:190px 1fr 120px;gap:8px;align-items:center;margin:5px 0;font-size:13.5px}.hb .t{height:18px;background:#eef2f7;border-radius:6px;overflow:hidden}.hb .t div{height:100%}
+.story h3{margin:12px 0 4px;font-size:15px;color:var(--nv)}.story ul{margin:4px 0 6px 18px;padding:0}.story li{margin:3px 0}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--mut);margin-top:6px}
+.msg{padding:12px;border-radius:12px;margin-bottom:10px;background:#fee2e2;color:#991b1b;font-weight:600}
+.warn{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+footer{font-size:11.5px;color:var(--mut);text-align:center;margin:16px 0}
+svg.ch{width:100%;height:auto;max-height:320px}body.pres svg.ch{max-height:42vh}body.pres .story{columns:2;column-gap:28px;font-size:14px}body.pres .story h3{break-after:avoid}
+svg text{font:11px system-ui,sans-serif;fill:#475569}
+/* presentation mode: one section per screen, stays full screen */
+body.pres header,body.pres .bar,body.pres footer,body.pres .nopres{display:none}
+body.pres main{max-width:none;padding:18px 28px;height:100vh;overflow:hidden}
+body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100vh - 60px);overflow:auto}
+.pnav{display:none}body.pres .pnav{display:flex;position:fixed;right:16px;bottom:12px;gap:8px;z-index:50;align-items:center;font-size:13px;color:var(--mut)}
+@media print{header,.bar,.pnav,.nopres{display:none}.card{break-inside:avoid}}
+</style></head><body>
+<header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>Management review · Revenue &amp; expenses</h1><small><span id="co"></span> · <span id="role"></span> · Ref <span id="ref">-</span></small></div><a href="#" id="home">← KMR Apps</a></header>
+<main>
+<div id="msg"></div>
+<div class="bar">
+  <span style="font-weight:700">Unit:</span><span id="units"></span>
+  <span style="margin-left:10px;font-weight:700">From</span><input type="month" id="f"><span style="font-weight:700">to</span><input type="month" id="t"><button class="btn o" id="reload">Show</button>
+  <span style="flex:1"></span><button class="btn" id="present">Present (full screen)</button><button class="btn o" onclick="window.print()">Print / PDF</button>
+</div>
+<div id="app"><p style="color:var(--mut)">Loading one year of data for all units… this takes a few seconds.</p></div>
+<footer>Report format F-MR-REV-01 · Rev 01 · 06-Dec-2026 · KMR Apps · Management review<br>Sources: Sales Invoicing (ERP invoices), GRN (Goods Receipt Note) with ERP rates, HRM payroll, Rejection app, Machine monitoring history, Tally (when loaded).</footer>
+</main>
+<div class="pnav"><button class="btn o" id="pprev">◀</button><span id="pno"></span><button class="btn o" id="pnext">▶</button><button class="btn o" id="pexit">Exit</button></div>
+<script src="/it/apps/qp-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  const { $, esc, say, call } = QP;
+  const HEADS = ["Raw material", "Job work (outside processing)", "Tool cost", "Consumables", "Maintenance & spares", "Gauges & calibration", "Packing material", "Power & fuel (diesel)", "Capital items & civil", "Other purchases"];
+  const HC = { "Raw material": "#2563eb", "Job work (outside processing)": "#7c3aed", "Tool cost": "#dc2626", "Consumables": "#d97706", "Maintenance & spares": "#0891b2", "Gauges & calibration": "#65a30d", "Packing material": "#a16207", "Power & fuel (diesel)": "#ea580c", "Capital items & civil": "#475569", "Other purchases": "#94a3b8", "Employee cost (salary)": "#0d9488", "Overtime (OT)": "#14b8a6" };
+  // indicative ranges (% of sales) used for the colour flags — a rule of thumb for precision machining plants, to be tuned by management
+  const BAND = { "Raw material": [45, 55], "Job work (outside processing)": [3, 6], "Tool cost": [2, 4], "Consumables": [1, 2], "Maintenance & spares": [1, 2.5], "Employee cost (salary)": [12, 18], "Overtime (OT)": [0.5, 1] };
+  const S = { unit: "all", D: null };
+  const L = (v) => (v / 1e5);
+  const lk = (v) => "₹" + (Math.abs(v) >= 1e7 ? (v / 1e7).toFixed(2) + " Cr" : (v / 1e5).toFixed(1) + " L");
+  const pc = (a, b) => (b ? (a / b) * 100 : 0);
+  const p1 = (x) => (isFinite(x) ? x.toFixed(1) : "0.0") + "%";
+  const MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const mname = (m) => MN[+m.slice(5) - 1] + "-" + m.slice(2, 4);
+  const flag = (h, v) => { const b = BAND[h]; if (!b) return '<span class="tag tn">no range</span>'; return v <= b[0] ? '<span class="tag tg">good</span>' : v <= b[1] ? '<span class="tag ta">watch</span>' : '<span class="tag tr">high</span>'; };
+  const fp = (h, v) => { const b = BAND[h], c = !b ? 'tn' : v <= b[0] ? 'tg' : v <= b[1] ? 'ta' : 'tr'; return `<span class="tag ${c}">${p1(v)}</span>`; };
+  const months = () => { const out = [], f = S.D.from.slice(0, 7), t = S.D.to.slice(0, 7); let y = +f.slice(0, 4), m = +f.slice(5); while (true) { const k = y + "-" + String(m).padStart(2, "0"); out.push(k); if (k >= t) break; m++; if (m > 12) { m = 1; y++; } if (out.length > 36) break; } return out; };
+
+  /* ---------- combine the chosen unit(s) into one picture ---------- */
+  function pick() {
+    const us = S.D.units.filter((u) => S.unit === "all" || u.slug === S.unit), M = months(), n = M.length;
+    const o = { us, M, sales: {}, cost: {}, heads: {}, sup: {}, jw: {}, cust: {}, rej: {}, rejK: {}, def: {}, part: {}, prod: {}, pay: [], tally: [] };
+    M.forEach((m) => { o.sales[m] = 0; o.cost[m] = 0; o.prod[m] = [0, 0, 0, 0]; o.rej[m] = 0; });
+    us.forEach((u) => {
+      Object.entries(u.sales_m || {}).forEach(([m, v]) => { if (m in o.sales) o.sales[m] += +v; });
+      (u.grn_mh || []).forEach(([m, h, v]) => { if (h === "Capital items & civil") { o.heads[h] = (o.heads[h] || 0) + +v; return; } o.heads[h] = (o.heads[h] || 0) + +v; if (m in o.cost) o.cost[m] += +v; });
+      (u.grn_sup || []).forEach(([h, p, v, c]) => { (o.sup[h] = o.sup[h] || []).push([p, +v, u.code]); });
+      (u.jw || []).forEach(([p, v]) => { o.jw[p] = (o.jw[p] || 0) + +v; });
+      (u.customers || []).forEach(([b, v]) => { o.cust[b] = (o.cust[b] || 0) + +v; });
+      (u.rej_m || []).forEach(([m, k, q, v]) => { if (m in o.rej) o.rej[m] += +v; o.rejK[k] = (o.rejK[k] || 0) + +v; });
+      (u.rej_def || []).forEach(([d, q, v]) => { o.def[d] = (o.def[d] || 0) + +v; });
+      (u.rej_part || []).forEach(([d, q, v]) => { o.part[d] = (o.part[d] || 0) + +v; });
+      Object.entries(u.prod_m || {}).forEach(([m, a]) => { if (m in o.prod) a.forEach((x, i) => (o.prod[m][i] += +x || 0)); });
+      if (u.pay) o.pay.push(Object.assign({ unit: u.code }, u.pay));
+      (u.tally || []).forEach((t) => o.tally.push([u.code].concat(t)));
+    });
+    // employee cost: latest finalised payroll month × number of months (an estimate until each month is run in HRM)
+    o.payM = o.pay.reduce((a, p) => a + +p.gross, 0); o.otM = o.pay.reduce((a, p) => a + +p.ot_amt, 0);
+    o.emp = o.payM * n; o.ot = o.otM * n; o.empN = o.pay.reduce((a, p) => a + +p.employees, 0);
+    M.forEach((m) => (o.cost[m] += o.payM));
+    o.S = M.reduce((a, m) => a + o.sales[m], 0);
+    o.P = HEADS.filter((h) => h !== "Capital items & civil").reduce((a, h) => a + (o.heads[h] || 0), 0);
+    o.C = o.P + o.emp; o.margin = o.S - o.C; o.capex = o.heads["Capital items & civil"] || 0;
+    o.rejV = Object.values(o.rejK).reduce((a, b) => a + b, 0);
+    return o;
+  }
+
+  /* ---------- charts (plain SVG) ---------- */
+  function lineBars(M, series, U) { // series: [{name,col,vals,type:'bar'|'line'}]; U = 'h' for hours
+    let ax;
+    const ax0 = (v) => U === 'h' ? Math.round(v).toLocaleString('en-IN') + ' h' : (v / 1e5).toFixed(mx < 1e6 ? 1 : 0) + ' L', tip = (v) => U === 'h' ? Math.round(v).toLocaleString('en-IN') + ' hours' : lk(v);
+    const W = 760, H = 260, pl = 54, pb = 28, pt = 10, iw = W - pl - 10, ih = H - pb - pt;
+    const mx = Math.max(1, ...series.flatMap((s) => s.vals)) * 1.1; ax = ax0; const x = (i) => pl + (iw / M.length) * (i + 0.5), y = (v) => pt + ih - (v / mx) * ih;
+    let g = ""; for (let k = 0; k <= 4; k++) { const v = (mx / 4) * k; g += `<line x1="${pl}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e9f2"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${ax(v)}</text>`; }
+    const bars = series.filter((s) => s.type === "bar"), bw = (iw / M.length) * 0.7 / Math.max(1, bars.length);
+    bars.forEach((s, j) => s.vals.forEach((v, i) => { const bx = x(i) - (iw / M.length) * 0.35 + j * bw; g += `<rect x="${bx}" y="${y(v)}" width="${bw - 2}" height="${pt + ih - y(v)}" fill="${s.col}" rx="2"><title>${s.name} ${mname(M[i])}: ${tip(v)}</title></rect>`; }));
+    series.filter((s) => s.type === "line").forEach((s) => { g += `<polyline fill="none" stroke="${s.col}" stroke-width="3" points="${s.vals.map((v, i) => x(i) + "," + y(v)).join(" ")}"/>` + s.vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${s.col}"><title>${s.name} ${mname(M[i])}: ${tip(v)}</title></circle>`).join(""); });
+    M.forEach((m, i) => (g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${mname(m)}</text>`));
+    return `<svg viewBox="0 0 ${W} ${H}" class="ch">${g}</svg><div class="legend">${series.map((s) => `<span><span class="dot" style="background:${s.col}"></span>${s.name}</span>`).join("")}</div>`;
+  }
+  function donut(parts) { // [[label,value,colour]]
+    const tot = parts.reduce((a, p) => a + p[1], 0) || 1; let a0 = -Math.PI / 2, g = "";
+    parts.forEach(([l, v, c]) => { const a1 = a0 + (v / tot) * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0, r = 90, ri = 55, cx = 110, cy = 110;
+      const P = (a, rr) => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
+      const [x0, y0] = P(a0, r), [x1, y1] = P(a1, r), [x2, y2] = P(a1, ri), [x3, y3] = P(a0, ri);
+      if (v > 0) g += `<path d="M${x0},${y0} A${r},${r} 0 ${big} 1 ${x1},${y1} L${x2},${y2} A${ri},${ri} 0 ${big} 0 ${x3},${y3} Z" fill="${c}"><title>${l}: ${lk(v)} (${p1(pc(v, tot))})</title></path>`; a0 = a1; });
+    return `<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 220 220" style="width:200px;flex:none">${g}</svg><div style="flex:1;min-width:200px">${parts.filter((p) => p[1] > 0).map(([l, v, c]) => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;margin:3px 0"><span><span class="dot" style="background:${c}"></span>${esc(l)}</span><b>${lk(v)} · ${p1(pc(v, tot))}</b></div>`).join("")}</div></div>`;
+  }
+  const std = (t) => `<div class="std">Standards: ${t}</div>`;
+
+  /* ---------- the page ---------- */
+  function draw() {
+    const o = pick(), M = o.M, sel = S.unit === "all" ? "All units" : (o.us[0] || {}).code;
+    const hs = HEADS.filter((h) => o.heads[h]).map((h) => [h, o.heads[h]]).sort((a, b) => b[1] - a[1]);
+    const costParts = hs.filter(([h]) => h !== "Capital items & civil").map(([h, v]) => [h, v, HC[h]]).concat([["Employee cost (salary)", o.emp - o.ot, HC["Employee cost (salary)"]], ["Overtime (OT)", o.ot, HC["Overtime (OT)"]]]);
+    const marg = pc(o.margin, o.S), mcol = marg >= 25 ? "var(--g)" : marg >= 15 ? "var(--a)" : "var(--r)";
+    const rm = pc(o.heads["Raw material"] || 0, o.S), tl = pc(o.heads["Tool cost"] || 0, o.S), emp = pc(o.emp, o.S);
+    const custL = Object.entries(o.cust).sort((a, b) => b[1] - a[1]), top1 = custL[0] ? pc(custL[0][1], o.S) : 0;
+    const rejP = pc(o.rejV, o.S);
+    const half = Math.floor(M.length / 2), s1 = M.slice(0, half).reduce((a, m) => a + o.sales[m], 0), s2 = M.slice(half).reduce((a, m) => a + o.sales[m], 0), gr = pc(s2 - s1, s1);
+    let h = "";
+    h += `<div class="warn nopres"><b>Read this first:</b> "Known costs" = purchases recorded in GRN (Goods Receipt Note) + employee cost. Employee cost is <b>estimated</b> from the latest finalised payroll month (${esc(o.pay.map((p) => p.unit + " " + p.period).join(", ") || "none")}) × ${M.length} months, without employer PF (Provident Fund) / ESI (Employees' State Insurance). <b>Electricity bills, rent, interest, depreciation, contract labour and other overheads are not in the apps yet</b> — they come from Tally. So "Margin after known costs" is <u>not</u> net profit.</div>`;
+
+    // slide 1: headline numbers
+    h += `<section class="slide"><div class="card"><h2>1. Headline — ${esc(sel)} · ${mname(M[0])} to ${mname(M[M.length - 1])}</h2><p class="note">What the business earned and spent in these ${M.length} months.</p>
+    <div class="kpis">
+      <div class="kpi" style="--c:var(--b2)"><span>Sales (taxable value)</span><b>${lk(o.S)}</b><i>${gr >= 0 ? "▲" : "▼"} ${p1(Math.abs(gr))} 2nd half vs 1st half</i></div>
+      <div class="kpi" style="--c:#2563eb"><span>Purchases (GRN, excl. capital)</span><b>${lk(o.P)}</b><i>${p1(pc(o.P, o.S))} of sales</i></div>
+      <div class="kpi" style="--c:var(--b1)"><span>Employee cost (estimate)</span><b>${lk(o.emp)}</b><i>${p1(emp)} of sales · ${o.empN} people</i></div>
+      <div class="kpi" style="--c:${mcol}"><span>Margin after known costs</span><b>${lk(o.margin)}</b><i>${p1(marg)} of sales</i></div>
+      <div class="kpi" style="--c:${rm > 55 ? "var(--r)" : "var(--a)"}"><span>Raw material</span><b>${p1(rm)}</b><i>of sales · ${lk(o.heads["Raw material"] || 0)}</i></div>
+      <div class="kpi" style="--c:${tl > 4 ? "var(--r)" : tl > 2 ? "var(--a)" : "var(--g)"}"><span>Tool cost</span><b>${p1(tl)}</b><i>of sales · ${lk(o.heads["Tool cost"] || 0)}</i></div>
+      <div class="kpi" style="--c:${top1 > 40 ? "var(--r)" : "var(--a)"}"><span>Biggest customer share</span><b>${p1(top1)}</b><i>${esc(custL[0] ? custL[0][0] : "-")}</i></div>
+      <div class="kpi" style="--c:var(--a)"><span>Capital &amp; civil bought</span><b>${lk(o.capex)}</b><i>not counted as running cost</i></div>
+    </div>${std("IATF 16949 cl. 9.3.2.1 (management review inputs) · 9.1.3 (analysis and evaluation) · ISO 9001 cl. 9.3")}</div></section>`;
+
+    // slide 2: revenue vs expenses by month
+    h += `<section class="slide"><div class="card"><h2>2. Revenue vs known costs — month by month</h2><p class="note">Blue bars = sales. Orange line = purchases + estimated employee cost. The gap between them pays for power, rent, interest and profit.</p>
+    ${lineBars(M, [{ name: "Sales", col: "#2563eb", type: "bar", vals: M.map((m) => o.sales[m]) }, { name: "Known costs", col: "#ea580c", type: "line", vals: M.map((m) => o.cost[m]) }])}
+    <div class="sc" style="max-height:none;margin-top:8px"><table><thead><tr><th>Sl no</th><th>Month</th><th class="n">Sales</th><th class="n">Purchases</th><th class="n">Employee (est.)</th><th class="n">Margin</th><th class="n">Margin %</th></tr></thead><tbody>${M.map((m, i) => { const pv = o.cost[m] - o.payM, mg = o.sales[m] - o.cost[m], mp = pc(mg, o.sales[m]); return `<tr><td>${i + 1}</td><td>${mname(m)}</td><td class="n">${lk(o.sales[m])}</td><td class="n">${lk(pv)}</td><td class="n">${lk(o.payM)}</td><td class="n">${lk(mg)}</td><td class="n"><span class="tag ${mp >= 25 ? "tg" : mp >= 15 ? "ta" : "tr"}">${p1(mp)}</span></td></tr>`; }).join("")}</tbody></table></div>
+    ${std("IATF 16949 cl. 9.1.1.1 (monitoring of manufacturing processes) · 9.1.3 (trends)")}</div></section>`;
+
+    // slide 3: where the money goes
+    h += `<section class="slide"><div class="grid"><div class="card"><h2>3. Where the money goes</h2><p class="note">Share of known running costs (capital items left out).</p>${donut(costParts)}</div>
+    <div class="card"><h2>Each cost as % of sales</h2><p class="note">Colour: <span class="tag tg">good</span> inside the target range, <span class="tag ta">watch</span> upper end, <span class="tag tr">high</span> above. Ranges are a rule of thumb for precision machining plants — management should set our own targets.</p>
+    <div class="sc" style="max-height:none"><table><thead><tr><th>Sl no</th><th>Cost head</th><th class="n">Amount</th><th class="n">% of sales</th><th>Target range</th><th>Status</th></tr></thead><tbody>${costParts.map(([hd, v], i) => { const p = pc(v, o.S), b = BAND[hd]; return `<tr><td>${i + 1}</td><td><span class="dot" style="background:${HC[hd]}"></span>${esc(hd)}</td><td class="n">${lk(v)}</td><td class="n">${p1(p)}</td><td>${b ? b[0] + "–" + b[1] + "%" : "-"}</td><td>${flag(hd, p)}</td></tr>`; }).join("")}</tbody></table></div>
+    ${std("IATF 16949 cl. 9.3.2.1 (cost of poor quality, process performance) · 7.1.3 (infrastructure: maintenance)")}</div></div></section>`;
+
+    // slide 4: unit comparison
+    const rows = S.D.units.map((u) => { const keep = S.unit; S.unit = u.slug; const x = pick(); S.unit = keep; return x; });
+    h += `<section class="slide"><div class="card"><h2>4. Unit comparison</h2><p class="note">Same measures side by side. Colour of each %: green = inside target range, amber = upper end, red = above the range.</p>
+    <div class="sc" style="max-height:none"><table><thead><tr><th>Sl no</th><th>Unit</th><th class="n">Sales</th><th class="n">Raw material %</th><th class="n">Job work %</th><th class="n">Tool %</th><th class="n">Consumables %</th><th class="n">Maintenance %</th><th class="n">Employee %</th><th class="n">OT (overtime) %</th><th class="n">Margin after known costs</th><th class="n">Sales / employee / month</th></tr></thead><tbody>${rows.map((x, i) => { const c = (hd) => fp(hd, pc(x.heads[hd] || 0, x.S)); const mg = pc(x.margin, x.S); return `<tr><td>${i + 1}</td><td><b>${esc(x.us[0].code)}</b></td><td class="n">${lk(x.S)}</td><td class="n">${c("Raw material")}</td><td class="n">${c("Job work (outside processing)")}</td><td class="n">${c("Tool cost")}</td><td class="n">${c("Consumables")}</td><td class="n">${c("Maintenance & spares")}</td><td class="n">${fp("Employee cost (salary)", pc(x.emp, x.S))}</td><td class="n">${fp("Overtime (OT)", pc(x.ot, x.S))}</td><td class="n">${lk(x.margin)} <span class="tag ${mg >= 25 ? "tg" : mg >= 15 ? "ta" : "tr"}">${p1(mg)}</span></td><td class="n">${x.empN ? lk(x.S / x.M.length / x.empN) : "-"}</td></tr>`; }).join("")}</tbody></table></div>
+    ${std("IATF 16949 cl. 9.1.3 (comparison and evaluation) · 6.2.2 (quality objectives and planning to achieve them)")}</div></section>`;
+
+    // slide 5: purchases detail
+    h += `<section class="slide"><div class="grid"><div class="card"><h2>5. Purchases by month and head</h2><p class="note">Stacked: each colour is one cost head.</p>${stack(M, o, hs)}</div>
+    <div class="card"><h2>Job work (outside processing) by process</h2><p class="note">Work sent outside and received back.</p>${Object.keys(o.jw).length ? Object.entries(o.jw).sort((a, b) => b[1] - a[1]).map(([p, v]) => hb(p, v, Object.values(o.jw).reduce((a, b) => Math.max(a, b), 1), "#7c3aed")).join("") : '<p class="note">No job work in this period.</p>'}
+    ${std("IATF 16949 cl. 8.4.2.3.1 (outsourced processes) · 8.4.2.4 (supplier monitoring)")}</div></div>
+    <div class="card"><h2>Top suppliers in each cost head</h2><div class="sc"><table><thead><tr><th>Sl no</th><th>Cost head</th><th>Supplier</th><th>Unit</th><th class="n">Amount</th><th class="n">% of head</th></tr></thead><tbody>${(() => { let k = 0; return hs.map(([hd, tot]) => (o.sup[hd] || []).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([p, v, u]) => `<tr><td>${++k}</td><td><span class="dot" style="background:${HC[hd]}"></span>${esc(hd)}</td><td>${esc(p)}</td><td>${esc(u)}</td><td class="n">${lk(v)}</td><td class="n">${p1(pc(v, tot))}</td></tr>`).join("")).join(""); })()}</tbody></table></div>
+    ${std("IATF 16949 cl. 8.4.1.2 (supplier selection) · 8.4.2.4 (supplier monitoring)")}</div></section>`;
+
+    // slide 6: customers
+    h += `<section class="slide"><div class="grid"><div class="card"><h2>6. Who buys from us</h2><p class="note">Share of sales by customer. A high share with one customer is a risk if their orders drop.</p>${donut(custL.slice(0, 7).map(([b, v], i) => [b, v, ["#2563eb", "#0d9488", "#7c3aed", "#d97706", "#dc2626", "#65a30d", "#0891b2"][i]]).concat(custL.length > 7 ? [["Others", custL.slice(7).reduce((a, x) => a + x[1], 0), "#94a3b8"]] : []))}${std("IATF 16949 cl. 4.1 (context and risks) · 9.1.2 (customer satisfaction)")}</div>
+    <div class="card"><h2>Customer list</h2><div class="sc"><table><thead><tr><th>Sl no</th><th>Customer</th><th class="n">Sales</th><th class="n">Share</th></tr></thead><tbody>${custL.map(([b, v], i) => `<tr><td>${i + 1}</td><td>${esc(b)}</td><td class="n">${lk(v)}</td><td class="n">${p1(pc(v, o.S))}</td></tr>`).join("")}</tbody></table></div></div></div></section>`;
+
+    // slide 7: quality and productivity
+    const rejUnits = o.us.filter((u) => (u.rej_m || []).length).map((u) => u.code);
+    const pm = M.map((m) => o.prod[m]);
+    h += `<section class="slide"><div class="grid"><div class="card"><h2>7. Quality loss — rejection &amp; rework</h2><p class="note">${rejUnits.length ? "Recorded in the Rejection app for: " + esc(rejUnits.join(", ")) + ". Other units do not enter rejections yet, so their loss is unknown." : "No unit enters rejections in the Rejection app yet."}</p>
+    ${rejUnits.length ? `<div class="kpis"><div class="kpi" style="--c:var(--r)"><span>Scrap / rework value</span><b>${lk(o.rejV)}</b><i>${p1(rejP)} of sales</i></div>${Object.entries(o.rejK).map(([k, v]) => `<div class="kpi" style="--c:var(--a)"><span>${esc(k)}</span><b>${lk(v)}</b></div>`).join("")}</div>
+    ${lineBars(M, [{ name: "Rejection value", col: "#dc2626", type: "bar", vals: M.map((m) => o.rej[m]) }])}<h3 style="font-size:14px;margin:10px 0 4px">Top defects</h3>${Object.entries(o.def).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([d, v], i, A) => hb(d, v, A[0][1], "#dc2626")).join("")}` : ""}
+    ${std("IATF 16949 cl. 9.3.2.1 (cost of poor quality) · 10.2.3 (problem solving) · 8.7 (nonconforming output)")}</div>
+    <div class="card"><h2>Production and machine idle hours</h2><p class="note">From machine monitoring history. Idle hours are the hours recorded as machine not running.</p>
+    ${lineBars(M, [{ name: "Machine running hours", col: "#0d9488", type: "bar", vals: pm.map((x) => x[3]) }, { name: "Idle hours", col: "#dc2626", type: "bar", vals: pm.map((x) => x[2]) }], "h")}
+    <div class="sc" style="max-height:none"><table><thead><tr><th>Sl no</th><th>Unit</th><th class="n">Pieces made</th><th class="n">Running hours</th><th class="n">Idle hours</th><th class="n">Idle share</th></tr></thead><tbody>${rows.filter((x) => S.unit === "all" || x.us[0].slug === S.unit).map((x, i) => { const t = x.M.reduce((a, m) => [a[0] + x.prod[m][0], a[1] + x.prod[m][3], a[2] + x.prod[m][2]], [0, 0, 0]), sh = pc(t[2], t[1] + t[2]); return `<tr><td>${i + 1}</td><td>${esc(x.us[0].code)}</td><td class="n">${Math.round(t[0]).toLocaleString("en-IN")}</td><td class="n">${Math.round(t[1]).toLocaleString("en-IN")}</td><td class="n">${Math.round(t[2]).toLocaleString("en-IN")}</td><td class="n"><span class="tag ${sh > 40 ? "tr" : sh > 20 ? "ta" : "tg"}">${p1(sh)}</span></td></tr>`; }).join("")}</tbody></table></div>
+    ${std("IATF 16949 cl. 9.1.1.1 (process monitoring) · 8.5.1.5 (TPM — Total Productive Maintenance)")}</div></div></section>`;
+
+    // slide 8: receivables and payables (Tally)
+    const rec = o.tally.filter((t) => t[1] === "receivable"), pay = o.tally.filter((t) => t[1] === "payable");
+    h += `<section class="slide"><div class="card"><h2>8. Money to collect and money to pay (Tally)</h2>${o.tally.length ? tallyView(rec, pay) : `<p class="note">Not loaded yet. Export from Tally for each unit: <b>Bills Receivable</b> (outstanding with ageing), <b>Bills Payable</b>, and the <b>Profit &amp; Loss</b> account. Once loaded, this section shows overdue customers, supplier dues and the real expenses (power, rent, interest).</p>`}
+    ${std("IATF 16949 cl. 9.3.2.1 · ISO 9001 cl. 7.1.1 (resources)")}</div></section>`;
+
+    // slide 9: story for management
+    h += `<section class="slide"><div class="card story"><h2>9. What happened, where we are, what next</h2>${story(o, rows, { marg, rm, tl, emp, top1, rejP, gr, custL, hs })}
+    ${std("IATF 16949 cl. 9.3.3.1 (management review outputs: actions) · 6.2.2 (objectives) · 10.3 (continual improvement)")}</div></section>`;
+
+    $("#app").innerHTML = h;
+  }
+  const hb = (l, v, mx, c) => `<div class="hb"><span>${esc(l)}</span><div class="t"><div style="width:${Math.max(1, (v / mx) * 100)}%;background:${c}"></div></div><b style="text-align:right">${lk(v)}</b></div>`;
+  function stack(M, o, hs) {
+    const W = 760, H = 260, pl = 54, pb = 28, pt = 10, iw = W - pl - 10, ih = H - pb - pt, us = o.us;
+    const by = {}; us.forEach((u) => (u.grn_mh || []).forEach(([m, h, v]) => { if (h === "Capital items & civil") return; by[m] = by[m] || {}; by[m][h] = (by[m][h] || 0) + +v; }));
+    const tot = M.map((m) => Object.values(by[m] || {}).reduce((a, b) => a + b, 0)), mx = Math.max(1, ...tot) * 1.1, x = (i) => pl + (iw / M.length) * i + (iw / M.length) * 0.15, bw = (iw / M.length) * 0.7, y = (v) => pt + ih - (v / mx) * ih;
+    let g = ""; for (let k = 0; k <= 4; k++) { const v = (mx / 4) * k; g += `<line x1="${pl}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e9f2"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${(v / 1e5).toFixed(0)} L</text>`; }
+    M.forEach((m, i) => { let acc = 0; hs.forEach(([h]) => { const v = (by[m] || {})[h] || 0; if (!v || h === "Capital items & civil") return; g += `<rect x="${x(i)}" y="${y(acc + v)}" width="${bw}" height="${y(acc) - y(acc + v)}" fill="${HC[h]}"><title>${h} ${mname(m)}: ${lk(v)}</title></rect>`; acc += v; }); g += `<text x="${x(i) + bw / 2}" y="${H - 8}" text-anchor="middle">${mname(m)}</text>`; });
+    return `<svg viewBox="0 0 ${W} ${H}" class="ch">${g}</svg><div class="legend">${hs.filter(([h]) => h !== "Capital items & civil").map(([h]) => `<span><span class="dot" style="background:${HC[h]}"></span>${h}</span>`).join("")}</div>`;
+  }
+  function tallyView(rec, pay) {
+    const bucket = (d) => (d == null ? "Not given" : d <= 30 ? "0–30 days" : d <= 60 ? "31–60 days" : d <= 90 ? "61–90 days" : "Over 90 days");
+    const B = ["0–30 days", "31–60 days", "61–90 days", "Over 90 days", "Not given"], C = { "0–30 days": "#16a34a", "31–60 days": "#d97706", "61–90 days": "#ea580c", "Over 90 days": "#dc2626", "Not given": "#94a3b8" };
+    const one = (L, title) => { const by = {}; L.forEach((t) => { const b = bucket(t[5]); by[b] = (by[b] || 0) + +t[4]; }); const tot = L.reduce((a, t) => a + +t[4], 0);
+      const top = {}; L.forEach((t) => { top[t[2]] = (top[t[2]] || 0) + +t[4]; });
+      return `<div class="card"><h2>${title}: ${lk(tot)}</h2>${donut(B.filter((b) => by[b]).map((b) => [b, by[b], C[b]]))}<div class="sc"><table><thead><tr><th>Sl no</th><th>Party</th><th class="n">Amount</th></tr></thead><tbody>${Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([p, v], i) => `<tr><td>${i + 1}</td><td>${esc(p)}</td><td class="n">${lk(v)}</td></tr>`).join("")}</tbody></table></div></div>`; };
+    return `<div class="grid">${one(rec, "To collect from customers")}${one(pay, "To pay suppliers")}</div>`;
+  }
+
+  /* ---------- management story (written from the numbers) ---------- */
+  function story(o, rows, k) {
+    const li = (a) => "<ul>" + a.map((x) => "<li>" + x + "</li>").join("") + "</ul>";
+    const worst = (hd) => rows.map((x) => [x.us[0].code, pc(x.heads[hd] || 0, x.S), x]).sort((a, b) => b[1] - a[1])[0];
+    const tw = worst("Tool cost"), jw = worst("Job work (outside processing)"), mt = worst("Maintenance & spares");
+    const idle = rows.map((x) => { const t = x.M.reduce((a, m) => [a[0] + x.prod[m][3], a[1] + x.prod[m][2]], [0, 0]); return [x.us[0].code, pc(t[1], t[0] + t[1])]; }).sort((a, b) => b[1] - a[1]);
+    const hap = [
+      `Sales were <b>${lk(o.S)}</b> in ${o.M.length} months; the second half was ${k.gr >= 0 ? "<b>up " + p1(k.gr) + "</b>" : "<b>down " + p1(-k.gr) + "</b>"} on the first half.`,
+      `Purchases were <b>${lk(o.P)}</b> (${p1(pc(o.P, o.S))} of sales); raw material alone was <b>${p1(k.rm)}</b> of sales.`,
+      `Employee cost is about <b>${lk(o.emp)}</b> (${p1(k.emp)} of sales), of which overtime (OT) is about <b>${lk(o.ot)}</b>.`,
+      `After these known costs, <b>${lk(o.margin)}</b> (${p1(k.marg)} of sales) is left to pay power, rent, interest, depreciation and profit.`,
+      o.capex ? `<b>${lk(o.capex)}</b> was spent on machines / building (capital), kept out of running cost.` : ""].filter(Boolean);
+    const now = [
+      `<b>Customer risk:</b> the biggest customer (${esc(k.custL[0] ? k.custL[0][0] : "-")}) gives <b>${p1(k.top1)}</b> of sales${k.top1 > 40 ? " — too dependent on one customer" : ""}.`,
+      `<b>Tool cost</b> is highest in ${esc(tw[0])} at <b>${p1(tw[1])}</b> of sales${tw[1] > 4 ? " — above the 2–4% range" : ""}.`,
+      jw[1] > 0 ? `<b>Job work</b> is highest in ${esc(jw[0])} at <b>${p1(jw[1])}</b> of sales.` : "",
+      `<b>Maintenance &amp; spares</b> is highest in ${esc(mt[0])} at <b>${p1(mt[1])}</b> of sales.`,
+      idle[0] ? `<b>Machine idle time</b>: ${idle.map(([u, v]) => esc(u) + " " + p1(v)).join(", ")} of recorded machine hours.` : "",
+      `<b>Quality loss</b> is only measured in ${esc(o.us.filter((u) => (u.rej_m || []).length).map((u) => u.code).join(", ") || "no unit")}: ${lk(o.rejV)} (${p1(k.rejP)} of sales).`,
+      `<b>Blind spots:</b> power bill, other overheads and receivables / payables are not in the apps yet (Tally).`].filter(Boolean);
+    const next = [
+      `<b>Tool cost</b> (KPI gap: tool cost % of sales in ${esc(tw[0])} vs 2–4% target) — set tool life per part in the app, issue tools against job card, regrind instead of buying new, review top 5 tool suppliers' prices. <i>Owner: Production + Purchase.</i>`,
+      `<b>Raw material yield</b> (KPI gap: raw material ${p1(k.rm)} of sales) — check bar length / cut-off and scrap weight per part, recover scrap sale value, renegotiate with top 3 material suppliers quarterly. <i>Owner: Purchase + Planning.</i>`,
+      `<b>Machine idle time</b> (KPI gap: idle share ${idle[0] ? p1(idle[0][1]) : "-"} in ${idle[0] ? esc(idle[0][0]) : "-"}) — record idle reasons daily in Machine idle entry, fix top 3 reasons (material wait, setting, breakdown), plan preventive maintenance. <i>Owner: Maintenance + Production.</i>`,
+      `<b>Overtime</b> (KPI gap: OT ${lk(o.otM)}/month) — approve OT only against a customer schedule shortfall; plan shifts in the Shift schedule app. <i>Owner: HR + Production.</i>`,
+      `<b>Quality loss</b> (KPI gap: rejection measured in one unit only) — start daily rejection / rework entry in all units, then attack the top 3 defects with 8D. <i>Owner: Quality.</i>`,
+      `<b>Customer spread</b> (KPI gap: top customer ${p1(k.top1)} of sales) — target new parts / customers so no customer is above 40%. <i>Owner: Management + Sales.</i>`,
+      `<b>Complete the picture</b> (KPI gap: power and overheads unknown) — load Tally P&amp;L, receivables and payables monthly so this page shows true profit and cash. <i>Owner: Accounts.</i>`];
+    const sav = (hd, cut) => (o.heads[hd] || 0) * cut;
+    const ben = [
+      `Cutting tool cost by 15% saves about <b>${lk(sav("Tool cost", 0.15))}</b> a year.`,
+      `Improving raw material yield by 2% saves about <b>${lk(sav("Raw material", 0.02))}</b> a year.`,
+      `Halving overtime saves about <b>${lk(o.ot / 2)}</b> a year.`,
+      `Cutting consumables and maintenance spend by 10% saves about <b>${lk(sav("Consumables", 0.1) + sav("Maintenance & spares", 0.1))}</b> a year.`,
+      `Together that is about <b>${lk(sav("Tool cost", 0.15) + sav("Raw material", 0.02) + o.ot / 2 + sav("Consumables", 0.1) + sav("Maintenance & spares", 0.1))}</b> a year — about <b>${p1(pc(sav("Tool cost", 0.15) + sav("Raw material", 0.02) + o.ot / 2 + sav("Consumables", 0.1) + sav("Maintenance & spares", 0.1), o.S))}</b> more margin on the same sales — plus less idle time means more output from the same machines and people.`];
+    return `<h3>What happened</h3>${li(hap)}<h3>Where we are now</h3>${li(now)}<h3>What we need to do next, and how</h3>${li(next)}<h3>Benefit to the organisation (estimate)</h3>${li(ben)}`;
+  }
+
+  /* ---------- presentation (full screen, one section per screen) ---------- */
+  let P = 0;
+  function show(i) { const sl = [...document.querySelectorAll(".slide")]; if (!sl.length) return; P = Math.max(0, Math.min(sl.length - 1, i)); sl.forEach((s, k) => s.classList.toggle("cur", k === P)); $("#pno").textContent = P + 1 + " / " + sl.length; }
+  function present() { document.body.classList.add("pres"); show(0); if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
+  function unpresent() { document.body.classList.remove("pres"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) document.body.classList.remove("pres"); });
+  document.addEventListener("keydown", (e) => { if (!document.body.classList.contains("pres")) return; if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(P + 1); } if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); show(P - 1); } });
+
+  async function load() {
+    $("#app").innerHTML = '<p style="color:var(--mut)">Loading one year of data for all units… this takes a few seconds.</p>';
+    const f = $("#f").value ? $("#f").value + "-01" : null, tv = $("#t").value;
+    const t = tv ? new Date(Date.UTC(+tv.slice(0, 4), +tv.slice(5), 0)).toISOString().slice(0, 10) : null;
+    S.D = await call("kmr_mgmt_review", { p_from: f, p_to: t });
+    $("#f").value = S.D.from.slice(0, 7); $("#t").value = S.D.to.slice(0, 7);
+    $("#units").innerHTML = [["all", "All units"]].concat(S.D.units.map((u) => [u.slug, u.code])).map(([s, n]) => `<button class="chip${S.unit === s ? " on" : ""}" data-u="${esc(s)}">${esc(n)}</button>`).join(" ");
+    $("#ref").textContent = "MR-" + S.D.to.slice(0, 7).replace("-", "") + "-" + (S.unit === "all" ? "ALL" : S.unit.slice(-4).toUpperCase());
+    draw();
+  }
+
+  (async () => {
+    try {
+      if (!(await QP.init("hrms"))) return;
+      const mob = matchMedia("(max-width: 820px)").matches; $("#home").href = mob ? "/it/m.html?co=" + encodeURIComponent(QP.slug) : "/it/app/" + encodeURIComponent(QP.slug);
+      $("#units").onclick = (e) => { const b = e.target.closest("[data-u]"); if (!b) return; S.unit = b.dataset.u; document.querySelectorAll("#units .chip").forEach((c) => c.classList.toggle("on", c === b)); $("#ref").textContent = "MR-" + S.D.to.slice(0, 7).replace("-", "") + "-" + (S.unit === "all" ? "ALL" : S.unit.slice(-4).toUpperCase()); draw(); };
+      $("#reload").onclick = () => load().catch((e) => say(e.message));
+      $("#present").onclick = present; $("#pexit").onclick = unpresent; $("#pnext").onclick = () => show(P + 1); $("#pprev").onclick = () => show(P - 1);
+      await load();
+    } catch (e) { say(e.message); $("#app").innerHTML = ""; }
+  })();
+})();
+</script></body></html>

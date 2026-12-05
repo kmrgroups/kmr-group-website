@@ -416,6 +416,9 @@ tsk:[
 ['IATF','7.5.3.2.1','Record retention','Tasks, comments and the status trail are kept in the database with JSON export and daily backup; the retention period is decided by the company.'],
 ['APQP','Plan & Define','Planning and tracking','Open items from APQP / PPAP reviews can be assigned as tasks with due dates; the dashboard shows the open and late items per person. APQP gate decisions stay in the APQP Planner.']],
 hrms:[
+['IATF','9.3.2.1','Management review inputs','Management review screen (salary-access people only): one year of sales, purchases from GRN (Goods Receipt Note) split into raw material, job work, tool, consumables, maintenance, gauges, packing, power/fuel and capital, employee and OT (overtime) cost, cost of poor quality (rejection / rework), customer share and machine idle hours, for every unit side by side.'],
+['IATF','9.3.3.1','Management review outputs','The review writes what happened, where we are, the actions (each tied to the KPI gap it closes, with an owner) and the estimated yearly benefit. Full-screen presentation keeps one section per screen.'],
+['IATF','9.1.3','Analysis and evaluation','Month trends, each cost as % of sales with green / amber / red against target ranges, and unit comparison. Power bill and overheads come from Tally and are marked as not yet loaded until then.'],
 ['ISO','7.1.2','People','Employee master with department, designation, shift and status (active / left); today\'s headcount, who is in, late or on leave, and machine status are on the dashboard.'],
 ['IATF','7.1.2','People (supplemental)','Shifts, weekly offs, holidays and leave are set once and applied to every person, so the people available on each shift can be seen from attendance.'],
 ['ISO','7.2','Competence (partly)','Department and designation are held for every person so a competence matrix can refer to them. Training and skill records are not kept in this version; keep them in your training register.'],
