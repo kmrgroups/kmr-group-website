@@ -71,8 +71,11 @@
     for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (/^sb-.+-auth-token$/.test(k)) localStorage.removeItem(k); }
     try { for (var j = sessionStorage.length - 1; j >= 0; j--) { var sk = sessionStorage.key(j); if (/^kmr-/.test(sk)) sessionStorage.removeItem(sk); } } catch (e) {}
     var p = portal(), co = (q.match(/[?&]co=([a-z0-9-]{2,61})/i) || [])[1] || (p && p.slug);
-    location.replace(co ? "/it/app/" + encodeURIComponent(co) : "/it/apps.html");
+    // phone: after signing in again, come back to the KMR Mobile buttons screen; desktop: the KMR Apps page
+    var ret = isMob() && co ? "?ret=" + encodeURIComponent("/it/m.html?co=" + co) : "";
+    location.replace(co ? "/it/app/" + encodeURIComponent(co) + ret : "/it/apps.html");
   };
+  function isMob() { return !!(window.matchMedia && matchMedia("(max-width: 820px)").matches); }
   function whoBox() {
     if (demo || document.getElementById("kmrWho")) return;
     var ss = session(); if (!ss) return;
@@ -84,13 +87,21 @@
         ".kmr-who .kw-u i{font-style:normal;width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;background:#fff;color:#0c1a3a;font-weight:800;font-size:11px;flex:none}" +
         ".kmr-who button{font:700 12px 'Segoe UI',system-ui,Arial,sans-serif;border:1px solid currentColor;background:transparent;color:inherit;border-radius:8px;padding:4px 9px;cursor:pointer}" +
         ".kmr-who.fixed{position:fixed;top:8px;right:10px;z-index:9000;background:#0c1a3a;color:#fff;padding:5px 8px;border-radius:10px;box-shadow:0 2px 8px #0003}" +
-        "@media (max-width:620px){.kmr-who .kw-t{display:none}.kmr-who{gap:5px;margin-left:6px}}@media print{.kmr-who{display:none!important}}";
+        ".kmr-who.mob{display:flex;width:100%;margin:0;padding:7px 12px;background:#0c1a3a;color:#fff;font-size:13px;border-bottom:1px solid #ffffff26;box-sizing:border-box}" +
+        ".kmr-who.mob .kw-home{color:#fff;text-decoration:none;font-weight:800;border:1px solid #ffffff66;border-radius:8px;padding:5px 10px;background:#ffffff14}" +
+        ".kmr-who.mob .kw-t{max-width:150px;overflow:hidden;text-overflow:ellipsis}.kmr-who.mob button{padding:5px 10px;font-size:13px}" +
+        "@media (max-width:380px){.kmr-who.mob .kw-t{display:none}}@media print{.kmr-who{display:none!important}}";
       document.head.append(st);
     }
     var box = document.createElement("span"); box.className = "kmr-who"; box.id = "kmrWho";
-    var em = String(ss.email).replace(/[<>&"]/g, "");
-    box.innerHTML = '<span class="kw-u" title="Signed in as ' + em + '"><i>' + em.charAt(0).toUpperCase() + '</i><span class="kw-t">' + em + '</span></span><button type="button" id="kmrOut" title="Sign out of all KMR apps">Sign out</button>';
+    var em = String(ss.email).replace(/[<>&"]/g, ""), pp = portal(), co = (q.match(/[?&]co=([a-z0-9-]{2,61})/i) || [])[1] || (pp && pp.slug) || "";
+    var onHome = /\/m\.html$/.test(location.pathname);
+    box.innerHTML = (isMob() ? (onHome ? '<span class="kw-h" style="opacity:.85">KMR Mobile</span>' : '<a class="kw-home" href="/it/m.html' + (co ? "?co=" + encodeURIComponent(co) : "") + '">← Mobile home</a>') + '<span style="flex:1"></span>' : "") +
+      '<span class="kw-u" title="Signed in as ' + em + '"><i>' + em.charAt(0).toUpperCase() + '</i><span class="kw-t">' + em + '</span></span><button type="button" id="kmrOut" title="Sign out of all KMR apps">Sign out</button>';
     box.querySelector("#kmrOut").onclick = function () { if (confirm("Sign out " + ss.email + " from all KMR apps?")) window.KMR_SSO.signOut(); };
+    if (isMob()) { box.classList.add("mob"); document.body.insertBefore(box, document.body.firstChild);
+      ["kmhome", "home"].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = "none"; });   // the strip already has the way back
+      return; }
     var role = document.getElementById("role"), top = (role && role.closest("header")) || document.querySelector("header");
     if (top && role && role.parentNode === top) { if (role.nextSibling) top.insertBefore(box, role.nextSibling); else top.append(box); }
     else if (top) top.append(box);
