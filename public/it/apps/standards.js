@@ -46,6 +46,7 @@ sales:[
 ['ISO','10.2','Nonconformity and corrective action - follow-up in ActionTrack','Where the company also has ActionTrack, an action plan can be turned into a task for its responsible person with the target date; the task links back to the action plan and the person is alerted on phone or computer. The action plan and its status stay in Sales Flow.'],
 ['ISO','8.2.1 / 8.2.3','Customer communication and review of requirements','Each customer and plant keeps its parts, price and monthly demand, so what was agreed is on record.'],
 ['ISO','8.1','Operational planning and control','The monthly sales plan is set part by part, with the daily plan and the despatch against it.'],
+['ISO','8.5.6','Control of changes - plan quantity','A customer schedule change is entered with the ± button next to the demand quantity: type how many to add or take away; the new total is shown and saved at once, so the plan always follows the latest customer schedule.'],
 ['IATF','8.2.3.1.3','Organizational manufacturing feasibility','Plan against demand is checked before it is accepted; over-plan and unplanned quantity are flagged.'],
 ['ISO','9.1.2','Customer satisfaction - monitoring','Dispatch against plan is tracked every day, per part and per customer.'],
 ['IATF','9.1.2.1','Customer satisfaction: delivery performance','Plan vs actual, pending and over-dispatched quantity show delivery performance on the dashboard.'],

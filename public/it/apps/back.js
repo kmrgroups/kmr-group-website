@@ -49,7 +49,7 @@
   /* Every screen shows who is signed in (the login id), not just the role: the role chip becomes the e-mail, the role stays as its tooltip. */
   const loginId = () => { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^sb-.+-auth-token$/.test(k)) { const v = JSON.parse(localStorage.getItem(k)); const u = v && (v.user || (v.currentSession && v.currentSession.user)); if (u && u.email) return u.email; } } } catch (e) {} return ""; };
   const showLogin = () => { const el = document.getElementById("role"); if (!el || demo) return; const em = loginId(); if (!em || !el.textContent.trim() || el.textContent === em) return; el.title = "Role: " + el.textContent.trim(); el.textContent = em; el.style.textTransform = "none"; };
-  document.addEventListener("DOMContentLoaded", () => { showLogin(); new MutationObserver(showLogin).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+  if (!window.KMR_SSO) document.addEventListener("DOMContentLoaded", () => { showLogin(); new MutationObserver(showLogin).observe(document.body, { childList: true, subtree: true, characterData: true }); });
   /* plant list saved by the KMR Apps page; the switcher keeps the screen the person is on (the part after # in the address) */
   const kmrPlants = () => { try { const pp = JSON.parse(localStorage.getItem("kmr-portal") || "null"); return pp && Array.isArray(pp.plants) ? pp.plants : []; } catch (e) { return []; } };
   const plantSelect = () => {

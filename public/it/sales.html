@@ -402,7 +402,7 @@ function drawPlan() {
     return `<tr data-row="${id}" ${d ? 'style="background:#7c3aed12"' : ''}>
       <td>${esc(l.buyer_name)}</td><td>${clsChip(l.id)}<b>${esc(l.part_code)}</b><br><span class="mut">${esc(l.part_name)}</span></td>
       <td class="n"><input type="number" step="any" min="0" data-k="price" data-id="${id}" value="${l.price}" title="${l.price ? 'Price from Operations Master (you can change it)' : 'No price found in Operations Master — enter it'}" style="${l.price ? '' : 'border-color:var(--amber)'}" ${canEdit ? '' : 'disabled'}></td>
-      <td class="n"><input type="number" min="0" step="1" data-k="demand_qty" data-id="${id}" value="${l.demand_qty}" ${canEdit ? '' : 'disabled'}></td>
+      <td class="n"><div style="display:flex;gap:4px;justify-content:flex-end;align-items:center"><input type="number" min="0" step="1" data-k="demand_qty" data-id="${id}" value="${l.demand_qty}" ${canEdit ? '' : 'disabled'}>${canEdit ? `<button type="button" class="btn ghost sm" data-adj="${id}" title="Add to or take away from this quantity" style="padding:2px 8px;font-weight:800">±</button>` : ''}</div><div class="adjbox" data-adjbox="${id}" hidden></div></td>
       <td>${schedInputs(l, i, d)}</td>
       <td class="n pv">${money(l.demand_qty * l.price, l.currency)}</td>
       <td class="n pd">${c ? fmt(c.done) : '—'}</td><td class="n pn">${c ? fmt(c.pending) : '—'}</td>
@@ -493,6 +493,29 @@ document.addEventListener('click', async e => {
       renderPlan();
     }
   } catch (err) { say(err.message); }
+});
+/* ± next to the demand quantity: type how many to add or take away; the new total is saved at once (an unsaved new row is saved with "Save plan") */
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-adj]'); if (b) {
+    const id = b.dataset.adj, box = document.querySelector(`[data-adjbox="${id}"]`); if (!box) return;
+    if (!box.hidden) { box.hidden = true; return; }
+    const l = rowOf(id); box.hidden = false;
+    box.innerHTML = `<div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px;flex-wrap:wrap"><input type="number" min="0" step="1" data-adjq="${id}" placeholder="Qty" style="width:80px"><button type="button" class="btn sm" data-adjgo="${id}|1">＋ Add</button><button type="button" class="btn ghost sm" data-adjgo="${id}|-1">− Subtract</button></div><div class="mut" style="font-size:11px;text-align:right">Now ${fmt(l ? +l.demand_qty || 0 : 0)}</div>`;
+    const q = box.querySelector('[data-adjq]'); q.focus();
+    q.onkeydown = (k) => { if (k.key === 'Enter') box.querySelector('[data-adjgo$="|1"]').click(); if (k.key === 'Escape') box.hidden = true; };
+    return;
+  }
+  const g = e.target.closest('[data-adjgo]'); if (!g) return;
+  const [id, sg] = g.dataset.adjgo.split('|'), l = rowOf(id), box = document.querySelector(`[data-adjbox="${id}"]`), q = box && box.querySelector('[data-adjq]');
+  const n = Math.abs(Math.round(+(q && q.value) || 0)); if (!l || !n) { if (q) q.focus(); return say('Type the quantity to add or subtract.'); }
+  const before = +l.demand_qty || 0, after = Math.max(0, before + (+sg) * n);
+  if (+sg < 0 && n > before) say(`Only ${fmt(before)} is planned, so it becomes 0.`);
+  l.demand_qty = after; const inp = document.querySelector(`input[data-k="demand_qty"][data-id="${id}"]`); if (inp) inp.value = after;
+  box.hidden = true; refreshRow(id); renderDash();
+  if (isNew(id)) { const sb = $('#savep'); if (sb) sb.disabled = !canSave(); return say(`${l.part_code}: ${fmt(before)} ${+sg > 0 ? '+' : '−'} ${fmt(n)} = ${fmt(after)}. Press Save plan to keep this new part.`, true); }
+  try { const { _dirty, ...row } = l; await api.rpc('kmr_sf_save_lines', { p: [{ ...row, month: M + '-01' }], p_slug: slug }); l._dirty = false;
+    say(`${l.part_code}: ${fmt(before)} ${+sg > 0 ? '+' : '−'} ${fmt(n)} = ${fmt(after)} — saved.`, true); const sb = $('#savep'); if (sb) sb.disabled = !canSave();
+  } catch (err) { l.demand_qty = before; if (inp) inp.value = before; refreshRow(id); say(err.message); }
 });
 // typing: update the figures in place (no re-draw, so no jumping and the Save button wakes up straight away)
 document.addEventListener('input', e => {

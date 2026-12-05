@@ -56,4 +56,45 @@
   };
   // Not signed in at all → straight to the KMR Apps sign-in (then back to this tool)
   if (window.KMR_SSO.active && !hasSession() && !fromPortal) location.replace(portalUrl());
+
+  /* Every screen of every app: who is signed in and "Sign out", always in the top right corner (same look everywhere). */
+  function session() {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (/^sb-.+-auth-token$/.test(k)) { try { var v = JSON.parse(localStorage.getItem(k)); var u = v && (v.user || (v.currentSession && v.currentSession.user)); if (u && u.email) return { email: u.email, token: v.access_token || (v.currentSession && v.currentSession.access_token) }; } catch (e) {} }
+    }
+    return null;
+  }
+  window.KMR_SSO.signOut = function () {
+    var ss = session(), C = window.COMPANY_CONFIG || {};
+    try { if (ss && ss.token && C.supabaseUrl && C.supabaseAnonKey) fetch(C.supabaseUrl + "/auth/v1/logout", { method: "POST", headers: { apikey: C.supabaseAnonKey, Authorization: "Bearer " + ss.token }, keepalive: true }); } catch (e) {}
+    for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (/^sb-.+-auth-token$/.test(k)) localStorage.removeItem(k); }
+    try { for (var j = sessionStorage.length - 1; j >= 0; j--) { var sk = sessionStorage.key(j); if (/^kmr-/.test(sk)) sessionStorage.removeItem(sk); } } catch (e) {}
+    var p = portal(), co = (q.match(/[?&]co=([a-z0-9-]{2,61})/i) || [])[1] || (p && p.slug);
+    location.replace(co ? "/it/app/" + encodeURIComponent(co) : "/it/apps.html");
+  };
+  function whoBox() {
+    if (demo || document.getElementById("kmrWho")) return;
+    var ss = session(); if (!ss) return;
+    if ([].some.call(document.querySelectorAll("button,a"), function (b) { return /^\s*(sign|log)\s*out\s*$/i.test(b.textContent || "") && b.id !== "kmrOut"; })) return;   // the app already has its own
+    if (!document.getElementById("kmrWhoCss")) {
+      var st = document.createElement("style"); st.id = "kmrWhoCss";
+      st.textContent = ".kmr-who{display:inline-flex;align-items:center;gap:8px;margin-left:10px;font:600 12px/1.2 'Segoe UI',system-ui,Arial,sans-serif;white-space:nowrap;flex:none}" +
+        ".kmr-who .kw-u{display:inline-flex;align-items:center;gap:5px;max-width:240px;overflow:hidden;text-overflow:ellipsis;opacity:.95}" +
+        ".kmr-who .kw-u i{font-style:normal;width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;background:#fff;color:#0c1a3a;font-weight:800;font-size:11px;flex:none}" +
+        ".kmr-who button{font:700 12px 'Segoe UI',system-ui,Arial,sans-serif;border:1px solid currentColor;background:transparent;color:inherit;border-radius:8px;padding:4px 9px;cursor:pointer}" +
+        ".kmr-who.fixed{position:fixed;top:8px;right:10px;z-index:9000;background:#0c1a3a;color:#fff;padding:5px 8px;border-radius:10px;box-shadow:0 2px 8px #0003}" +
+        "@media (max-width:620px){.kmr-who .kw-t{display:none}.kmr-who{gap:5px;margin-left:6px}}@media print{.kmr-who{display:none!important}}";
+      document.head.append(st);
+    }
+    var box = document.createElement("span"); box.className = "kmr-who"; box.id = "kmrWho";
+    var em = String(ss.email).replace(/[<>&"]/g, "");
+    box.innerHTML = '<span class="kw-u" title="Signed in as ' + em + '"><i>' + em.charAt(0).toUpperCase() + '</i><span class="kw-t">' + em + '</span></span><button type="button" id="kmrOut" title="Sign out of all KMR apps">Sign out</button>';
+    box.querySelector("#kmrOut").onclick = function () { if (confirm("Sign out " + ss.email + " from all KMR apps?")) window.KMR_SSO.signOut(); };
+    var role = document.getElementById("role"), top = (role && role.closest("header")) || document.querySelector("header");
+    if (top && role && role.parentNode === top) { if (role.nextSibling) top.insertBefore(box, role.nextSibling); else top.append(box); }
+    else if (top) top.append(box);
+    else { box.classList.add("fixed"); document.body.append(box); }
+  }
+  if (!demo) { document.addEventListener("DOMContentLoaded", function () { whoBox(); setTimeout(whoBox, 2500); }); }
 })();
