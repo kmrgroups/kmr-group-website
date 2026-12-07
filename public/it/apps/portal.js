@@ -39,6 +39,7 @@
     cad: { color: "#0369A1", desc: "Draw 2D engineering drawings the AutoCAD way — command line, snaps, layers, dimensions, hatches, blocks, title blocks, DXF in and out, print to PDF, with revision control.", demo: "/it/cad.html?demo=1" },
     mom: { color: "#7C3AED", desc: "Record every meeting by voice or typing, in Indian and international languages; one click turns the text into points; translate them and follow up the actions.", demo: "/it/mom.html?demo=1" },
     tlp: { color: "#0D9488", desc: "Plan tools from the production plan, watch tool life on every machine and keep a bin card of every tool receipt, issue and amendment.", demo: "/it/tlp.html?demo=1" },
+    lay: { color: "#0D9488", desc: "Unit layout at 1:1 by cell: pick a part to see its material flow from stores to final inspection; colour every machine by capacity load, utilisation, idle, rejection or power." },
     idl: { color: "#DC2626", desc: "Tick the machines that stood idle in each shift and pick the reason from a list; see idle hours by reason, machine and shift." },
     rej: { color: "#E11D48", desc: "Enter rejected pieces on the phone by part, defect and section; see scrap cost, PPM and the Pareto of parts and defects, and keep the monthly rejection sheet." },
     jwk: { color: "#EA580C", desc: "Record material sent to job-work suppliers and received back from the phone, and see what is lying at every supplier, part and process." },
@@ -63,7 +64,7 @@
   let brand = { name: "KMR Apps", logo_url: null }, rows = [], user = null, stats = {}, isAdmin = false, view = "home", ops = null, media = {}, plants = [], THEME = "";
 
   /** top of an app card: the app photo set in Website CMS (or the built-in illustration) — never a video: videos are for the public website only */
-  const ART = { hrms: 1, balloon: 1, pd: 1, capacity: 1, sales: 1, calib: 1, apqp: 1, ppap: 1, rmp: 1, mmd: 1, mnt: 1, tlp: 1, csp: 1, jwk: 1, idl: 1, rej: 1, bud: 1, ppl: 1, mlp: 1, mom: 1, cad: 1, tsk: 1, msa: 1, spc: 1, crm: 1, d8: 1, qms: 1, aud: 1, off: 1, layout: 1, dwm: 1, dcg: 1, inv: 1, connect: 1, cctv: 1, announce: 1, pnl: 1, bud: 1 };
+  const ART = { hrms: 1, balloon: 1, pd: 1, capacity: 1, sales: 1, calib: 1, apqp: 1, ppap: 1, rmp: 1, mmd: 1, mnt: 1, tlp: 1, csp: 1, jwk: 1, idl: 1, lay: 1, rej: 1, bud: 1, ppl: 1, mlp: 1, mom: 1, cad: 1, tsk: 1, msa: 1, spc: 1, crm: 1, d8: 1, qms: 1, aud: 1, off: 1, layout: 1, dwm: 1, dcg: 1, inv: 1, connect: 1, cctv: 1, announce: 1, pnl: 1, bud: 1 };
   const safeUrl = (u) => (/^(https:\/\/|\/)/.test(u || "") ? String(u).replace(/["<>]/g, "") : "");
   function mediaHtml(r) {
     const m = media[r.product_code] || {}, img = safeUrl(m.img) || (ART[r.product_code] ? `/img/kmr/app-${r.product_code}.svg` : "");
@@ -184,7 +185,7 @@
     location.href = path + (path.includes("?") ? "&" : "?") + "kmr=1" + (SLUG ? "&co=" + encodeURIComponent(SLUG) : "") + tail;
   }
 
-  const GROUPS = [["Quality & engineering", "#7C3AED", ["cad", "balloon", "pd", "apqp", "ppap", "calib", "msa", "spc", "rej", "d8", "aud", "qms"]], ["Planning & production", "#10B981", ["capacity", "sales", "crm", "rmp", "mmd", "dcg", "inv", "pnl", "bud", "ppl", "mlp", "mnt", "idl", "announce", "tlp", "csp", "jwk", "layout"]], ["People & meetings", "#0EA5E9", ["hrms", "mom", "connect", "cctv", "tsk", "off", "dwm"]]];
+  const GROUPS = [["Quality & engineering", "#7C3AED", ["cad", "balloon", "pd", "apqp", "ppap", "calib", "msa", "spc", "rej", "d8", "aud", "qms"]], ["Planning & production", "#10B981", ["capacity", "sales", "crm", "rmp", "mmd", "dcg", "inv", "pnl", "bud", "ppl", "mlp", "mnt", "idl", "announce", "tlp", "csp", "jwk", "layout", "lay"]], ["People & meetings", "#0EA5E9", ["hrms", "mom", "connect", "cctv", "tsk", "off", "dwm"]]];
   function imgOf(r) { const m = media[r.product_code] || {}; return safeUrl(m.img) || (ART[r.product_code] ? `/img/kmr/app-${r.product_code}.svg` : ""); }
   function tile(r, locked) {
     const m = META[r.product_code] || {}, im = imgOf(r), st = stats[r.product_code] || {};

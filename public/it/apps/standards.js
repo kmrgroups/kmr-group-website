@@ -254,6 +254,17 @@ idl:[
 ['ISO','10.2','Nonconformity and corrective action','The reasons with most idle hours are ranked so corrective actions can be aimed at them.'],
 ['VDA','P6','Process / service - resources','Machine availability by shift supports the resources element of the process audit.'],
 ['ISO','7.5.3','Control of documented information','Changes and deletes need a reason; every save, change and delete is kept in a permanent log that cannot be changed.']],
+lay:[
+['IATF','7.1.3.1','Plant, facility and equipment planning','The 1:1 layout of every machine (physically measured sizes) is planned by cell with the material flow of each part from stores to final inspection, the floor space used, and free space kept for new machines; any change is checked again in this screen.'],
+['ISO','7.1.3','Infrastructure','Every machine in the machine master is placed in the layout with its type, cell, existing line, size and asset; machines without a measured size are shown dashed until measured.'],
+['ISO','7.1.4','Environment for the operation of processes','Gangways (2.4 m main, 1.5–1.8 m operator aisles), door clear zones of 1.5 m and the dispatch / scissor-lift corner are kept free; the layout check reports overlaps and blocked doors or gangways.'],
+['IATF','8.5.1.5','Total productive maintenance','Utilisation, idle hours (free capacity and losses by reason) and capacity load are shown on each machine for any period, from the ERP daily production report.'],
+['IATF','9.1.1.1','Monitoring and measurement of manufacturing processes','Running hours, quantity × ERP cycle time and available hours give utilisation and load per machine; bottlenecks (load near or above 85 %) are coloured red.'],
+['ISO','8.5.4','Preservation','Every cell has a WIP rack at its start and every operator has an IN tray and an OUT tray, so parts are not kept on the floor and stages are not mixed.'],
+['ISO','8.7','Control of nonconforming outputs','Final inspection has a red bin (quarantine) and an OK finished-goods rack; rejected pieces entered against a machine are shown on that machine.'],
+['APQP','2.13 / 3.5','Floor plan layout and process flow chart','Selecting a part draws its process route on the layout, step by step on the machines actually used, with the travel distance from stores to final inspection.'],
+['VDA','P6.4 / P6.5','Material flow, storage and transport; process results','Part-wise flow lines, cell WIP racks and the travel distance per part support the process audit questions on material flow and storage.'],
+['ISO','7.5.3','Control of documented information','Every printout carries the customer logo, a unique reference number and the format number F-LYT-01 Rev 01 in the footer of every page.']],
 rej:[
 ['ISO','8.7','Control of nonconforming outputs','Every rejected piece is recorded with date, shift, part, machine, section and defect, as scrap or rework, so nonconforming output is identified and its disposition is known.'],
 ['IATF','8.7.1.7','Nonconforming product disposition','Scrap and rework are recorded separately; the scrap cost of each part is shown from its cost per piece.'],
