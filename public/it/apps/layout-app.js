@@ -11,7 +11,7 @@
   const RC = { M: "Free capacity (no work loaded, holiday)", K: "Other reasons", J: "Layout change / setting", I: "Preventive maintenance", H: "Electrical problem", G: "Breakdown",
     A: "No operator", B: "No raw material", E: "Trials", F: "Code F", D: "Code D", N: "Code N", "0": "Code 0" };
   const VIEWS = [
-    ["type", "Machine type / cell"], ["load", "Capacity load %"], ["util", "Utilisation %"], ["idle", "Idle %"], ["rej", "Rejection (pieces)"], ["power", "Power consumption (kWh)"]];
+    ["type", "Machine type / cell"], ["size", "Machine size (L × W) & operator side"], ["load", "Capacity load %"], ["util", "Utilisation %"], ["idle", "Idle %"], ["rej", "Rejection (pieces)"], ["power", "Power consumption (kWh)"]];
   const BAND = {
     load: { txt: "Capacity load % = produced quantity × ERP cycle time ÷ available hours", leg: [["≥ 85 % bottleneck", "#FCA5A5"], ["60–85 % high", "#FDE68A"], ["30–60 % normal", "#BBF7D0"], ["< 30 % spare capacity", "#BFDBFE"]],
       c: (v) => (v >= 85 ? "#FCA5A5" : v >= 60 ? "#FDE68A" : v >= 30 ? "#BBF7D0" : "#BFDBFE"), f: (v) => nf(v) + "%" },
@@ -35,6 +35,10 @@
     return 65;
   }
 
+  function face(m) {   // the side the operator works at (thick edge): [x1,y1,x2,y2]
+    if (m.face === "u-") return [m.u, m.v, m.u, m.v + m.dv];
+    return m.op[1] <= m.v ? [m.u, m.v, m.u + m.du, m.v] : [m.u, m.v + m.dv, m.u + m.du, m.v + m.dv];
+  }
   function mount(el, GEO, DATA, opts) {
     opts = opts || {};
     const S = { view: "type", part: "", step: -1, sel: null, hpd: GEO.hpd || 22, ops: true, pods: true };
@@ -102,6 +106,7 @@
       add(t(22, -5.9, "NORTH EAST", 0.6, 'fill="#15803D" font-weight="800"') + t(22, 32.7, "SOUTH WEST", 0.6, 'fill="#15803D" font-weight="800"') + t(-5.5, 13.5, "NORTH WEST", 0.6, 'fill="#15803D" font-weight="800" transform="rotate(-90 -5.5 13.5)"') + t(47, -5.9, "SOUTH EAST ►", 0.6, 'fill="#15803D" font-weight="800"'));
       add(t(22, -2.6, "44.0 m building", 0.45, 'fill="#0891B2"') + t(-2.6, 13.5, "27.0 m", 0.45, 'fill="#0891B2" transform="rotate(-90 -2.6 13.5)"'));
 
+      Object.values(GEO.bands || {}).forEach((b) => add(`<text x="${b.u0 + 0.1}" y="${b.a0 + b.aw / 2 + 0.42}" font-size="0.34" font-weight="700" fill="#0C4A6E">${esc(b.name)} · operator aisle ${b.aw} m</text>`));
       // which machines belong to the chosen part
       const part = parts.find((p) => p.code === S.part); const used = {};
       if (part) part.steps.forEach((s, si) => s.mcs.forEach(([k, q]) => { if (POS[k]) (used[k] = used[k] || []).push(si); }));
@@ -109,11 +114,12 @@
       if (S.pods) (GEO.pods || []).forEach((g, i) => {
         const B = g.map((j) => MS[j]); const u0 = Math.min(...B.map((m) => m.u)) - 0.12, u1 = Math.max(...B.map((m) => m.u + m.du)) + 0.12, v0 = Math.min(...B.map((m) => m.v)) - 0.12, v1 = Math.max(...B.map((m) => m.v + m.dv)) + 0.12;
         add(r(u0, v0, u1 - u0, v1 - v0, 'fill="none" stroke="#9333EA" stroke-width="0.06" stroke-dasharray="0.35 0.18"'));
-        const ov = B[0].op[1], tv = ov + (ov > v1 ? 0.6 : -0.6); add(t((u0 + u1) / 2, tv, `P${i + 1} · 1 operator · ${g.length} machines`, 0.3, 'fill="#7E22CE" font-weight="700"'));
+        add(`<text x="${B[0].op[0] + 0.3}" y="${B[0].op[1]}" font-size="0.32" font-weight="700" fill="#7E22CE" dominant-baseline="middle"><title>Operator P${i + 1} runs ${g.length} machines</title>P${i + 1}</text>`);
       });
       MS.forEach((m, i) => {
         const st = stat(m); let fill = (COL[m.g] || COL.Other)[0]; const ec = (COL[m.g] || COL.Other)[1]; let val = "";
-        if (S.view !== "type") { const v = viewVal(st); if (v == null) { fill = "#F1F5F9"; val = "no data"; } else { fill = BAND[S.view].c(v); val = BAND[S.view].f(v); } }
+        if (S.view === "size") { val = m.assumed ? "size not measured" : nf(m.L, 1) + " × " + nf(m.W, 1) + " m"; fill = m.assumed ? "#FEF3C7" : fill; }
+        else if (S.view !== "type") { const v = viewVal(st); if (v == null) { fill = "#F1F5F9"; val = "no data"; } else { fill = BAND[S.view].c(v); val = BAND[S.view].f(v); } }
         const dim = part && !used[m.k]; const hl = part && used[m.k] && (S.step < 0 || used[m.k].includes(S.step));
         const rot = m.dv > m.du * 1.1, along = rot ? m.dv : m.du, across = rot ? m.du : m.dv;
         const code = m.code.replace(" (no code)", "*"), fs = Math.max(0.26, Math.min(0.5, (along * 0.9) / (0.6 * code.length), across * 0.3));
@@ -121,20 +127,22 @@
         const cx = m.u + m.du / 2, cy = m.v + m.dv / 2, tr = rot ? ` transform="rotate(-90 ${cx} ${cy})"` : "";
         add(`<g class="ly-m${S.sel === i ? " sel" : ""}" data-i="${i}" opacity="${dim ? 0.3 : 1}"><title>${esc(m.code + " · " + m.name + " · " + m.type + (val ? " · " + val : ""))}</title>`);
         add(r(m.u, m.v, m.du, m.dv, `fill="${fill}" stroke="${hl ? "#DC2626" : S.sel === i ? "#0F172A" : ec}" stroke-width="${hl ? 0.14 : S.sel === i ? 0.12 : 0.05}"${m.assumed ? ' stroke-dasharray="0.2 0.12"' : ""}`));
-        const L = [[code, fs, 700, "#0F172A"], [m.type, ft, 500, ec]]; if (val) L.push([val, fv, 800, "#0F172A"]);
+        { const fe = face(m); add(`<line x1="${fe[0]}" y1="${fe[1]}" x2="${fe[2]}" y2="${fe[3]}" stroke="#0F172A" stroke-width="0.16"/>`); }
+        const sz = m.assumed ? "size ?" : (+m.L).toString() + "×" + (+m.W).toString();
+        const L = [[code, fs, 700, "#0F172A"], [m.type, ft, 500, ec]]; if (S.view !== "size") L.push([sz, Math.max(0.2, ft * 0.95), 500, "#334155"]); if (val) L.push([val, fv, 800, "#0F172A"]);
+        if (L.reduce((a, l) => a + l[1] * 1.15, 0) > across * 0.95) L.splice(1, 1);
         const H = L.reduce((a, l) => a + l[1] * 1.15, 0); let off = -H / 2;
         L.forEach(([s, f, w, c]) => { const h = f * 1.15; off += h / 2; add(`<text x="${cx}" y="${cy + off}" font-size="${f}" font-weight="${w}" fill="${c}" text-anchor="middle" dominant-baseline="middle"${tr}>${esc(s)}</text>`); off += h / 2; });
         add("</g>");
       });
-      if (S.ops) MS.forEach((m) => {
-        const [ou, ov] = m.op; let tu = ou, tv = ov;
-        if (ov < m.v) tv = m.v; else if (ov > m.v + m.dv) tv = m.v + m.dv; else if (ou < m.u) tu = m.u; else tu = m.u + m.du;
-        const horiz = Math.abs(tv - ov) > Math.abs(tu - ou), d = m.du < 1.5 ? 0.5 : 0.62, s = 0.36;
-        const a = horiz ? [ou - d, ov] : [ou, ov - d], b = horiz ? [ou + d, ov] : [ou, ov + d];
-        add(`<line x1="${ou}" y1="${ov}" x2="${tu + (ou - tu) * 0.15}" y2="${tv + (ov - tv) * 0.15}" stroke="#0F172A" stroke-width="0.04" marker-end="url(#ao)"/>`);
-        add(`<circle cx="${ou}" cy="${ov}" r="0.17" fill="#FDE047" stroke="#0F172A" stroke-width="0.03"/>`);
+      if (S.ops) { const seen = {}; MS.forEach((m) => {
+        const [ou, ov] = m.op, fe = face(m), s = 0.3;
+        const tu = fe[0] === fe[2] ? fe[0] : Math.min(Math.max(ou, m.u + 0.15), m.u + m.du - 0.15), tv = fe[1] === fe[3] ? fe[1] : Math.min(Math.max(ov, m.v + 0.15), m.v + m.dv - 0.15);
+        add(`<line x1="${ou}" y1="${ov}" x2="${tu + (ou - tu) * 0.12}" y2="${tv + (ov - tv) * 0.12}" stroke="#0F172A" stroke-width="0.035" marker-end="url(#ao)"/>`);
+        const k = ou.toFixed(2) + "," + ov.toFixed(2); if (!seen[k]) { seen[k] = 1; add(`<circle cx="${ou}" cy="${ov}" r="0.17" fill="#FDE047" stroke="#0F172A" stroke-width="0.03"/>`); }
+        let a, b; if (fe[1] === fe[3]) { const d = ov > fe[1] ? 0.22 : -0.22; a = [m.u + 0.2, fe[1] + d]; b = [m.u + m.du - 0.2, fe[1] + d]; } else { a = [fe[0] - 0.22, m.v + 0.2]; b = [fe[0] - 0.22, m.v + m.dv - 0.2]; }
         add(r(a[0] - s / 2, a[1] - s / 2, s, s, 'fill="#16A34A"') + r(b[0] - s / 2, b[1] - s / 2, s, s, 'fill="#2563EB"'));
-      });
+      }); }
       // part flow
       if (part) {
         const pts = [GEO.stores_xy]; const nums = [];
@@ -151,6 +159,7 @@
 
     function legend() {
       if (S.view === "type") return `<h3>Machine type</h3>${Object.entries(COL).filter(([k]) => k !== "Other").map(([k, [f, e]]) => `<div class="lg"><i style="background:${f};border-color:${e}"></i>${esc(GNAME[k] || k)}</div>`).join("")}`;
+      if (S.view === "size") return `<h3>Machine size & operator side</h3><p class="sm">Each block shows length × width in metres as physically measured. The thick black edge is the side the operator works at (L or W as marked on the working-direction sheet).</p><div class="lg"><i style="background:#FEF3C7"></i>Size not measured yet (1.2 × 1.2 m assumed)</div>`;
       const B = BAND[S.view]; return `<h3>${esc(VIEWS.find((v) => v[0] === S.view)[1])}</h3><p class="sm">${esc(B.txt)}</p>${B.leg.map(([t, c]) => `<div class="lg"><i style="background:${c}"></i>${esc(t)}</div>`).join("")}<div class="lg"><i style="background:#F1F5F9"></i>No record in the ERP production report</div>`;
     }
     function totals() {
@@ -177,7 +186,7 @@
       return `<h3>${esc(m.code)} – ${esc(m.name)}</h3>
         <table class="ly-t kv"><tbody>
         <tr><th>Type · cell</th><td>${esc(m.type)} · ${esc(m.cell)}</td></tr><tr><th>Existing line</th><td>${esc(m.line)} (list Sl no ${esc(m.sl)})</td></tr>
-        <tr><th>Size</th><td>${m.assumed ? "not measured (1.2 × 1.2 m assumed)" : nf(m.L, 2) + " × " + nf(m.W, 2) + " m"}</td></tr>
+        <tr><th>Size (L × W)</th><td>${m.assumed ? "not measured (1.2 × 1.2 m assumed)" : nf(m.L, 2) + " × " + nf(m.W, 2) + " m"}</td></tr><tr><th>Operator side</th><td>${m.side === "W" ? "W – width side" : "L – length side"} (thick edge)</td></tr>
         <tr><th>Connected load</th><td>${s.kw ? nf(s.kw, 1) + " kW (" + s.kwSrc + ")" : "not known"}</td></tr>
         ${s.has ? `<tr><th>Running hours</th><td>${nf(s.run)} h on ${nf(s.days)} days</td></tr><tr><th>Utilisation</th><td><b>${nf(s.util)}%</b></td></tr>
         <tr><th>Capacity load</th><td><b>${nf(s.load)}%</b> (${nf(s.std)} standard hours)</td></tr><tr><th>Idle</th><td>${nf(s.idle)} h (${nf(s.idlePc)}%) · entered in ERP: free ${nf(s.free)} h, losses ${nf(s.loss)} h</td></tr>
@@ -188,7 +197,7 @@
     }
     function draw() {
       $("#lySvg").innerHTML = svg();
-      $("#lySide").innerHTML = `<div class="card">${totals()}</div><div class="card">${legend()}<div class="lg"><i style="background:#FDE047;border-radius:50%"></i>Operator + working direction</div><div class="lg"><i style="background:#16A34A"></i>IN tray</div><div class="lg"><i style="background:#2563EB"></i>OUT tray</div><div class="lg"><i style="border:2px dashed #9333EA;background:none"></i>Multi-machine pod (1 operator)</div><div class="lg"><i style="background:#F0FDF4;border:2px dashed #16A34A"></i>Cell WIP (work in progress) rack</div><div class="lg"><i style="border:2px dashed #7C3AED;background:#fff"></i>Space for a new machine</div><div class="lg"><i style="background:#FEF9C3;border-color:#A16207"></i>Final inspection (red bin = rejected, OK = finished goods)</div></div>
+      $("#lySide").innerHTML = `<div class="card">${totals()}</div><div class="card">${legend()}<div class="lg"><i style="background:#FDE047;border-radius:50%"></i>Operator + working direction</div><div class="lg"><i style="background:#16A34A"></i>IN tray</div><div class="lg"><i style="background:#2563EB"></i>OUT tray</div><div class="lg"><i style="border:2px dashed #9333EA;background:none"></i>Machines run by one operator (P1, P2 …)</div><div class="lg"><i style="background:#0F172A;height:4px"></i>Operator side of the machine</div><div class="lg"><i style="background:#F0FDF4;border:2px dashed #16A34A"></i>Cell WIP (work in progress) rack</div><div class="lg"><i style="border:2px dashed #7C3AED;background:#fff"></i>Space for a new machine</div><div class="lg"><i style="background:#FEF9C3;border-color:#A16207"></i>Final inspection (red bin = rejected, OK = finished goods)</div></div>
         ${S.part ? `<div class="card">${partPanel()}</div>` : ""}<div class="card">${machinePanel()}</div>`;
     }
     $("#lyView").onchange = (e) => { S.view = e.target.value; draw(); };
