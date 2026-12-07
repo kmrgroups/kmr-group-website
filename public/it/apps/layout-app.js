@@ -39,17 +39,35 @@
     if (m.face === "u-") return [m.u, m.v, m.u, m.v + m.dv];
     return m.op[1] <= m.v ? [m.u, m.v, m.u + m.du, m.v] : [m.u, m.v + m.dv, m.u + m.du, m.v + m.dv];
   }
-  function mount(el, GEO, DATA, opts) {
+  function mount(el, GEO0, DATA, opts) {
     opts = opts || {};
-    const S = { view: "type", part: "", step: -1, sel: null, hpd: GEO.hpd || 22, ops: true, pods: true };
-    const MS = GEO.machines;
+    const OPTS = GEO0.options || null;
+    const S = { view: "type", part: "", step: -1, sel: null, hpd: (OPTS ? OPTS[GEO0.default] : GEO0).hpd || 22, ops: true, pods: true, opt: OPTS ? GEO0.default : "" };
+    let GEO, MS, POS;
+    function setOpt(k) {
+      GEO = OPTS ? OPTS[k] : GEO0; MS = GEO.machines; POS = {};
+      MS.forEach((m, i) => (m.ks && m.ks.length ? m.ks : [m.k]).forEach((k2) => { if (k2) (POS[k2] = POS[k2] || []).push(i); }));
+    }
+    setOpt(S.opt);
     const kwM = {}; (DATA.master || []).forEach((m) => { if (m[3]) { kwM[m[1]] = +m[3]; if (m[4]) kwM[m[4]] = +m[3]; } });
-    const POS = {}; MS.forEach((m, i) => { if (m.k) (POS[m.k] = POS[m.k] || []).push(i); });
     const parts = (DATA.parts || []).map((p) => ({ code: p.code, name: p.name, qty: +p.qty || 0, steps: (p.steps || []).map((s) => ({ proc: s[0] || "(no process name)", rk: s[1] != null ? +s[1] : rank(s[0]), mcs: s[2] || [], q: s[3] })).sort((a, b) => a.rk - b.rk) }));
+    const LINES = { "LINE:DS": ["DS", "Drive shaft line (OP1 → OP7, current line layout)"], "LINE:DES": ["DES", "Drive-end shield line (OP1 → OP8, current line layout)"] };
+    function partFor(code) {     // a part, or a whole line by its operation numbers; steps ordered by the line OP number where the machine has one
+      if (LINES[code]) {
+        const by = {}; MS.forEach((m) => { if (m.opno && m.opno[0] === LINES[code][0]) (by[m.opno[1]] = by[m.opno[1]] || []).push(m); });
+        return { code, name: LINES[code][1], qty: 0, line: true, steps: Object.keys(by).map(Number).sort((a, b) => a - b).map((n) => ({ proc: "OP" + n + (n === 3 && LINES[code][0] === "DES" ? " · OP4 · OP5 (same bed)" : ""), rk: n, mcs: by[n].map((m) => [(m.ks && m.ks[0]) || m.k, 1]) })) };
+      }
+      const p = parts.find((x) => x.code === code); if (!p) return null;
+      const key = (s) => { const b = s.mcs.find(([k]) => POS[k]); const m = b && MS[POS[b[0]][0]]; return m && m.opno && m.opno.length ? m.opno[1] * 10 + 5 : s.rk; };
+      return Object.assign({}, p, { steps: p.steps.map((s) => Object.assign({}, s, { key: key(s) })).sort((a, b) => a.key - b.key) });
+    }
     const madeOn = {}; parts.forEach((p) => p.steps.forEach((s) => s.mcs.forEach(([k, q]) => { (madeOn[k] = madeOn[k] || []).push([p, s.proc, +q]); })));
 
     function stat(m) {
-      const d = (DATA.machines || {})[m.k]; const kw = kwM[m.k] != null ? kwM[m.k] : m.kw; const kwSrc = kwM[m.k] != null ? "machine master" : "type average";
+      const ks = (m.ks && m.ks.length ? m.ks : [m.k]).filter((k) => (DATA.machines || {})[k]); let d = null;
+      if (ks.length) { d = { reasons: {} }; ks.forEach((k) => { const x = DATA.machines[k]; ["run", "free", "loss", "qty", "std", "rej", "rejv"].forEach((f) => (d[f] = (d[f] || 0) + (+x[f] || 0))); d.days = Math.max(d.days || 0, +x.days || 0); Object.entries(x.reasons || {}).forEach(([c, h]) => (d.reasons[c] = (d.reasons[c] || 0) + +h)); });
+        d.run /= ks.length; d.std /= ks.length; }
+      const kw = kwM[m.k] != null ? kwM[m.k] : m.kw; const kwSrc = kwM[m.k] != null ? "machine master" : "type average";
       const AV = (+DATA.work_days || 0) * S.hpd;
       if (!d || !AV) return { has: false, kw, kwSrc, AV };
       const run = +d.run || 0;
@@ -64,7 +82,8 @@
     el.innerHTML = `
 <div class="ly-bar">
   <label>View <select id="lyView">${VIEWS.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select></label>
-  <label>Part flow <select id="lyPart"><option value="">— pick a part to see its material flow —</option>${parts.filter((p) => p.steps.some((s) => s.mcs.some(([k]) => POS[k]))).map((p) => `<option value="${esc(p.code)}">${esc(p.code)} · ${esc(p.name)} (${nf(p.qty)} pcs)</option>`).join("")}</select></label>
+  ${OPTS ? `<label>Layout option <select id="lyOpt">${Object.entries(OPTS).map(([k, o]) => `<option value="${k}"${k === S.opt ? " selected" : ""}>${esc(o.title)}${k === GEO0.default ? " – recommended" : ""} · ${nf(o.km)} km/year</option>`).join("")}</select></label>` : ""}
+  <label>Part flow <select id="lyPart"><option value="">— pick a part or a line to see its material flow —</option><option value="LINE:DS">Drive shaft line (OP1 → OP7)</option><option value="LINE:DES">Drive-end shield line (OP1 → OP8)</option>${parts.filter((p) => p.steps.some((s) => s.mcs.some(([k]) => POS[k]))).map((p) => `<option value="${esc(p.code)}">${esc(p.code)} · ${esc(p.name)} (${nf(p.qty)} pcs)</option>`).join("")}</select></label>
   ${opts.live ? `<label>From <input type="month" id="lyF" value="${String(DATA.from).slice(0, 7)}"></label><label>to <input type="month" id="lyT" value="${String(DATA.to).slice(0, 7)}"></label><button class="ly-btn o" id="lyGo">Show</button>` : `<span class="ly-per">Period ${esc(DATA.from)} to ${esc(DATA.to)}</span>`}
   <label>Hours / day <input type="number" id="lyH" min="1" max="24" step="0.5" value="${S.hpd}" style="width:64px"></label>
   <label class="ly-ck"><input type="checkbox" id="lyOps" checked> Operators &amp; trays</label>
@@ -108,7 +127,7 @@
 
       Object.values(GEO.bands || {}).forEach((b) => add(`<text x="${b.u0 + 0.1}" y="${b.a0 + b.aw / 2 + 0.42}" font-size="0.34" font-weight="700" fill="#0C4A6E">${esc(b.name)} · operator aisle ${b.aw} m</text>`));
       // which machines belong to the chosen part
-      const part = parts.find((p) => p.code === S.part); const used = {};
+      const part = partFor(S.part); const used = {};
       if (part) part.steps.forEach((s, si) => s.mcs.forEach(([k, q]) => { if (POS[k]) (used[k] = used[k] || []).push(si); }));
       // pods
       if (S.pods) (GEO.pods || []).forEach((g, i) => {
@@ -150,6 +169,7 @@
         pts.push(GEO.fi_xy);
         const P2 = [pts[0]]; for (let j = 1; j < pts.length; j++) { P2.push([pts[j][0], pts[j - 1][1]]); P2.push(pts[j]); }
         add(`<polyline points="${P2.map((p) => p.join(",")).join(" ")}" fill="none" stroke="#DC2626" stroke-width="0.14" stroke-linejoin="round" marker-end="url(#ah)" opacity="0.9"/>`);
+        const dup = {}; nums.forEach((x) => { const k = x[0].join(","); dup[k] = (dup[k] || 0) + 1; x[0] = [x[0][0] + (dup[k] - 1) * 0.9, x[0][1]]; });
         nums.forEach(([p, si], n) => add(`<g class="ly-step" data-s="${si}"><circle cx="${p[0]}" cy="${p[1]}" r="0.42" fill="${S.step === si ? "#0F172A" : "#DC2626"}" stroke="#fff" stroke-width="0.06"/>${t(p[0], p[1] + 0.02, String(n + 1), 0.46, 'fill="#fff" font-weight="800"')}</g>`));
         add(t(GEO.stores_xy[0], GEO.stores_xy[1] - 0.6, "START (stores)", 0.36, 'fill="#DC2626" font-weight="800"'));
       }
@@ -169,11 +189,11 @@
         <p class="sm">Available hours per machine = ${nf(DATA.work_days)} working days × ${S.hpd} h = ${nf(DATA.work_days * S.hpd)} h.</p>`;
     }
     function partPanel() {
-      const p = parts.find((x) => x.code === S.part); if (!p) return "";
+      const p = partFor(S.part); if (!p) return "";
       let dist = 0; const pts = [GEO.stores_xy]; p.steps.forEach((s) => { const b = s.mcs.find(([k]) => POS[k]); if (b) pts.push(MS[POS[b[0]][0]].op); }); pts.push(GEO.fi_xy);
       for (let j = 1; j < pts.length; j++) dist += Math.abs(pts[j][0] - pts[j - 1][0]) + Math.abs(pts[j][1] - pts[j - 1][1]);
       let n = 0;
-      return `<h3>Process route – ${esc(p.name)}</h3><p class="sm">${esc(p.code)} · ${nf(p.qty)} pcs in the period · travel ≈ <b>${nf(dist)} m</b> per batch (stores → final inspection). Click a step to light up its machines.</p>
+      return `<h3>Process route – ${esc(p.name)}</h3><p class="sm">${p.line ? "Operation order as in the current line layout" : esc(p.code) + " · " + nf(p.qty) + " pcs in the period"} · travel ≈ <b>${nf(dist)} m</b> per batch (stores → final inspection). Click a step to light up its machines.</p>
         <table class="ly-t"><thead><tr><th>Sl no</th><th>Process</th><th>Machines (share of quantity)</th></tr></thead><tbody>${p.steps.map((s, si) => {
           const tot = s.mcs.reduce((a, x) => a + +x[1], 0) || 1; const inL = s.mcs.some(([k]) => POS[k]); if (inL) n++;
           return `<tr class="ly-sr${S.step === si ? " on" : ""}" data-s="${si}"><td>${inL ? n : "–"}</td><td>${esc(s.proc)}</td><td>${s.mcs.slice(0, 5).map(([k, q]) => `<span class="${POS[k] ? "" : "mut"}">${esc(POS[k] ? MS[POS[k][0]].code : k)} ${nf((q / tot) * 100)}%</span>`).join(", ")}${s.mcs.length > 5 ? " …" : ""}${inL ? "" : ' <span class="mut">(bench / not in layout – done in final inspection)</span>'}</td></tr>`; }).join("")}</tbody></table>`;
@@ -182,7 +202,7 @@
       if (S.sel == null) return `<p class="sm">Click any machine to see its details.</p>`;
       const m = MS[S.sel], s = stat(m);
       const rs = s.has ? Object.entries(s.reasons).sort((a, b) => b[1] - a[1]).map(([c, h]) => `<li>${esc(RC[c] || "Code " + c)}: <b>${nf(h)} h</b></li>`).join("") : "";
-      const mo = (madeOn[m.k] || []).sort((a, b) => b[2] - a[2]).slice(0, 8);
+      const mo = (m.ks && m.ks.length ? m.ks : [m.k]).flatMap((k) => madeOn[k] || []).sort((a, b) => b[2] - a[2]).slice(0, 8);
       return `<h3>${esc(m.code)} – ${esc(m.name)}</h3>
         <table class="ly-t kv"><tbody>
         <tr><th>Type · cell</th><td>${esc(m.type)} · ${esc(m.cell)}</td></tr><tr><th>Existing line</th><td>${esc(m.line)} (list Sl no ${esc(m.sl)})</td></tr>
@@ -201,6 +221,7 @@
         ${S.part ? `<div class="card">${partPanel()}</div>` : ""}<div class="card">${machinePanel()}</div>`;
     }
     $("#lyView").onchange = (e) => { S.view = e.target.value; draw(); };
+    if ($("#lyOpt")) $("#lyOpt").onchange = (e) => { S.opt = e.target.value; S.sel = null; setOpt(S.opt); draw(); };
     $("#lyPart").onchange = (e) => { S.part = e.target.value; S.step = -1; draw(); };
     $("#lyH").onchange = (e) => { S.hpd = Math.max(1, Math.min(24, +e.target.value || 22)); draw(); };
     $("#lyOps").onchange = (e) => { S.ops = e.target.checked; draw(); };
