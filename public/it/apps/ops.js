@@ -384,7 +384,11 @@
       const rows = data || [];
       const okIds = (() => { try { return new Set(JSON.parse(localStorage.getItem("kmr-dup-ok-" + ctx.slug) || "[]")); } catch (e) { return new Set(); } })(), dups = kind === "machines" ? this.dupGroups(rows).filter((g) => !g.rows.every((r) => okIds.has(r.id))) : [], dupIds = new Set(); dups.forEach((g) => g.rows.forEach((r) => dupIds.add(r.id)));
       const dupWhy = (r) => { const s = new Set(); dups.forEach((g) => { if (g.rows.includes(r)) (g.why.get(r.id) || []).forEach((w) => s.add(w)); }); return [...s].join(", "); };
-      const shown = [["code", K.code], ...(K.kind === "machines" || K.kind === "assets" ? [["asset_no", "Asset no."]] : []), ["name", K.name], ...K.fields.filter((f) => f.k !== "asset_no").slice(0, K.kind === "machines" ? 5 : 4).map((f) => [f.k, f.l])];
+      /* every field that has data in at least one record is a column; short headers so the table fits the screen */
+      const shortL = (l) => String(l).split(" — ")[0].replace(/\s*\((given|blank|e\.g\.|Process Documents)[^)]*\)/i, "").trim();
+      const hasData = (k) => rows.some((r) => { const v = (r.data || {})[k]; return v != null && String(v).trim() !== ""; });
+      const shown = [["code", K.code], ...(K.kind === "machines" || K.kind === "assets" ? [["asset_no", "Asset no."]] : []), ["name", K.name], ...K.fields.filter((f) => f.k !== "asset_no" && (hasData(f.k) || (!rows.length && K.fields.indexOf(f) < 4))).map((f) => [f.k, shortL(f.l)])];
+      const wide = shown.length > 8;
       const QRK = K.kind === "machines" || K.kind === "assets", qsel = new Set(); let shownRows = rows;
       ctx.main.innerHTML = `<p><button class="btn ghost" id="opsBack" style="height:36px">← Operations Master</button></p>
         <h1>${K.icon} ${esc(K.label)}</h1><p class="sub">${rows.length} records</p>
@@ -399,8 +403,8 @@
             ? `<button class="btn ghost" id="opsKFlush" style="height:42px;color:#B00E28">Flush sample ${esc(K.label.toLowerCase())} (${rows.filter((r) => r.sample).length})</button>`
             : ctx.sampleOk === false ? "" : `<button class="btn ghost" id="opsKLoad" style="height:42px">Load sample ${esc(K.label.toLowerCase())}</button>`}` : ""}
         </div>
-        <div class="card" style="padding:0;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">
-          <thead><tr style="background:#F5F7FB;text-align:left">${QRK ? `<th style="padding:10px 8px;width:34px" title="Tick machines to make QR cards only for them"><input type="checkbox" id="qrAll" style="width:18px;height:18px"></th>` : ""}${shown.map((c) => `<th style="padding:10px 12px;white-space:nowrap">${esc(c[1])}</th>`).join("")}${K.file ? '<th style="padding:10px 12px">File</th>' : ""}${K.kind === "parts" && window.KMRDrawings ? '<th style="padding:10px 12px">Drawings</th>' : ""}<th></th></tr></thead>
+        <div class="card" style="padding:0;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:${wide ? "12.5px" : "14px"}">
+          <thead><tr style="background:#F5F7FB;text-align:left">${QRK ? `<th style="padding:10px 8px;width:34px" title="Tick machines to make QR cards only for them"><input type="checkbox" id="qrAll" style="width:18px;height:18px"></th>` : ""}${shown.map((c) => `<th style="padding:${wide ? "8px 6px" : "10px 12px"};${wide ? "white-space:normal;vertical-align:bottom;min-width:60px" : "white-space:nowrap"}">${esc(c[1])}</th>`).join("")}${K.file ? '<th style="padding:10px 12px">File</th>' : ""}${K.kind === "parts" && window.KMRDrawings ? '<th style="padding:10px 12px">Drawings</th>' : ""}<th></th></tr></thead>
           <tbody id="opsBody"></tbody></table></div>`;
       const body = ctx.main.querySelector("#opsBody");
       const cname = {};
@@ -410,7 +414,7 @@
       const qsUpd = () => { const b = ctx.main.querySelector("#opsQRs"), a = ctx.main.querySelector("#qrAll"); if (b) { b.textContent = `🔳 QR cards of ticked (${qsel.size})`; b.disabled = !qsel.size; } if (a) { const n = shownRows.filter((r) => qsel.has(r.id)).length; a.checked = n > 0 && n === shownRows.length; a.indeterminate = n > 0 && n < shownRows.length; } };
       const draw = (q) => {
         const f = rows.filter((r) => !q || JSON.stringify([r.code, r.name, r.data, val(r, "customer")]).toLowerCase().includes(q.toLowerCase()));
-        shownRows = f; body.innerHTML = f.map((r) => `<tr style="border-top:1px solid var(--line)${r.active === false ? ";opacity:.5" : ""}${dupIds.has(r.id) ? ";background:#FFF1CC" : ""}">${QRK ? `<td style="padding:9px 8px"><input type="checkbox" data-qs="${r.id}" ${qsel.has(r.id) ? "checked" : ""} style="width:18px;height:18px"></td>` : ""}${shown.map((c) => `<td style="padding:9px 12px">${c[0] === "code" ? `<b>${esc(val(r, c[0]))}</b>${r.sample ? ' <span class="pill">Sample</span>' : ""}${dupIds.has(r.id) ? ' <span class="pill" style="background:#D97706;color:#fff">Duplicate?</span>' : ""}` : esc(val(r, c[0]) ?? "")}</td>`).join("")}
+        shownRows = f; body.innerHTML = f.map((r) => `<tr style="border-top:1px solid var(--line)${r.active === false ? ";opacity:.5" : ""}${dupIds.has(r.id) ? ";background:#FFF1CC" : ""}">${QRK ? `<td style="padding:9px 8px"><input type="checkbox" data-qs="${r.id}" ${qsel.has(r.id) ? "checked" : ""} style="width:18px;height:18px"></td>` : ""}${shown.map((c) => `<td style="padding:${wide ? "7px 6px" : "9px 12px"}${wide ? ";word-break:break-word" : ""}">${c[0] === "code" ? `<b>${esc(val(r, c[0]))}</b>${r.sample ? ' <span class="pill">Sample</span>' : ""}${dupIds.has(r.id) ? ' <span class="pill" style="background:#D97706;color:#fff">Duplicate?</span>' : ""}` : esc(val(r, c[0]) ?? "")}</td>`).join("")}
           ${K.file ? `<td style="padding:9px 12px">${r.data && r.data.file_path ? `<button class="btn ghost" data-file="${esc(r.data.file_path)}" style="height:32px">Open</button>` : '<small style="color:var(--muted)">—</small>'}</td>` : ""}
           ${K.kind === "parts" && window.KMRDrawings ? `<td style="padding:9px 12px"><button class="btn ghost" data-dr="${r.id}" style="height:32px">📐 ${dcount[window.KMRDrawings.key(r.code)] || 0}</button></td>` : ""}
           <td style="padding:9px 12px;text-align:right"><button class="btn ghost" data-id="${r.id}" style="height:32px">${edit ? "Edit" : "View"}</button></td></tr>`).join("") || `<tr><td colspan="9" style="padding:18px;color:var(--muted)">${rows.length ? "No match." : "No records yet."}</td></tr>`;
