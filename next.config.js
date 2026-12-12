@@ -2,7 +2,7 @@
 
 // KMR software products run as their own apps and are shown under www.kmr-groups.com/it/…
 // Visitors only ever see www.kmr-groups.com. Set CONSOLE_ORIGIN in Vercel if the Console's address changes.
-const CONSOLE_ORIGIN = (process.env.CONSOLE_ORIGIN || "https://kmr-console.broken-lab-69e3.workers.dev").replace(/\/+$/, "");
+const CONSOLE_ORIGIN = (process.env.CONSOLE_ORIGIN || "https://kmr-console.vercel.app").replace(/\/+$/, "");
 
 // Security headers for every page (no strict Content-Security-Policy: Razorpay checkout, Google Maps and fonts load from other sites)
 const SECURITY_HEADERS = [
