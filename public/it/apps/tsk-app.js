@@ -33,14 +33,15 @@
   const setGo = (go) => history.replaceState(null, "", location.pathname + location.search + "#go=" + go);
 
   /* ================= router ================= */
-  const SECTIONS = { std: "std", mine: "list", by_me: "list", all: "list", dash: "dash", alerts: "alerts" };
+  const SECTIONS = { std: "std", mine: "list", by_me: "list", all: "list", dash: "dash", alerts: "alerts", imp: "imp" };
   async function route() {
     const hp = hashParts(); let go = SECTIONS[hp.go] ? hp.go : "std";
     if (window.KMRLock && KMRLock.locked(go)) { KMRLock.dialog(go); go = "std"; setGo("std"); }
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.t === go));
-    ["std", "list", "dash", "alerts"].forEach((s) => $("#" + s).classList.toggle("hide", s !== SECTIONS[go]));
-    $("#fab").classList.toggle("hide", go === "std");
+    ["std", "list", "dash", "alerts", "imp"].forEach((s) => $("#" + s).classList.toggle("hide", s !== SECTIONS[go]));
+    $("#fab").classList.toggle("hide", go === "std" || go === "imp");
     if (go === "std") { KMRStd.draw($("#std"), "tsk"); return; }
+    if (go === "imp") { try { await QMSRec.draw($("#imp"), TSKIMP); } catch (e) { say(e.message); } return; }
     try {
       if (!S.people) S.people = await call("kmr_tsk_people");
       if (go === "dash") await drawDash(); else if (go === "alerts") await drawAlerts(); else { S.scope = go; await drawList(); }

@@ -147,11 +147,14 @@ const numOrNull = v => v===""||v==null||isNaN(+v) ? null : +v;
 const V = {};
 function render(view){
   const S=A().S, M=$("main"); closeMenus();
+  if(view==="qrec1"||view==="qrec2"){ V[view](M,view); M.scrollTop=0; return; }
   if(!S.prj){ M.innerHTML='<div id="stdhost" style="padding:4px 4px 18px"></div>'+A().welcomeHTML(); A().bindWelcome(); if(window.KMRStd) KMRStd.draw($("stdhost"),"pd"); M.scrollTop=0; return; }
   (V[view]||V.doc)(M, view);
   M.scrollTop=0;
 }
 
+V.qrec1 = (M)=>{ M.innerHTML='<div id="qrhost" style="padding:4px 4px 18px"></div>'; QMSRec.draw($("qrhost"),window.PDQ1); };
+V.qrec2 = (M)=>{ M.innerHTML='<div id="qrhost" style="padding:4px 4px 18px"></div>'; QMSRec.draw($("qrhost"),window.PDQ2); };
 V.standards = (M)=>{ M.innerHTML='<div id="stdhost" style="padding:4px 4px 18px"></div>'; if(window.KMRStd) KMRStd.draw($("stdhost"),"pd"); };
 /* ---------- overview ---------- */
 V.overview = (M)=>{

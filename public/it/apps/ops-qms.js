@@ -57,4 +57,23 @@
     ],
     summary: (rows) => `<span class="chip b">${rows.length} record${rows.length === 1 ? "" : "s"}</span> <span class="chip a">${rows.filter((r) => r.type === "Warranty claim").length} warranty claims</span> <span class="chip b">₹${rows.filter((r) => r.type === "Warranty claim").reduce((a, r) => a + Number(r.cost || 0), 0).toLocaleString("en-IN")} warranty cost</span> <span class="chip a">${rows.filter((r) => r.status !== "Closed").length} not closed</span>`
   };
+  window.TSKIMP = {
+    app: "tsk", kind: "improvement", prefix: "CI", format: "KMR/TSK/F-03",
+    title: "Continual improvement register",
+    intro: "Every improvement the company decides to make: where the idea came from, the expected benefit, who does it, by when, and whether the benefit was checked afterwards.",
+    clauses: [["ISO", "10.1", "Improvement - general"], ["IATF", "10.3.1", "Continual improvement - supplemental"]],
+    sample: [{ title: "Quick-change fixture for CNC turning set-up", source: "Process performance data", area: "CNC machining - Unit-2", detail: "Set-up time is the biggest loss in the OEE review.", benefit: "Set-up time reduced by 30 minutes per change", owner: "Production head", due: "2027-01-31", status: "In progress", result: "" }],
+    fields: [
+      { k: "title", label: "Improvement", type: "text", req: true },
+      { k: "source", label: "Where it came from", type: "select", opts: ["Customer feedback", "Audit finding", "Management review", "Process performance data", "Employee suggestion", "Other"], req: true },
+      { k: "area", label: "Process / area", type: "text" },
+      { k: "detail", label: "What will be improved", type: "area", hideInList: true },
+      { k: "benefit", label: "Expected benefit", type: "text" },
+      { k: "owner", label: "Owner", type: "text", req: true },
+      { k: "due", label: "Due date", type: "date" },
+      { k: "status", label: "Status", type: "select", opts: ["Idea", "Planned", "In progress", "Done", "Benefit checked"], tone: { Idea: "x", Planned: "a", "In progress": "a", Done: "g", "Benefit checked": "g" }, def: "Idea" },
+      { k: "result", label: "Result seen", type: "area", hideInList: true }
+    ],
+    summary: (rows) => `<span class="chip b">${rows.length} improvement${rows.length === 1 ? "" : "s"}</span> <span class="chip a">${rows.filter((r) => r.status === "Planned" || r.status === "In progress").length} in progress</span> <span class="chip g">${rows.filter((r) => r.status === "Benefit checked").length} benefit checked</span> <span class="chip r">${rows.filter((r) => r.due && r.due < T() && r.status !== "Done" && r.status !== "Benefit checked").length} late</span>`
+  };
 })();
