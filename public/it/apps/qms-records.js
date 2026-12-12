@@ -7,7 +7,7 @@
   const HAS = !!window.QP;
   const $ = HAS ? QP.$ : (q) => document.querySelector(q);
   const esc = HAS ? QP.esc : (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const DEMO = () => (HAS ? !!DEMO() : /[?&]demo=1(&|$)/.test(location.search));
+  const DEMO = () => (HAS ? !!QP.DEMO : /[?&]demo=1(&|$)/.test(location.search));
   const CAN = () => (HAS ? !!QP.canEdit : true); /* without the shared page core, the database itself refuses a user who may not edit */
   const say = HAS ? QP.say : (m) => { let t = document.getElementById("qr_toast"); if (!t) { t = document.createElement("div"); t.id = "qr_toast"; t.style.cssText = "position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;z-index:99999;max-width:90vw;font:14px system-ui"; document.body.append(t); } t.textContent = m; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = "none"), 4500); };
   let _sb = null;
