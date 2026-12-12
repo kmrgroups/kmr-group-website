@@ -49,13 +49,14 @@
   function closeDoc() { const d = $("#doc"); if (d) d.remove(); document.body.classList.remove("pv"); }
 
   /* ================= router ================= */
-  const SECS = ["std", "dash", "list", "rep", "acts", "scrap", "setup"];
+  const SECS = ["std", "dash", "list", "rep", "acts", "scrap", "setup", "sw"];
   async function route() {
-    closeM(); closeDoc(); const hp = hashParts(); const g0 = ["std", "dash", "list", "acts", "scrap", "setup"].includes(hp.go) ? hp.go : "std";
+    closeM(); closeDoc(); const hp = hashParts(); const g0 = ["std", "dash", "list", "acts", "scrap", "setup", "sw"].includes(hp.go) ? hp.go : "std";
     const sec = g0 === "list" && (hp.id || hp.new) ? "rep" : g0;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.t === g0)); SECS.forEach((s) => $("#" + s).classList.toggle("hide", s !== sec)); say("");
     try {
       if (sec === "std") KMRStd.draw($("#std"), "d8");
+      else if (sec === "sw") await QMSRec.draw($("#sw"), D8SW);
       else if (sec === "dash") await drawDash();
       else if (sec === "list") await drawList();
       else if (sec === "rep") await drawRep(hp);

@@ -38,11 +38,11 @@ tr.cur td{background:#fef9c3}.sg{display:flex;justify-content:space-between;gap:
 @media print{@page{margin:8mm}body{background:#fff;color:#000;padding:0}body>*:not(.modal){display:none!important}.modal{position:static;display:block!important;background:none;padding:0}.in{box-shadow:none;width:auto;padding:0;background:#fff}.noprint{display:none!important}.sheet{padding:0;margin:0}.dt,.doc{border:0}}
 </style></head><body>
 <header><span class="clogo" id="clogo" hidden></span><div><h1>Maintenance</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span class="chip x" id="role"></span></header>
-<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="bd" href="#go=bd">Breakdowns</a><a class="tab" data-t="pm" href="#go=pm">PM schedule</a><a class="tab" data-t="an" href="#go=an">MTBF, MTTR &amp; analysis</a><a class="tab" data-t="card" href="#go=card">Machine history card</a></div>
+<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="bd" href="#go=bd">Breakdowns</a><a class="tab" data-t="pm" href="#go=pm">PM schedule</a><a class="tab" data-t="an" href="#go=an">MTBF, MTTR &amp; analysis</a><a class="tab" data-t="card" href="#go=card">Machine history card</a><a class="tab" data-t="sd" href="#go=sd">Shutdown check</a></div>
 <main><div class="panel"><div id="msg"></div>
-<section id="std"></section><section id="bd" class="hide"></section><section id="pm" class="hide"></section><section id="an" class="hide"></section><section id="card" class="hide"></section></div></main>
+<section id="std"></section><section id="bd" class="hide"></section><section id="pm" class="hide"></section><section id="an" class="hide"></section><section id="card" class="hide"></section><section id="sd" class="hide"></section></div></main>
 <div class="modal" id="m"><div class="in" id="mb"></div></div>
-<script src="/it/kmr-lock.js"></script><script>window.QP_LOCKS={map:{pm:"mnt.preventive-maintenance",an:"mnt.mttr-mtbf-analysis",card:"mnt.machine-history-card"},names:{"mnt.preventive-maintenance":"Preventive maintenance plan","mnt.mttr-mtbf-analysis":"MTTR, MTBF & analysis","mnt.machine-history-card":"Machine history card"}};</script><script src="/it/apps/qp-core.js"></script>
+<script src="/it/kmr-lock.js"></script><script>window.QP_LOCKS={map:{pm:"mnt.preventive-maintenance",an:"mnt.mttr-mtbf-analysis",card:"mnt.machine-history-card"},names:{"mnt.preventive-maintenance":"Preventive maintenance plan","mnt.mttr-mtbf-analysis":"MTTR, MTBF & analysis","mnt.machine-history-card":"Machine history card"}};</script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/qms-records.js?v=20261212c"></script><script src="/it/apps/ops-qms.js?v=20261212a"></script>
 <script src="/it/apps/mnt-calc.js"></script><script>if(new URLSearchParams(location.search).has("demo")){document.write('<script src="/it/apps/mnt-demo.js"><\/script>')}</script>
 <script>
 const {$,esc,iso,today,fmt,say,call}=QP;
@@ -73,8 +73,9 @@ async function route(){
   let go=hashGo();
   if(window.KMRLock&&KMRLock.locked(go)){KMRLock.dialog(go);go='std';history.replaceState(null,'',location.pathname+location.search+'#go=std')}
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===go));
-  ['std','bd','pm','an','card'].forEach(s=>$('#'+s).classList.toggle('hide',s!==go));
+  ['std','bd','pm','an','card','sd'].forEach(s=>$('#'+s).classList.toggle('hide',s!==go));
   if(go==='std'){KMRStd.draw($('#std'),'mnt');return}
+  if(go==='sd'){try{await QMSRec.draw($('#sd'),MNTSD)}catch(e){say(e.message)}return}
   try{await load();({bd:drawBd,pm:drawPm,an:drawAn,card:drawCard})[go]()}catch(e){say(e.message)}
 }
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#go="]');if(!a||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();history.replaceState(null,'',location.pathname+location.search+a.getAttribute('href'));route()});

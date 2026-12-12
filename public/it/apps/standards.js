@@ -255,7 +255,8 @@ mmd:[
 ['ISO','8.5.2','Identification and traceability','Traceability matrix: search by part, process, heat code, lot (route sheet), tag, machine, operator, DC or GRN and see every part × process × lot × heat code with quantities, rejections and supplier processes, and the ERP history for what ran where.'],
 ['IATF','8.5.2.1','Identification and traceability (supplemental)','Heat code and mill certificate are recorded when material is issued and carried through every stage entry, rejection and DC / GRN, so a heat can be traced forward to the lots made and a lot back to its heat.'],
 ['ISO','8.1','Operational planning and control','Takt time (available time ÷ demand per day from the Sales Flow plan), bottleneck cycle time, machines needed and throughput time are shown per part, so the plan is checked against what the routes can deliver.'],
-['IATF','8.5.1.1','Control plan (production planning link)','Cycle times from the routes are compared with takt time and the OEE target; parts above takt are flagged before production starts.']],
+['IATF','8.5.1.1','Control plan (production planning link)','Cycle times from the routes are compared with takt time and the OEE target; parts above takt are flagged before production starts.'],
+['IATF','5.1.1.2','Process effectiveness and efficiency','The Process review register records, for each manufacturing process, the measure, target, actual, review date and the action for any gap.']],
 tlp:[
 ['ISO','7.1.3','Infrastructure','Tool requirement from the production plan (pieces ÷ tool life) against the tool bin card balance and safety stock; tools below need are flagged to order.'],
 ['IATF','8.5.1.5','Total productive maintenance','Tool life used on every machine is monitored from pieces made since fitting; tools due for change are flagged and each change time is booked as loss hours.'],
@@ -315,7 +316,8 @@ mnt:[
 ['ISO','7.1.3','Infrastructure','Machine history cards show the condition and upkeep of equipment.'],
 ['IATF','7.1.3.1','Plant, facility and equipment planning','Maintenance plan against machine list and schedule.'],
 ['ISO','10.2','Nonconformity and corrective action','Breakdown cause and corrective action are recorded and analysed.'],
-['VDA','P6','Process / service - resources','Machine availability and upkeep records support the audit.']],
+['VDA','P6','Process / service - resources','Machine availability and upkeep records support the audit.'],
+['IATF','8.5.1.4','Verification after shutdown','The Shutdown check register records the reason for each shutdown, the checks done before restart, who verified and the result (accepted, adjusted, not released).']],
 msa:[
 ['MSA','Chapter III · Section B','Variable measurement systems - Gage R&R','Average-and-range and ANOVA methods: repeatability (equipment variation), reproducibility (appraiser variation), part variation and total variation, expressed against the total variation and against the tolerance. ANOVA also tests the appraiser-by-part interaction.'],
 ['MSA','Chapter III · Section B','Study data sheet and report layout','Every study prints as a black-and-white AIAG-style form: header block, numbered sections, ruled data sheet (trial averages, ranges, part averages), calculation table with the K1, K2, K3 and D4 constants used, range and average charts by appraiser, ANOVA table and variance components, acceptance criteria box, result, and a prepared / approved sign-off. Bias, linearity, stability and attribute studies have their own forms.'],
@@ -377,7 +379,9 @@ d8:[
 ['IATF','4.3.2','Customer-specific requirements','Customer-specific requirements are recorded per customer with the customer document, owner, agreement date and review date.'],
 ['IATF','8.2.1.1','Customer communication - supplemental','Communication agreements (language, contact, format, response time) are recorded per customer.'],
 ['IATF','8.2.2.1','Determining requirements for products and services - supplemental','Requirements for products and services, including statutory and regulatory ones, are recorded per customer.'],
-['IATF','8.5.5.2','Service agreement with customer','Service agreements are recorded per customer and counted on the screen.']],
+['IATF','8.5.5.2','Service agreement with customer','Service agreements are recorded per customer and counted on the screen.'],
+['IATF','8.5.5.1','Feedback of information from service','The Service feedback and warranty register records information from the customer or field with date, who it was passed to and the action.'],
+['IATF','10.2.5','Warranty management systems','Warranty claims are recorded with part, quantity, cost, analysis status and action; warranty cost and open claims are totalled on the screen.']],
 qms:[
 ['ISO','7.2','Competence','The manual is a self-learning tool: every clause is explained in plain words with steps, documents, records and a filled-in example, and each reader marks the clauses they understood.'],
 ['ISO','7.3','Awareness','Staff can see why each requirement exists and what their part is; the Start here page and the glossary use plain words only.'],
