@@ -35,8 +35,9 @@
     let go = hashGo();
     if (window.KMRLock && KMRLock.locked(go)) { KMRLock.dialog(go); go = "std"; history.replaceState(null, "", location.pathname + location.search + "#go=std"); }
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.t === go));
-    ["std", "dash", "meet", "act"].forEach((s) => $("#" + s).classList.toggle("hide", s !== go));
+    ["std", "dash", "meet", "act", "ctx"].forEach((s) => $("#" + s).classList.toggle("hide", s !== go));
     if (go === "std") { KMRStd.draw($("#std"), "mom"); return; }
+    if (go === "ctx") { try { await QMSRec.draw($("#ctx"), MOMCTX); } catch (e) { say(e.message); } return; }
     try {
       if (go !== "meet" || !hashM()) { if (S.det && S.rec && S.state !== "stopped") { /* keep recording alive while browsing other tabs */ } }
       await loadAll();

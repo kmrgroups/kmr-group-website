@@ -59,13 +59,14 @@
   const wasHere = (e, rows) => e.status !== "inactive" || rows.some((r) => r.employee_id === e.id && ["P", "HD", "MP", "L"].includes(r.status));
 
   /* ================= router ================= */
-  const SECTIONS = ["std", "dash", "emp", "inact", "att", "ros", "hrs", "reg", "rev", "pres", "dev", "leave", "pay", "setup"];
+  const SECTIONS = ["std", "dash", "emp", "inact", "att", "ros", "hrs", "reg", "rev", "pres", "dev", "leave", "pay", "setup", "comp", "resp"];
   async function route() {
     let go = hashGo();
     if (window.KMRLock && KMRLock.locked(go)) { KMRLock.dialog(go); go = "std"; history.replaceState(null, "", location.pathname + location.search + "#go=std"); }
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.t === go));
     SECTIONS.forEach((s) => $("#" + s).classList.toggle("hide", s !== go));
     if (go === "std") { KMRStd.draw($("#std"), "hrms"); return; }
+    if (go === "comp" || go === "resp") { try { await QMSRec.draw($("#" + go), go === "comp" ? HRMCOMP : HRMRESP); } catch (e) { say(e.message); } return; }
     try {
       await loadAll(); tabsSetup(); await autoHolidays();
       if (go === "pay" && !money()) { say("Salary and payroll are shown only to the people allowed by the developer."); return; }

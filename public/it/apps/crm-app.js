@@ -46,13 +46,14 @@
   function closeDoc() { const d = $("#doc"); if (d) d.remove(); document.body.classList.remove("pv"); }
 
   /* ================= router ================= */
-  const SECS = ["std", "dash", "leads", "cust", "rfq", "rfqp", "quote", "quotep", "setup"];
+  const SECS = ["std", "dash", "leads", "cust", "rfq", "rfqp", "quote", "quotep", "setup", "req"];
   async function route() {
-    closeM(); closeDoc(); const hp = hashParts(); let g = ["std", "dash", "leads", "cust", "rfq", "quote", "setup"].includes(hp.go) ? hp.go : "std";
+    closeM(); closeDoc(); const hp = hashParts(); let g = ["std", "dash", "leads", "cust", "rfq", "quote", "setup", "req"].includes(hp.go) ? hp.go : "std";
     const sec = g === "rfq" && (hp.id || hp.new) ? "rfqp" : g === "quote" && hp.id ? "quotep" : g;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.t === g)); SECS.forEach((s) => $("#" + s).classList.toggle("hide", s !== sec)); say("");
     try {
       if (sec === "std") KMRStd.draw($("#std"), "crm");
+      else if (sec === "req") await QMSRec.draw($("#req"), CRMREQ);
       else if (sec === "dash") await drawDash();
       else if (sec === "leads") await drawLeads();
       else if (sec === "cust") await drawCust();
