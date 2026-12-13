@@ -10,7 +10,9 @@
   let seed = 20261017; const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
   const ist = (date, min) => new Date(Date.parse(date + "T00:00:00Z") + (min - TZMIN) * 6e4).toISOString();   // local clock -> UTC instant
 
-  const S = { settings: { pt_slabs: [{ from: 0, amount: 0 }, { from: 15000, amount: 200 }], emp_prefix: "E" }, shifts: [], holidays: [], types: [], devices: [], emps: [], punches: [], att: [], leaves: [], runs: [], slips: [], ctr: 0 };
+  const S = { settings: { pt_slabs: [{ from: 0, amount: 0 }, { from: 15000, amount: 200 }], emp_prefix: "E" }, shifts: [], holidays: [], types: [], devices: [], emps: [], punches: [], att: [], leaves: [], runs: [], slips: [], loans: [], ctr: 0 };
+  const loanBal = (l) => C.r2(l.total - l.rec.reduce((n, q) => n + q.amount, 0)), loanLog = (l, action, detail) => l.log.push({ at: new Date().toISOString(), by: "demo@example.com", action, detail: J(detail || {}) }),
+    loanState = (l) => { if (loanBal(l) <= 0.004) { l.status = "closed"; l.closed_on = todayStr(); } else if (l.status === "closed") { l.status = "active"; l.closed_on = null; } };
   const sh = (name, a, b, extra) => { const o = Object.assign({ id: id(), name, start_time: a, end_time: b, grace_min: 10, break_min: 30, half_day_min: 240, full_day_min: 450, night: false, weekly_off: [0], active: true, sample: true }, extra); S.shifts.push(o); return o; };
   const gen = sh("General", "09:00", "18:00"), sec = sh("Second", "14:00", "22:00", { weekly_off: [0] });
   const lt = (code, name, paid, q) => S.types.push({ id: id(), code, name, paid, annual_quota: q, active: true, sample: true });
@@ -235,7 +237,29 @@
     },
     kmr_hrms_payroll_final(a) {
       const r = S.runs.find((x) => x.id === a.p_id) || err("Payroll run not found.");
-      if (a.p_final) { if (r.status === "final") err("Already finalised."); r.status = "final"; r.finalised_by = "demo@example.com"; r.finalised_at = new Date().toISOString(); } else { r.status = "draft"; r.finalised_by = null; r.finalised_at = null; } return null;
+      if (a.p_final) { if (r.status === "final") err("Already finalised."); r.status = "final"; r.finalised_by = "demo@example.com"; r.finalised_at = new Date().toISOString();
+        S.slips.filter((x) => x.run_id === r.id).forEach((x) => ((x.info || {}).loan || []).forEach((g) => { const l = S.loans.find((q) => q.id === g.loan_id); if (l) { l.rec.push({ id: id(), period: r.period, amount: Math.min(g.amount, loanBal(l)), kind: "payroll", on: todayStr(), note: "Deducted in payroll " + r.period, by: "demo@example.com", run_id: r.id }); loanLog(l, "payroll", { period: r.period, amount: g.amount }); loanState(l); } })); }
+      else { r.status = "draft"; r.finalised_by = null; r.finalised_at = null; S.loans.forEach((l) => { if (l.rec.some((q) => q.run_id === r.id)) { l.rec = l.rec.filter((q) => q.run_id !== r.id); loanLog(l, "payroll re-opened", { period: r.period }); loanState(l); } }); } return null;
+    },
+    kmr_hrms_loans_list() { return J(S.loans.map((l) => { const e = S.emps.find((x) => x.id === l.employee_id) || {}; return Object.assign({}, l, { emp_code: e.emp_code, emp_name: e.name, emp_status: e.status, recovered: l.rec.reduce((n, q) => n + q.amount, 0), sched: l.sched.map((q) => ({ seq: q.seq, period: q.period, due: q.due })), log: l.log.slice().reverse() }); }).sort((x, y) => y.no.localeCompare(x.no))); },
+    kmr_hrms_loans_due(a) { return J(S.loans.filter((l) => l.status === "active").map((l) => { const rec = l.rec.reduce((n, q) => n + q.amount, 0), due = Math.min(l.total - rec, l.sched.filter((q) => q.period <= a.p_period).reduce((n, q) => n + q.due, 0) - rec); return { employee_id: l.employee_id, loan_id: l.id, no: l.no, kind: l.kind, due: C.r2(due) }; }).filter((x) => x.due > 0.004)); },
+    kmr_hrms_loan_save(a) {
+      const p = a.p, e = S.emps.find((x) => x.id === p.employee_id) || err("Pick the employee."), pr = N(p.principal); if (!(pr > 0)) err("Enter the amount given."); if (!["one_time", "emi", "fixed", "custom"].includes(p.method)) err("Pick the recovery method.");
+      if (!/^\d{4}-\d{2}$/.test(p.start_period || "")) err("Pick the month recovery starts."); const fx = N(p.fixed_amount), n = p.method === "one_time" ? 1 : p.method === "fixed" ? Math.ceil(pr / (fx || err("Enter the fixed amount per month."))) : p.method === "custom" ? (p.custom || []).length : Math.max(1, N(p.installments, 1));
+      const total = C.r2(pr + pr * N(p.interest_pct) / 100 * n / 12), l = { id: id(), no: "LN-" + String(S.loans.length + 1).padStart(4, "0"), employee_id: e.id, kind: p.kind || "Loan", principal: pr, interest_pct: N(p.interest_pct), total, given_on: p.given_on, method: p.method, installments: n, fixed_amount: p.method === "fixed" ? fx : null, start_period: p.start_period, purpose: nz(p.purpose), status: "active", closed_on: null, created_by: "demo@example.com", rec: [], sched: [], log: [] };
+      const addM = (q, k) => { let yy = +q.slice(0, 4), m = +q.slice(5, 7) - 1 + k; yy += Math.floor(m / 12); m %= 12; return yy + "-" + String(m + 1).padStart(2, "0"); };
+      if (p.method === "custom") { const sm = (p.custom || []).reduce((x, c) => x + N(c.amount), 0); if (Math.abs(sm - total) > 0.5) err("The schedule adds up to " + sm + " but the amount to recover is " + total + "."); p.custom.forEach((c, i) => l.sched.push({ seq: i + 1, period: c.period, due: N(c.amount) })); }
+      else { let left = total; for (let i = 0; i < n; i++) { const amt = i === n - 1 ? left : p.method === "fixed" ? fx : C.r2(total / n); l.sched.push({ seq: i + 1, period: addM(p.start_period, i), due: C.r2(amt) }); left = C.r2(left - amt); } }
+      S.loans.push(l); loanLog(l, "create", { no: l.no, total }); return { id: l.id, no: l.no, total };
+    },
+    kmr_hrms_loan_action(a) {
+      const l = S.loans.find((x) => x.id === a.p_id) || err("Loan not found."), p = a.p || {}, bal = loanBal(l), why = T(p.why);
+      if (a.p_action === "receipt") { const amt = N(p.amount); if (!(amt > 0)) err("Enter the amount received."); if (amt > bal + 0.004) err("The amount is more than the balance of " + bal + "."); l.rec.push({ id: id(), period: todayStr().slice(0, 7), amount: amt, kind: "cash", on: todayStr(), note: nz(p.note), by: "demo@example.com" }); }
+      else if (a.p_action === "hold") l.status = "hold"; else if (a.p_action === "resume") l.status = "active";
+      else if (a.p_action === "reschedule") { if (bal <= 0.004) err("Nothing is left to recover."); const tmp = S.loans.length; const q = QP_DEMO.kmr_hrms_loan_save({ p: { employee_id: l.employee_id, principal: bal, method: p.method, installments: p.installments, fixed_amount: p.fixed_amount, start_period: p.start_period } }); const nl = S.loans.pop(); l.sched = [{ seq: 0, period: "0000-00", due: l.total - bal }].concat(nl.sched); l.method = p.method; l.installments = nl.installments; l.fixed_amount = nl.fixed_amount; l.start_period = p.start_period; l.status = "active"; }
+      else if (a.p_action === "writeoff") { if (why.length < 3) err("A reason is required."); if (bal <= 0.004) err("Nothing is left to write off."); l.rec.push({ id: id(), period: todayStr().slice(0, 7), amount: bal, kind: "writeoff", on: todayStr(), note: why, by: "demo@example.com" }); }
+      else if (a.p_action === "delete") { if (why.length < 3) err("A reason is required."); if (l.rec.length) err("This loan already has recoveries; it cannot be deleted. Use write off instead."); S.loans = S.loans.filter((x) => x !== l); return { deleted: true }; }
+      else err("Unknown action."); loanLog(l, a.p_action, p); loanState(l); return { ok: true };
     },
     kmr_hrms_payroll_delete(a) { const r = S.runs.find((x) => x.id === a.p_id && x.status === "draft") || err("Only a draft payroll can be deleted. Re-open a finalised one first."); S.slips = S.slips.filter((s) => s.run_id !== r.id); S.runs = S.runs.filter((x) => x !== r); return null; },
   });

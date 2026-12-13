@@ -53,13 +53,13 @@
   };
 
   async function loadAll() { if (S.load && S.loadAt && Date.now() - S.loadAt < 20000) return; S.load = await call("kmr_hrms_load"); S.loadAt = Date.now(); }
-  const tabsSetup = () => { const t = document.querySelector('.tab[data-t="pay"]'); if (t) t.style.display = money() ? "" : "none"; };
+  const tabsSetup = () => { ["pay", "loans"].forEach((k) => { const t = document.querySelector('.tab[data-t="' + k + '"]'); if (t) t.style.display = money() ? "" : "none"; }); };
   const activeEmps = () => S.load.employees.filter((e) => e.status === "active");
   /* people who stopped punching are Inactive automatically (and Active again when they punch); payroll and attendance sheets keep them only for months in which they worked */
   const wasHere = (e, rows) => e.status !== "inactive" || rows.some((r) => r.employee_id === e.id && ["P", "HD", "MP", "L"].includes(r.status));
 
   /* ================= router ================= */
-  const SECTIONS = ["std", "dash", "emp", "inact", "att", "ros", "hrs", "reg", "rev", "pres", "dev", "leave", "pay", "setup", "comp", "resp"];
+  const SECTIONS = ["std", "dash", "emp", "inact", "att", "ros", "hrs", "reg", "rev", "pres", "dev", "leave", "pay", "loans", "setup", "comp", "resp"];
   async function route() {
     let go = hashGo();
     if (window.KMRLock && KMRLock.locked(go)) { KMRLock.dialog(go); go = "std"; history.replaceState(null, "", location.pathname + location.search + "#go=std"); }
@@ -69,8 +69,8 @@
     if (go === "comp" || go === "resp") { try { await QMSRec.draw($("#" + go), go === "comp" ? HRMCOMP : HRMRESP); } catch (e) { say(e.message); } return; }
     try {
       await loadAll(); tabsSetup(); await autoHolidays();
-      if (go === "pay" && !money()) { say("Salary and payroll are shown only to the people allowed by the developer."); return; }
-      ({ dash: drawDash, emp: drawEmp, inact: drawInact, att: drawAtt, ros: drawRos, hrs: drawHrs, reg: drawReg, rev: drawRev, pres: drawPres, dev: drawDev, leave: drawLeave, pay: drawPay, setup: drawSetup })[go]();
+      if ((go === "pay" || go === "loans") && !money()) { say("Salary and payroll are shown only to the people allowed by the developer."); return; }
+      ({ dash: drawDash, emp: drawEmp, inact: drawInact, att: drawAtt, ros: drawRos, hrs: drawHrs, reg: drawReg, rev: drawRev, pres: drawPres, dev: drawDev, leave: drawLeave, pay: drawPay, loans: drawLoans, setup: drawSetup })[go]();
     } catch (e) { say(e.message); }
   }
   document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#go="]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); history.replaceState(null, "", location.pathname + location.search + a.getAttribute("href")); route(); window.scrollTo(0, 0); });
@@ -920,6 +920,13 @@
     $("#lsave").onclick = async () => { try { await call("kmr_hrms_leave_save", { p: { id: l.id, employee_id: V("l_e"), leave_type_id: V("l_t"), from_date: V("l_f"), to_date: V("l_to"), half: V("l_h"), days: V("l_h") ? 0.5 : V("l_d"), reason: V("l_r") } }); closeM(); say("Saved.", true); drawLeave(); } catch (e) { $("#lmsg").textContent = e.message; $("#lmsg").style.color = "var(--r)"; } };
   }
 
+  /* ================= loans and advances (hrm-loans.js) ================= */
+  async function drawLoans() {
+    if (!S.payPeriod) { const t = S.load.today; S.payPeriod = +t.slice(8) <= 10 ? C.addDays(t.slice(0, 8) + "01", -1).slice(0, 7) : t.slice(0, 7); }
+    window.HRMLoans.init({ S, QP, C, esc, rs, rs0, say, open, closeM, perName, ed, isAdmin, V, opts, dl, toCsv, fmt, today });
+    await window.HRMLoans.draw($("#loans"));
+  }
+
   /* ================= payroll ================= */
   async function drawPay() {
     const L = S.load; if (!S.payPeriod) { const t = L.today; S.payPeriod = +t.slice(8) <= 10 ? C.addDays(t.slice(0, 8) + "01", -1).slice(0, 7) : t.slice(0, 7); }
@@ -964,8 +971,10 @@
     const A = await getAtt(from, to), b = buildFrom(A, from, last), rows = merge(A, b.rows);
     const emps = L.employees.filter((e) => (!e.doj || String(e.doj).slice(0, 10) <= to) && ((e.status !== "left" && wasHere(e, rows)) || (e.dol && String(e.dol).slice(0, 10) >= from)));
     const noPay = emps.filter((e) => !(+e.basic || +e.hra || +e.special || +e.other_allow || +((e.pay_heads || {}).conv) || +((e.pay_heads || {}).perf)));
-    return { slips: emps.filter((e) => !noPay.includes(e)).map((e) => C.payOf(e, C.summary(e, rows, per, L.leave_types), per, L.settings)), noPay };
+    return { slips: await loanLink(emps.filter((e) => !noPay.includes(e)).map((e) => C.payOf(e, C.summary(e, rows, per, L.leave_types), per, L.settings)), per), noPay };
   }
+  /* salary advances / loans due this month are taken off each payslip (see hrm-loans.js) */
+  async function loanLink(slips, per) { if (!money() || !window.HRMLoans) return slips; window.HRMLoans.init({ S, QP, C, esc, rs, rs0, say, open, closeM, perName, ed, isAdmin, V, opts, dl, toCsv, fmt, today }); try { return await window.HRMLoans.apply(slips, per); } catch (e) { return slips; } }
   async function genPayroll(again) {
     if (again && !confirm("Make this draft again from attendance? Changes you made to individual payslips will be replaced.")) return;
     const L = S.load, per = S.payPeriod, { from, to } = C.monthRange(per), last = to > L.today ? L.today : to; if (last < from) return say("This month has not started yet.");
@@ -975,14 +984,14 @@
       if (hasF("hrms.attendance") && !A.locked.includes(per)) { try { await saveRows(b.rows, "auto"); } catch (e) { /* payroll still uses the worked-out days below */ } }
       const rows = merge(A, b.rows), cfgv = cfg();
       const emps = L.employees.filter((e) => (!e.doj || String(e.doj).slice(0, 10) <= to) && ((e.status !== "left" && wasHere(e, rows)) || (e.dol && String(e.dol).slice(0, 10) >= from)));
-      const noPay = emps.filter((e) => !(+e.basic || +e.hra || +e.special || +e.other_allow || +((e.pay_heads || {}).conv) || +((e.pay_heads || {}).perf))), slips = emps.filter((e) => !noPay.includes(e)).map((e) => C.payOf(e, C.summary(e, rows, per, L.leave_types), per, L.settings));
+      const noPay = emps.filter((e) => !(+e.basic || +e.hra || +e.special || +e.other_allow || +((e.pay_heads || {}).conv) || +((e.pay_heads || {}).perf))), slips = await loanLink(emps.filter((e) => !noPay.includes(e)).map((e) => C.payOf(e, C.summary(e, rows, per, L.leave_types), per, L.settings)), per);
       if (!slips.length) throw new Error("No employee has a salary set. Enter the salary in Employees first.");
       await call("kmr_hrms_payroll_save", { p: { period: per, month_days: slips[0].info.month_days || C.monthDays(per), slips } });
       say(`Payroll made for ${slips.length} employee(s).` + (noPay.length ? ` ${noPay.length} employee(s) without a salary were left out (${noPay.slice(0, 4).map((e) => e.name).join(", ")}${noPay.length > 4 ? "…" : ""}).` : ""), true);
     } catch (e) { say(e.message); }
     drawPay();
   }
-  const LOCKED = ["BASIC", "HRA", "SPL", "OTH", "OT", "PF", "ESI", "PT", "CA", "PI", "BON", "TRV", "PB", "ESIOT", "VPF"];
+  const LOCKED = ["LN", "BASIC", "HRA", "SPL", "OTH", "OT", "PF", "ESI", "PT", "CA", "PI", "BON", "TRV", "PB", "ESIOT", "VPF"];
   const METHODS = { excel: "As per Excel sheet", statutory: "Corrected (statutory)" };
   /* both Esbee methods side by side for the payslips shown (made run or live preview) */
   function compareMethods(slips, per) {
@@ -1004,7 +1013,7 @@
   function slipForm(s, fin, per) {
     const can = ed() && !fin, line = (kind, x, i) => `<div class="ln" style="grid-template-columns:1fr 130px auto;margin-bottom:4px"><input data-k="${kind}" data-i="${i}" data-f="name" value="${esc(x.name)}"${can && !LOCKED.includes(x.code) ? "" : " disabled"}><input data-k="${kind}" data-i="${i}" data-f="amount" type="number" step="0.01" value="${x.amount}"${can ? "" : " disabled"}>${can && !LOCKED.includes(x.code) ? `<button class="btn r s" data-rm="${kind}|${i}">✕</button>` : "<span></span>"}</div>`;
     const sl = JSON.parse(JSON.stringify(s)), draw = () => {
-      C.reslip(sl); const i = sl.info || {};
+      C.reslip(sl); if (window.HRMLoans) window.HRMLoans.sync(sl); const i = sl.info || {};
       $("#sbody").innerHTML = `<div class="kv"><div><span>Paid days</span><b>${+sl.paid_days}</b></div><div><span>Loss of pay</span><b>${+sl.lop_days}</b></div><div><span>Overtime hours</span><b>${+sl.ot_hours}</b></div><div><span>Present / half / absent</span><b>${i.present || 0} / ${i.half_days || 0} / ${i.absent || 0}</b></div><div><span>Late days</span><b>${i.late_count || 0}</b></div></div>
         <div class="frm" style="margin-top:10px"><div><h4 style="margin:0 0 6px">Earnings</h4>${sl.earnings.map((x, k) => line("earnings", x, k)).join("")}${can ? '<button class="btn o s" id="aer">+ Add earning</button>' : ""}</div><div><h4 style="margin:0 0 6px">Deductions</h4>${sl.deductions.map((x, k) => line("deductions", x, k)).join("")}${can ? '<button class="btn o s" id="add">+ Add deduction (advance, loan …)</button>' : ""}</div></div>
         <div class="kpis" style="margin-top:12px"><div class="kpi"><b>${rs(sl.gross)}</b><span>Gross</span></div><div class="kpi" style="--c:var(--a)"><b>${rs(sl.deduct)}</b><span>Deductions</span></div><div class="kpi" style="--c:var(--g)"><b>${rs(sl.net)}</b><span>Net pay</span></div></div>
