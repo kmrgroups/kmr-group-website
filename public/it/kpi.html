@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="/it/apps/sso.js"></script><script src="/it/company-config.js"></script>
+<title>KPI Tracker · KMR Apps</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#0d9488;--b2:#2563eb;--g:#16a34a;--a:#d97706;--r:#dc2626;--nv:#0c1a3a}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--nv);color:#fff;position:sticky;top:0;z-index:30}
+header h1{font-size:18px;margin:0}header small{opacity:.8;font-size:12px}
+.clogo{width:42px;height:42px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;flex:none}.clogo img{max-width:36px;max-height:36px;object-fit:contain}
+header a{color:#fff;font-size:13px}
+main{max-width:none;width:100%;margin:auto;padding:14px 2vw}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;font:inherit;font-weight:700}.chip.on{border-color:var(--b1);background:#ccfbf1}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--b1),var(--b2));cursor:pointer;font:inherit;font-weight:700}.btn.o{background:var(--card);color:var(--b1);border:2px solid var(--b1)}
+input[type=month]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;border-left:6px solid var(--c,#94a3b8)}
+.kpi b{display:block;font-size:22px}.kpi span{font-size:12.5px;color:var(--mut)}.kpi i{font-style:normal;font-size:12px;font-weight:700;color:var(--c)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0}
+.card h2{font-size:16px;margin:0 0 4px}.card .note{font-size:12.5px;color:var(--mut);margin:0 0 10px}
+.std{font-size:11.5px;color:#475569;background:#f1f5f9;border-radius:8px;padding:5px 8px;margin-top:8px}
+.sc{overflow:auto;max-height:520px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#eef2f7;z-index:2;font-size:12px;text-transform:uppercase;color:#334155}td.n,th.n{text-align:right}td.n{white-space:nowrap}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+.tg{background:#dcfce7;color:#166534}.ta{background:#fef3c7;color:#92400e}.tr{background:#fee2e2;color:#991b1b}.tn{background:#e2e8f0;color:#334155}
+.hb{display:grid;grid-template-columns:190px 1fr 120px;gap:8px;align-items:center;margin:5px 0;font-size:13.5px}.hb .t{height:18px;background:#eef2f7;border-radius:6px;overflow:hidden}.hb .t div{height:100%}
+.story h3{margin:12px 0 4px;font-size:15px;color:var(--nv)}.story ul{margin:4px 0 6px 18px;padding:0}.story li{margin:3px 0}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--mut);margin-top:6px}
+.msg{padding:12px;border-radius:12px;margin-bottom:10px;background:#fee2e2;color:#991b1b;font-weight:600}
+.warn{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+footer{font-size:11.5px;color:var(--mut);text-align:center;margin:16px 0}
+svg.ch{width:100%;height:auto;max-height:320px}body.pres svg.ch{max-height:42vh}body.pres .story{columns:2;column-gap:28px;font-size:14px}body.pres .story h3{break-after:avoid}
+svg text{font:11px system-ui,sans-serif;fill:#475569}
+/* presentation mode: one section per screen, stays full screen */
+body.pres header,body.pres .bar,body.pres footer,body.pres .nopres{display:none}
+body.pres main{max-width:none;padding:18px 28px;height:100vh;overflow:hidden}
+body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100vh - 60px);overflow:auto}
+.pnav{display:none}body.pres .pnav{display:flex;position:fixed;right:16px;bottom:12px;gap:8px;z-index:50;align-items:center;font-size:13px;color:var(--mut)}
+@media print{header,.bar,.pnav,.nopres{display:none}.card{break-inside:avoid}}
+[hidden]{display:none!important}.tabs2{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 10px;border-bottom:2px solid var(--line)}.tabs2 a{padding:9px 14px;font-weight:700;color:var(--mut);text-decoration:none;border-radius:10px 10px 0 0;cursor:pointer}.tabs2 a.on{background:var(--card);color:var(--nv);border:1px solid var(--line);border-bottom:2px solid var(--card);margin-bottom:-2px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.mgrid label{display:flex;flex-direction:column;font-size:12.5px;font-weight:700;color:#334155;gap:3px}.mgrid .wide{grid-column:1/-1}.mgrid input,.mgrid select,.mgrid textarea,td select,td input,td textarea{font:inherit;font-weight:400;padding:5px 7px;border:1px solid var(--line);border-radius:8px;max-width:100%;box-sizing:border-box}td textarea{resize:vertical}
+
+.kt td.v{text-align:center;white-space:nowrap;padding:4px}.kt td.ok{background:#dcfce7;color:#166534;font-weight:700}.kt td.bad{background:#fee2e2;color:#991b1b;font-weight:800;cursor:pointer;outline:2px solid #dc2626;outline-offset:-2px}.kt td.none{color:#94a3b8}.kt input{width:100%;min-width:46px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:3px 2px;font:inherit}.kt input.tg{background:#f0f9ff;font-weight:700}.kt tr.g td{background:#0c1a3a;color:#fff;font-weight:800;position:static}.kt small{display:block;font-weight:400;font-size:11px;opacity:.85}
+body.pres #tabs,body.pres #kpi,body.pres #plans,body.pres #plan,body.pres #stdhost{display:none!important}body.pres .kt{font-size:13px}.plt td,.plt th{font-size:13.5px}
+</style></head><body>
+<header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>KPI Tracker · Customer satisfaction and internal performance</h1><small><span id="co"></span> · <span id="role"></span> · Ref <span id="ref">-</span></small></div><a href="#" id="home">← KMR Apps</a></header>
+<main>
+<div id="msg"></div>
+<div class="tabs2" id="tabs"><a data-t="std">Standards alignment</a><a data-t="kpi">KPI table (12 months)</a><a data-t="plans">Action plans</a><a data-t="pres">Presentation</a></div>
+<div id="stdhost" class="card" hidden style="padding:14px"></div>
+<div id="plan" class="card" hidden style="padding:14px;border:2px solid var(--r)"></div>
+<div id="kpi" hidden><div class="bar"><span style="font-weight:700">12 months ending</span><input type="month" id="to"><button class="btn o" id="reload">Show</button><span id="sum" style="flex:1"></span><button class="btn" id="save">Save targets and entries</button><button class="btn o" onclick="window.print()">Print / PDF</button></div><div id="kt"></div></div>
+<div id="plans" hidden></div>
+<footer>Report format F-KPI-REV-01 · Rev 01 · 13-Dec-2026 · KMR Apps · KPI Tracker<br>Sources: Customer complaints (8D), Rejection app, Maintenance (breakdowns, preventive maintenance), Internal Audit; other KPIs are entered here. Action plans are created in ActionTrack.</footer>
+</main>
+<div class="pnav"><button class="btn o" id="pprev">◀</button><span id="pno"></span><button class="btn o" id="pnext">▶</button><button class="btn" id="pexit">Exit</button></div>
+<script src="/it/apps/back.js"></script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/standards.js"></script>
+<script src="/it/apps/kpi-app.js?v=20261213a"></script></body></html>

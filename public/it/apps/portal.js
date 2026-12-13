@@ -57,6 +57,8 @@
     ppl: { color: "#6D28D9", desc: "Customer schedule less stock at every stage, plus supermarket quantity, gives the quantity to make at each process and on each machine.", demo: "/it/ppl.html?demo=1" },
     mlp: { color: "#1D4ED8", desc: "Works back from the customer due date to the first operation using cycle times, shows throughput time and the load on every machine day by day.", demo: "/it/mlp.html?demo=1" },
     mrv: { color: "#1D4ED8", desc: "One-year review of revenue and expenses for all units: sales, purchases by head, employee cost, quality loss, idle hours, customer share and action plans. Worked out live from the other KMR apps, with a full-screen presentation and a printed report.", demo: "/it/review.html?demo=1" },
+    kpi: { color: "#0F766E", desc: "Customer satisfaction and internal performance KPIs for 12 months with targets. Missed targets are highlighted in red and get an action plan that goes straight into ActionTrack.", demo: "/it/kpi.html?demo=1" },
+    cpl: { color: "#B91C1C", desc: "Contingency plans for equipment failure, supplier interruption, fire, utilities, cyber attack, labour shortage and field returns (IATF 16949 6.1.2.3), with live facts pulled from the other KMR apps.", demo: "/it/contingency.html?demo=1" },
     pnl: { color: "#15803D", desc: "Tally-style profit and loss with the cost split (raw material, tooling, consumables, wages and more), pulled from the other KMR apps.", demo: "/it/pnl.html?demo=1" },
     bud: { color: "#B45309", desc: "Monthly budget against actual for raw material, tooling, consumables, manpower, electricity and more, linked to the other KMR apps.", demo: "/it/bud.html?demo=1" },
     layout: { color: "#7C3AED", desc: "1:1 metric scale factory machine shop and office layout generator — converts line concepts into lean cellular layouts with DXF export.", demo: "/it/layout.html?demo=1" },
@@ -65,7 +67,7 @@
   let brand = { name: "KMR Apps", logo_url: null }, rows = [], user = null, stats = {}, isAdmin = false, view = "home", ops = null, media = {}, plants = [], THEME = "";
 
   /** top of an app card: the app photo set in Website CMS (or the built-in illustration) — never a video: videos are for the public website only */
-  const ART = { mrv: 1, hrms: 1, balloon: 1, pd: 1, capacity: 1, sales: 1, calib: 1, apqp: 1, ppap: 1, rmp: 1, mmd: 1, mnt: 1, tlp: 1, csp: 1, jwk: 1, idl: 1, lay: 1, rej: 1, bud: 1, ppl: 1, mlp: 1, mom: 1, cad: 1, tsk: 1, msa: 1, spc: 1, crm: 1, d8: 1, qms: 1, aud: 1, off: 1, layout: 1, dwm: 1, dcg: 1, inv: 1, connect: 1, cctv: 1, announce: 1, pnl: 1, bud: 1 };
+  const ART = { kpi: 1, cpl: 1, mrv: 1, hrms: 1, balloon: 1, pd: 1, capacity: 1, sales: 1, calib: 1, apqp: 1, ppap: 1, rmp: 1, mmd: 1, mnt: 1, tlp: 1, csp: 1, jwk: 1, idl: 1, lay: 1, rej: 1, bud: 1, ppl: 1, mlp: 1, mom: 1, cad: 1, tsk: 1, msa: 1, spc: 1, crm: 1, d8: 1, qms: 1, aud: 1, off: 1, layout: 1, dwm: 1, dcg: 1, inv: 1, connect: 1, cctv: 1, announce: 1, pnl: 1, bud: 1 };
   const safeUrl = (u) => (/^(https:\/\/|\/)/.test(u || "") ? String(u).replace(/["<>]/g, "") : "");
   function mediaHtml(r) {
     const m = media[r.product_code] || {}, img = safeUrl(m.img) || (ART[r.product_code] ? `/img/kmr/app-${r.product_code}.svg` : "");
@@ -186,7 +188,7 @@
     location.href = path + (path.includes("?") ? "&" : "?") + "kmr=1" + (SLUG ? "&co=" + encodeURIComponent(SLUG) : "") + tail;
   }
 
-  const GROUPS = [["Quality & engineering", "#7C3AED", ["cad", "balloon", "pd", "apqp", "ppap", "calib", "msa", "spc", "rej", "d8", "aud", "qms"]], ["Planning & production", "#10B981", ["capacity", "sales", "crm", "rmp", "mmd", "dcg", "inv", "pnl", "mrv", "bud", "ppl", "mlp", "mnt", "idl", "announce", "tlp", "csp", "jwk", "layout", "lay"]], ["People & meetings", "#0EA5E9", ["hrms", "mom", "connect", "cctv", "tsk", "off", "dwm"]]];
+  const GROUPS = [["Quality & engineering", "#7C3AED", ["cad", "balloon", "pd", "apqp", "ppap", "calib", "msa", "spc", "rej", "d8", "aud", "qms"]], ["Planning & production", "#10B981", ["capacity", "sales", "crm", "rmp", "mmd", "dcg", "inv", "pnl", "mrv", "kpi", "cpl", "bud", "ppl", "mlp", "mnt", "idl", "announce", "tlp", "csp", "jwk", "layout", "lay"]], ["People & meetings", "#0EA5E9", ["hrms", "mom", "connect", "cctv", "tsk", "off", "dwm"]]];
   function imgOf(r) { const m = media[r.product_code] || {}; return safeUrl(m.img) || (ART[r.product_code] ? `/img/kmr/app-${r.product_code}.svg` : ""); }
   function tile(r, locked) {
     const m = META[r.product_code] || {}, im = imgOf(r), st = stats[r.product_code] || {};
