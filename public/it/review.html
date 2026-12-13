@@ -350,7 +350,7 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
     if (t === "pres") { tab("dash"); present(); return; }
     T = t;
     document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.t === t));
-    ["stdhost", "rec1", "rec2", "cov"].forEach((id) => ($("#" + id).hidden = id !== t));
+    [["std", "stdhost"], ["rec1", "rec1"], ["rec2", "rec2"], ["cov", "cov"]].forEach(([k, id]) => ($("#" + id).hidden = k !== t));
     $("#app").hidden = t !== "dash"; $("#dbar").hidden = t !== "dash";
     try {
       if (t === "std") { const h = $("#stdhost"); if (!h.dataset.d && window.KMRStd) { KMRStd.draw(h, "mrv"); h.dataset.d = 1; } }
