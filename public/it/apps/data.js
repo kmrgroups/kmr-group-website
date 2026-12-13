@@ -10,7 +10,7 @@
     crm: { name: "CRM & RFQ", color: "#BE185D", what: "Customers and suppliers with contacts, leads, follow-ups, RFQs with parts and costing sheets, supplier prices and numbered quotations with revisions." },
     spc: { name: "SPC Charts", color: "#0891B2", what: "Control charts with the readings behind them, signals with cause and action notes, and the latest capability result." },
     kpi: { name: "KPI Tracker", color: "#0F766E", what: "Customer satisfaction and internal performance KPIs for 12 months with targets and action plans linked to ActionTrack." },
-    cpl: { name: "Contingency Plan", color: "#B91C1C", what: "Contingency plans for supply and production interruptions, with live facts from the other KMR apps." },
+    cpl: { name: "Organization Context & Contingency", color: "#B91C1C", what: "Issues, interested parties, SWOT, risks and contingency plans on one screen, with live facts from the other KMR apps." },
     mrv: { name: "Management Review", color: "#1D4ED8", what: "Management review of revenue and expenses for all units, worked out live from the other KMR apps." },
     tsk: { name: "ActionTrack", color: "#4F46E5", what: "Tasks with owner, due date, priority, checklist, comments, notifications and links to the meeting or sales entry they came from." },
     hrms: { name: "HRM & Payroll", color: "#0D9488", what: "Employees, shifts, holidays, leave, attendance, machine punches, payroll runs and payslips." },
