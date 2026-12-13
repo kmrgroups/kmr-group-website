@@ -8,7 +8,7 @@
     { part: "DEMO-200", name: "Sample spacer", sched: 8000, desp: 8000, fg: 0, first: 0, balance: 0, buyers: "Sample customer", stages: route(0), no_route: false },
     { part: "DEMO-300", name: "Sample pin (no route yet)", sched: 3000, desp: 300, fg: 0, first: 2700, balance: 2700, buyers: "Sample customer", stages: [], no_route: true }
   ];
-  const d = (a) => ({ month: a.p_month, oee: 0.85, avail_hours: 334.6, warn_pct: 85, today: new Date().toISOString().slice(0, 10), parts, gaps: [{ op: "30 Blank cutting", part: "DEMO-300", issue: "Not linked to Tool master", life_text: "As per blade life", tool_text: "Bandsaw blade" }],
+  const d = (a) => ({ month: a.p_month, oee: 0.85, cand: { "CNC TURNING": ["CNC-01", "CNC-02"], "GRINDING": ["GRD-01"] }, std: { hoursPerDay: 21, oee: 85 }, holidays: [], hist: [], avail_hours: 334.6, warn_pct: 85, today: new Date().toISOString().slice(0, 10), parts, gaps: [{ op: "30 Blank cutting", part: "DEMO-300", issue: "Not linked to Tool master", life_text: "As per blade life", tool_text: "Bandsaw blade" }],
     tools: [{ tool: "T-101", name: "Boring insert", life: 300, pcs: 7200, need: 24, on_hand: 10, min: 5, to_buy: 19, rate: 150, cost: 2850, used_for: "DEMO-100 / CNC turning" }],
     materials: [{ code: "RM-001", name: "RM-001", need: 9000, on_hand: 4000, on_order: 0, to_buy: 5000, order_qty: 5000, rate: 156, value: 780000, supplier: "Sample steels", lead_days: 7, used_by: "DEMO-100" }],
     bud: [{ head: "rm", actual: 640000, basis: "bought (GRN)" }, { head: "tool", actual: 21000, basis: "bought (GRN)" }, { head: "pwr", actual: 46000, basis: "estimate (run hours)" }] });
