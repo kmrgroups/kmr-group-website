@@ -45,8 +45,8 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
 <header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>Management review · Revenue &amp; expenses</h1><small><span id="co"></span> · <span id="role"></span> · Ref <span id="ref">-</span></small></div><a href="#" id="home">← KMR Apps</a></header>
 <main>
 <div id="msg"></div>
-<div class="tabs2" id="tabs"><a data-t="std">Standards alignment</a><a data-t="dash">Dashboards</a><a data-t="rec1">Review meetings</a><a data-t="rec2">Review actions</a><a data-t="cov">Clause coverage</a><a data-t="pres">Presentation</a></div>
-<div id="stdhost" class="card" hidden style="padding:14px"></div><div id="rec1" hidden></div><div id="rec2" hidden></div><div id="cov" class="card" hidden style="padding:14px"></div>
+<div class="tabs2" id="tabs"><a data-t="std">Standards alignment</a><a data-t="dash">Dashboards</a><a data-t="rec1">Review meetings</a><a data-t="rec2">Review actions</a><a data-t="chk">Review checklist</a><a data-t="cov">Clause coverage</a><a data-t="pres">Presentation</a></div>
+<div id="stdhost" class="card" hidden style="padding:14px"></div><div id="rec1" hidden></div><div id="rec2" hidden></div><div id="chk" hidden></div><div id="cov" class="card" hidden style="padding:14px"></div>
 <div class="bar" id="dbar">
   <span style="font-weight:700">Unit:</span><span id="units"></span>
   <span style="margin-left:10px;font-weight:700">From</span><input type="month" id="f"><span style="font-weight:700">to</span><input type="month" id="t"><button class="btn o" id="reload">Show</button>
@@ -56,7 +56,7 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
 <footer>Report format F-MR-REV-01 · Rev 01 · 06-Dec-2026 · KMR Apps · Management review<br>Sources: Sales Invoicing (ERP invoices), GRN (Goods Receipt Note) with ERP rates, HRM payroll, Rejection app, Machine monitoring history, Tally (when loaded).</footer>
 </main>
 <div class="pnav"><button class="btn o" id="pprev">◀</button><span id="pno"></span><button class="btn o" id="pnext">▶</button><button class="btn o" id="pexit">Exit</button></div>
-<script src="/it/apps/back.js"></script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/standards.js"></script><script src="/it/apps/qms-records.js?v=20261213a"></script><script src="/it/apps/mrv-qms.js?v=20261213a"></script>
+<script src="/it/apps/back.js"></script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/standards.js"></script><script src="/it/apps/qms-records.js?v=20261213a"></script><script src="/it/apps/mrv-qms.js?v=20261213b"></script>
 <script>
 (function () {
   "use strict";
@@ -350,12 +350,13 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
     if (t === "pres") { tab("dash"); present(); return; }
     T = t;
     document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.t === t));
-    [["std", "stdhost"], ["rec1", "rec1"], ["rec2", "rec2"], ["cov", "cov"]].forEach(([k, id]) => ($("#" + id).hidden = k !== t));
+    [["std", "stdhost"], ["rec1", "rec1"], ["rec2", "rec2"], ["chk", "chk"], ["cov", "cov"]].forEach(([k, id]) => ($("#" + id).hidden = k !== t));
     $("#app").hidden = t !== "dash"; $("#dbar").hidden = t !== "dash";
     try {
       if (t === "std") { const h = $("#stdhost"); if (!h.dataset.d && window.KMRStd) { KMRStd.draw(h, "mrv"); h.dataset.d = 1; } }
       if (t === "rec1" && !$("#rec1").dataset.d) { $("#rec1").dataset.d = 1; await QMSRec.draw($("#rec1"), MRVREV); }
       if (t === "rec2" && !$("#rec2").dataset.d) { $("#rec2").dataset.d = 1; await QMSRec.draw($("#rec2"), MRVACT); }
+      if (t === "chk" && !$("#chk").dataset.d) { $("#chk").dataset.d = 1; await MRVCHK.draw($("#chk")); }
       if (t === "cov" && !$("#cov").dataset.d) { $("#cov").dataset.d = 1; drawCov($("#cov")); }
     } catch (e) { say(e.message); }
     try { history.replaceState(null, "", "#go=" + t); } catch (e) {}

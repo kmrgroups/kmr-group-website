@@ -73,3 +73,73 @@
     summary: (rows) => { const t = (new Date()).toISOString().slice(0, 10); const open = rows.filter((r) => r.status === "Open" || r.status === "In progress"); return `<span class="chip b">${rows.length} action${rows.length === 1 ? "" : "s"}</span> <span class="chip a">${open.length} open</span> <span class="chip r">${open.filter((r) => r.due && r.due < t).length} late</span> <span class="chip g">${rows.filter((r) => r.status === "Effect checked").length} effect checked</span>`; }
   };
 })();
+
+/* Review checklist: every point of the standards for management review, one row each, with status and finding saved per row.
+   Statements are plain-word summaries of the clauses (not the standards' own text). */
+(function () {
+  "use strict";
+  const R = [
+    ["ISO 9001","9.3.1","Top management reviews the quality system at planned intervals.","rec1"],
+    ["ISO 9001","9.3.1","The review checks the system is still suitable, adequate, effective and in line with the company direction.","rec1"],
+    ["ISO 9001","9.3.2 a","Status of actions from earlier management reviews is considered.","rec2"],
+    ["ISO 9001","9.3.2 b","Changes in external and internal issues that matter to the quality system are considered.","rec1"],
+    ["ISO 9001","9.3.2 c1","Customer satisfaction and feedback from interested parties.","rec1"],
+    ["ISO 9001","9.3.2 c2","Extent to which the quality objectives have been met.","rec1"],
+    ["ISO 9001","9.3.2 c3","Process performance and conformity of products and services.","dash"],
+    ["ISO 9001","9.3.2 c4","Nonconformities and corrective actions.","rec1"],
+    ["ISO 9001","9.3.2 c5","Monitoring and measurement results.","rec1"],
+    ["ISO 9001","9.3.2 c6","Audit results.","rec1"],
+    ["ISO 9001","9.3.2 c7","Performance of external providers (suppliers).","rec1"],
+    ["ISO 9001","9.3.2 d","Adequacy of resources.","dash"],
+    ["ISO 9001","9.3.2 e","Effectiveness of actions taken on risks and opportunities.","rec1"],
+    ["ISO 9001","9.3.2 f","Opportunities for improvement.","rec1"],
+    ["ISO 9001","9.3.3 a","Output: decisions on opportunities for improvement.","rec2"],
+    ["ISO 9001","9.3.3 b","Output: any need for changes to the quality system.","rec2"],
+    ["ISO 9001","9.3.3 c","Output: resource needs.","rec2"],
+    ["ISO 9001","9.3.3","Documented information is kept as evidence of the review results.","rec1"],
+    ["IATF 16949","9.3.1.1","Review is held at least once a year.","rec1"],
+    ["IATF 16949","9.3.1.1","Frequency is increased when risk to customer requirements, internal or external changes, or performance issues call for it.","rec1"],
+    ["IATF 16949","9.3.2.1 a","Cost of poor quality (internal and external failure cost).","dash"],
+    ["IATF 16949","9.3.2.1 b","Measures of process effectiveness.","rec1"],
+    ["IATF 16949","9.3.2.1 c","Measures of process efficiency for product realization processes.","dash"],
+    ["IATF 16949","9.3.2.1 d","Product conformance.","dash"],
+    ["IATF 16949","9.3.2.1 e","Changes to the quality system and manufacturing feasibility assessments.","rec1"],
+    ["IATF 16949","9.3.2.1 f","Customer satisfaction against the objectives.","rec1"],
+    ["IATF 16949","9.3.2.1 g","Performance to maintenance objectives.","rec1"],
+    ["IATF 16949","9.3.2.1 h","Warranty performance, where applicable.","rec1"],
+    ["IATF 16949","9.3.2.1 i","Customer scorecards and portals, where applicable.","rec1"],
+    ["IATF 16949","9.3.2.1 j","Potential field failures found by risk analysis such as FMEA.","rec1"],
+    ["IATF 16949","9.3.2.1 k","Actual field failures and their impact on safety or the environment.","rec1"],
+    ["IATF 16949","9.3.3.1","Action plan is made and carried out when customer performance targets are not met.","rec2"],
+    ["VDA 6.3","P2","Project management results (schedules, resources, change control) are looked at.","rec1"],
+    ["VDA 6.3","P5","Supplier management results (selection, monitoring, development) are looked at.","rec1"],
+    ["VDA 6.3","P6","Process analysis in production: process results, rejection, capability and monitoring.","dash"],
+    ["VDA 6.3","P7","Customer care, customer satisfaction, service and field failure analysis.","rec1"]];
+  const ST = ["Not reviewed", "Conforming", "Partly", "Not conforming", "Not applicable"], TN = { "Not reviewed": "n", Conforming: "g", Partly: "a", "Not conforming": "r", "Not applicable": "n" };
+  const key = (r, i) => "CK" + String(i + 1).padStart(2, "0");
+  window.MRVCHK = { rows: R, async draw(el) {
+    const esc = QP.esc, demo = QP.DEMO; let saved = {};
+    if (!demo) { try { (await QP.call("kmr_qms_list", { p_app: "mrv", p_kind: "check" }) || []).forEach((x) => { saved[x.ref] = x; }); } catch (e) { QP.say(e.message); } }
+    const d = (x) => (x && (x.data || x)) || {};
+    const go = { rec1: "Review meetings", rec2: "Review actions", dash: "Dashboards" };
+    const draw = () => {
+      const n = (s) => R.filter((r, i) => (d(saved[key(r, i)]).status || "Not reviewed") === s).length;
+      el.innerHTML = `<div class="card" style="padding:14px"><h2 style="margin:0 0 4px">Review checklist · every point of the standards</h2><p class="note">One row for each requirement of ISO 9001 clause 9.3, IATF 16949 clauses 9.3.1.1, 9.3.2.1, 9.3.3.1 and VDA 6.3. Set the status, write the finding or evidence and the owner. Statements are summaries in plain words; read the standard for the exact text.${demo ? " (Sample view: saving is switched off here.)" : ""}</p>
+      <div style="margin-bottom:8px">${ST.map((s) => `<span class="tag t${TN[s]}">${s}: ${n(s)}</span>`).join(" ")}</div>
+      <div class="sc" style="max-height:70vh"><table><thead><tr><th>Sl no</th><th>Standard</th><th>Clause</th><th>Requirement (summary)</th><th>Screen</th><th>Status</th><th>Finding / evidence</th><th>Owner</th><th>Date</th><th></th></tr></thead><tbody>${R.map((r, i) => { const k = key(r, i), x = d(saved[k]); return `<tr data-k="${k}" data-i="${i}"><td>${i + 1}</td><td>${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td><a href="#go=${r[3]}" data-t="${r[3]}">${go[r[3]]}</a></td><td><select class="s">${ST.map((s) => `<option${s === (x.status || "Not reviewed") ? " selected" : ""}>${s}</option>`).join("")}</select></td><td><input class="f" style="width:100%;min-width:180px" value="${esc(x.finding || "")}"></td><td><input class="o" style="width:110px" value="${esc(x.owner || "")}"></td><td><input class="dt" type="date" value="${esc(x.date || "")}"></td><td><button class="btn o sv">Save</button></td></tr>`; }).join("")}</tbody></table></div></div>`;
+    };
+    draw();
+    el.onclick = async (e) => {
+      const a = e.target.closest("a[data-t]"); if (a) { e.preventDefault(); const t = document.querySelector('#tabs a[data-t="' + a.dataset.t + '"]'); if (t) t.click(); return; }
+      const b = e.target.closest(".sv"); if (!b) return;
+      if (demo) { QP.say("Saving is switched off in the sample view. Open the app from your company to save."); return; }
+      const tr = b.closest("tr"), k = tr.dataset.k, old = saved[k], r = R[+tr.dataset.i];
+      const data = { clause: r[0] + " " + r[1], statement: r[2], status: tr.querySelector(".s").value, finding: tr.querySelector(".f").value.trim(), owner: tr.querySelector(".o").value.trim(), date: tr.querySelector(".dt").value };
+      try {
+        await QP.call("kmr_qms_save", { p_app: "mrv", p_kind: "check", p: { id: old ? old.id : null, ref: k, data, why: "Review checklist update" } });
+        (await QP.call("kmr_qms_list", { p_app: "mrv", p_kind: "check" }) || []).forEach((x) => { saved[x.ref] = x; });
+        b.textContent = "Saved ✓"; setTimeout(() => (b.textContent = "Save"), 1500);
+      } catch (err) { QP.say(err.message); }
+    };
+  } };
+})();
