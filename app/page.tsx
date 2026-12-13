@@ -88,7 +88,7 @@ export default async function HomePage() {
           <div className="wrap grid grid-cols-2 divide-line md:grid-cols-4 md:divide-x">
             {(stats as SiteStat[]).slice(0, 4).map((s) => (
               <div key={s.id} className="px-4 py-6 text-center">
-                <p className="font-display text-2xl font-semibold text-navy md:text-[28px]">{s.value}</p>
+                <p className="font-display text-2xl font-semibold text-navy md:text-[28px]">{/cloud apps/i.test(s.label) && software.length ? `${software.length}` : s.value}</p>
                 <p className="mt-1 text-[13px] leading-snug text-muted">{s.label}</p>
               </div>
             ))}
