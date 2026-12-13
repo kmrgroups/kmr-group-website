@@ -52,7 +52,7 @@
     summary: (rows) => {
       const t = (new Date()).toISOString().slice(0, 10), last = rows.map((r) => r.review_date).filter(Boolean).sort().pop();
       const days = last ? Math.floor((new Date(t) - new Date(last)) / 86400000) : null;
-      return `<span class="chip b">${rows.length} review${rows.length === 1 ? "" : "s"}</span> <span class="chip ${days == null || days > 365 ? "r" : "g"}">${last ? "last review " + days + " days ago" : "no review recorded yet"}</span> <span class="chip ${days != null && days > 365 ? "r" : "g"}">${days != null && days > 365 ? "overdue: at least once a year" : "within the yearly limit"}</span>`;
+      return `<span class="chip b">${rows.length} review${rows.length === 1 ? "" : "s"}</span> <span class="chip ${days == null || days > 365 ? "r" : "g"}">${last ? "last review " + days + " days ago" : "no review recorded yet"}</span> <span class="chip ${days == null || days > 365 ? "r" : "g"}">${days == null || days > 365 ? "review due: at least once a year" : "within the yearly limit"}</span>`;
     }
   };
   window.MRVACT = {
