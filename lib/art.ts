@@ -7,7 +7,7 @@ const A = (n: string) => `/img/kmr/${n}.svg`;
 /** KMR Apps by product code; new apps without their own picture get the general software scene */
 export function appArt(code: string, uploaded?: string | null): string {
   if (uploaded) return uploaded;
-  return ["announce", "apqp", "aud", "balloon", "bud", "cad", "calib", "capacity", "cctv", "connect", "crm", "csp", "d8", "dcg", "dwm", "hrms", "idl", "inv", "jwk", "kpi", "cpl", "lay", "layout", "mlp", "mmd", "mnt", "mom", "mrv", "msa", "off", "pd", "pnl", "ppap", "ppl", "qms", "rej", "rmp", "sales", "spc", "tlp", "tsk"].includes(code) ? A(`app-${code}`) : A("v-software");
+  return ["announce", "apqp", "aud", "balloon", "bud", "cad", "calib", "capacity", "cctv", "connect", "crm", "csp", "d8", "dcg", "dwm", "hrms", "idl", "inv", "jwk", "kpi", "cpl", "lay", "layout", "mlp", "mmd", "mnt", "mom", "mrv", "msa", "off", "pd", "pnl", "ppap", "ppc", "ppl", "qms", "rej", "rmp", "sales", "spc", "tlp", "tsk"].includes(code) ? A(`app-${code}`) : A("v-software");
 }
 
 /** Business verticals by slug / link */

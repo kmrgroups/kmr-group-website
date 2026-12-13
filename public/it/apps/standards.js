@@ -71,6 +71,18 @@ mlp:[
 ['VDA','6.3 P7.2','Production planning','Delivery dates drive the start dates and machine loading; the published plan feeds Capacity, manpower, overtime and the budget plans.'],
 ['APQP','Phase 4','Product and process validation: production trial and planning','Throughput time is built from the validated cycle times of the control plan routes.']
 ],
+ppc:[
+['IATF','8.1','Operational planning and control','One run takes the customer schedule and the stock at every stage and works out the quantity to make at each process, the machine hours, the material and tools to buy and the cost, so every plan comes from the same demand.'],
+['IATF','8.5.1.1','Control plan','Each process quantity follows the route and cycle times held for the part; parts with no route or cycle time, and tools not linked to the Tool master, are listed as gaps on the Dashboard before the plan is trusted.'],
+['IATF','8.5.2.1','Identification and traceability','Stock is taken by stage (finished, inspected, work in progress, incoming, supplier), so the plan nets what is already past each process.'],
+['IATF','8.1.1 / 9.1.1.2','Operational planning; monitoring of manufacturing processes','Track compares despatch with the schedule share of the month gone and shows each part as green, amber (up to 15% behind) or red; each red part gets an action in ActionTrack.'],
+['ISO','7.1.3','Infrastructure','Machine hours needed are compared with the hours one machine gives (hours per day, working days, overall equipment effectiveness) to show the machines needed for each process.'],
+['ISO','7.1.1 / 8.1','Resources; operational planning and control','Raw material to buy, tools needed and the cost heads come from the same run, so resources are planned together and not app by app.'],
+['ISO','9.1.1','Monitoring, measurement, analysis and evaluation','Parts in plan, pieces to make, machine hours, material value and parts running behind are the review figures of the Dashboard and Presentation.'],
+['ISO','6.1','Actions to address risks and opportunities','Each gap or red part is turned into an action with an owner and a due date in ActionTrack.'],
+['VDA','6.3 P7.2','Production planning','Material, capacity and tool needs are derived from the customer schedule and passed to the Raw Material, Machine loading, Tool plan and Budget apps from one run.'],
+['APQP','Phase 4','Product and process validation: production trial and planning','Quantities per process come from the validated route and cycle times; capacity is checked before production launch.']
+],
 ppl:[
 ['IATF','8.1','Operational planning and control','Customer schedule, supermarket quantity and stage stock are netted into the quantity to make at every process, so production is planned from demand and not from habit.'],
 ['IATF','8.5.1.1','Control plan','Each stage of the plan follows the route and cycle times held for the part; parts without a route or cycle time are listed as gaps on the Dashboard.'],

@@ -545,6 +545,24 @@
     kp.push({ id: "stk", name: "Intake less outward (lakh)", value: +((ints - outs) / 1e5).toFixed(2), unit: "lakh", std: S("ISO 8.4.1", "ISO 7.1.3"), why: "What came in against what went out: a large positive figure means stock is building up." });
     return { period: "Month " + td, kpis: kp, charts: [{ title: "Budget and actual by head (rupees)", kind: "bar", kpi: "used", labels: lab, series: [{ name: "Budget", values: bv }, { name: "Actual", values: av }] }] };
   } };
+  KMRPA.ppc = { name: "PPC Production Planning & Control", code: "ppc", ctxFn: "kmr_ppc_context", std: "ppc", load: async function (call) {
+    var mo = new Date(Date.now() + 19800000).toISOString().slice(0, 7), S = std;
+    var d = await call("kmr_ppc_data", { p_month: mo }), P = d.parts || [], lab = [], dv = [], nv = [], sched = 0, desp = 0, first = 0, noR = 0, hrs = 0, mv = 0, behind = 0;
+    var dim = new Date(+mo.slice(0, 4), +mo.slice(5, 7), 0).getDate(), el = (+new Date(Date.now() + 19800000).toISOString().slice(8, 10)) / dim;
+    P.forEach(function (p) { sched += +p.sched || 0; desp += +p.desp || 0; first += +p.first || 0; if (p.no_route) noR++; (p.stages || []).forEach(function (s) { if (s.type !== "supplier") hrs += (+s.to_make || 0) * (+s.ct || 0) / 3600; });
+      if ((+p.sched || 0) > 0 && (+p.desp || 0) < p.sched && (+p.desp || 0) - p.sched * el < -0.15 * p.sched) behind++; lab.push(p.part); dv.push(+p.sched || 0); nv.push(+p.first || 0); });
+    (d.materials || []).forEach(function (m) { mv += +m.value || 0; });
+    var kp = [];
+    kp.push({ id: "parts", name: "Parts in the plan", value: P.length, std: S("IATF 8.1", "ISO 9.1.1"), why: "Parts with a customer schedule (Sales Flow) this month." });
+    kp.push({ id: "sched", name: "Schedule (pieces)", value: Math.round(sched), std: S("IATF 8.1", "VDA 6.3 P7.2"), why: "Customer schedule for the month." });
+    kp.push({ id: "desp", name: "Despatched so far (pieces)", value: Math.round(desp), std: S("IATF 9.1.1.2"), why: "Despatch from Sales Flow." });
+    kp.push({ id: "first", name: "Still to make at first process (pieces)", value: Math.round(first), std: S("IATF 8.1", "IATF 8.5.2.1"), why: "Schedule less stock at every stage, from one run." });
+    kp.push({ id: "hrs", name: "Machine hours needed", value: Math.round(hrs), unit: "h", std: S("ISO 7.1.3"), why: "Pieces to make × cycle time, all processes." });
+    kp.push({ id: "mv", name: "Raw material to buy (Rs)", value: Math.round(mv), std: S("ISO 7.1.1", "VDA 6.3 P7.2"), why: "Material need less stock and open orders, at the rates in the Operations Master." });
+    kp.push({ id: "noroute", name: "Parts without a route", value: noR, target: 0, amber: 3, dir: "low", std: S("IATF 8.5.1.1", "ISO 6.1"), why: "Parts that cannot be planned stage by stage because no route or cycle time is held." });
+    kp.push({ id: "behind", name: "Parts more than 15% behind schedule", value: behind, target: 0, amber: 3, dir: "low", std: S("IATF 9.1.1.2", "ISO 6.1"), why: "Despatch against the share of the month gone." });
+    return { period: "Month " + mo, kpis: kp, charts: [{ title: "Schedule and still to make by part (pieces)", kind: "bar", kpi: "first", labels: lab, series: [{ name: "Schedule", values: dv }, { name: "Still to make", values: nv }] }] };
+  } };
   KMRPA.ppl = { name: "Production plan", code: "ppl", ctxFn: "kmr_ppl_context", std: "ppl", load: async function (call) {
     var mo = new Date(Date.now() + 19800000).toISOString().slice(0, 7), S = std;
     var d = await call("kmr_ppl_data", { p_month: mo }), P = d.parts || [], lab = [], dv = [], nv = [], noR = 0, net = 0, sup = 0;
