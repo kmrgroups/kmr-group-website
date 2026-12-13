@@ -39,20 +39,24 @@ body.pres main{max-width:none;padding:18px 28px;height:100vh;overflow:hidden}
 body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100vh - 60px);overflow:auto}
 .pnav{display:none}body.pres .pnav{display:flex;position:fixed;right:16px;bottom:12px;gap:8px;z-index:50;align-items:center;font-size:13px;color:var(--mut)}
 @media print{header,.bar,.pnav,.nopres{display:none}.card{break-inside:avoid}}
+.tabs2{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 10px;border-bottom:2px solid var(--line)}.tabs2 a{padding:9px 14px;font-weight:700;color:var(--mut);text-decoration:none;border-radius:10px 10px 0 0;cursor:pointer}.tabs2 a.on{background:var(--card);color:var(--nv);border:1px solid var(--line);border-bottom:2px solid var(--card);margin-bottom:-2px}
+.cov td.ok{color:#166534;font-weight:700}
 </style></head><body>
 <header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>Management review · Revenue &amp; expenses</h1><small><span id="co"></span> · <span id="role"></span> · Ref <span id="ref">-</span></small></div><a href="#" id="home">← KMR Apps</a></header>
 <main>
 <div id="msg"></div>
-<div class="bar">
+<div class="tabs2" id="tabs"><a data-t="std">Standards alignment</a><a data-t="dash">Dashboards</a><a data-t="rec1">Review meetings</a><a data-t="rec2">Review actions</a><a data-t="cov">Clause coverage</a><a data-t="pres">Presentation</a></div>
+<div id="stdhost" class="card" hidden style="padding:14px"></div><div id="rec1" hidden></div><div id="rec2" hidden></div><div id="cov" class="card" hidden style="padding:14px"></div>
+<div class="bar" id="dbar">
   <span style="font-weight:700">Unit:</span><span id="units"></span>
   <span style="margin-left:10px;font-weight:700">From</span><input type="month" id="f"><span style="font-weight:700">to</span><input type="month" id="t"><button class="btn o" id="reload">Show</button>
-  <span style="flex:1"></span><button class="btn" id="present">Present (full screen)</button><button class="btn o" onclick="window.print()">Print / PDF</button><button class="btn o" id="stdbtn">Standards alignment</button>
+  <span style="flex:1"></span><button class="btn" id="present">Present (full screen)</button><button class="btn o" onclick="window.print()">Print / PDF</button>
 </div>
 <div id="app"><p style="color:var(--mut)">Loading one year of data for all units… this takes a few seconds.</p></div>
 <footer>Report format F-MR-REV-01 · Rev 01 · 06-Dec-2026 · KMR Apps · Management review<br>Sources: Sales Invoicing (ERP invoices), GRN (Goods Receipt Note) with ERP rates, HRM payroll, Rejection app, Machine monitoring history, Tally (when loaded).</footer>
 </main>
 <div class="pnav"><button class="btn o" id="pprev">◀</button><span id="pno"></span><button class="btn o" id="pnext">▶</button><button class="btn o" id="pexit">Exit</button></div>
-<script src="/it/apps/back.js"></script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/standards.js"></script>
+<script src="/it/apps/back.js"></script><script src="/it/apps/qp-core.js"></script><script src="/it/apps/standards.js"></script><script src="/it/apps/qms-records.js?v=20261213a"></script><script src="/it/apps/mrv-qms.js?v=20261213a"></script>
 <script>
 (function () {
   "use strict";
@@ -314,6 +318,49 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) document.body.classList.remove("pres"); });
   document.addEventListener("keydown", (e) => { if (!document.body.classList.contains("pres")) return; if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(P + 1); } if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); show(P - 1); } });
 
+  /* ---------- clause coverage: every requirement point and where this app covers it ---------- */
+  const COV = [
+    ["ISO 9.3.1","Review at planned intervals for suitability, adequacy, effectiveness and alignment with company direction","Review meetings · Review date, Next review, Suitability conclusion","rec1"],
+    ["IATF 9.3.1.1","At least once a year; more often by risk, changes and performance","Review meetings · Why this interval + yearly-limit check at the top","rec1"],
+    ["ISO 9.3.2 a","Status of actions from previous reviews","Review actions · open / late / done counts; Review meetings field a","rec2"],
+    ["ISO 9.3.2 b","Changes in external and internal issues","Review meetings · field b","rec1"],
+    ["ISO 9.3.2 c","Quality performance: customer satisfaction, objectives, process and product conformity, nonconformities, monitoring, audits, external providers","Review meetings · fields c1 to c7; live rejection, purchases and process figures on Dashboards","rec1"],
+    ["ISO 9.3.2 d","Adequacy of resources","Review meetings · field d; machine hours, free capacity and employee cost on Dashboards","rec1"],
+    ["ISO 9.3.2 e","Effectiveness of actions on risks and opportunities","Review meetings · field e","rec1"],
+    ["ISO 9.3.2 f","Opportunities for improvement","Review meetings · field f","rec1"],
+    ["IATF 9.3.2.1 a","Cost of poor quality","Dashboards · quality loss (rejection and scrap cost) live; Review meetings field a","dash"],
+    ["IATF 9.3.2.1 b, c","Process effectiveness and efficiency","Dashboards · machine running vs idle hours, loss hours; Review meetings fields b, c","dash"],
+    ["IATF 9.3.2.1 d","Product conformance","Dashboards · rejection by part and defect; Review meetings field d","dash"],
+    ["IATF 9.3.2.1 e","Changes and manufacturing feasibility assessments","Review meetings · field e","rec1"],
+    ["IATF 9.3.2.1 f, i","Customer satisfaction against objectives; customer scorecards","Review meetings · fields f, i; customer share on Dashboards","rec1"],
+    ["IATF 9.3.2.1 g","Performance to maintenance objectives","Review meetings · field g; maintenance spend on Dashboards","rec1"],
+    ["IATF 9.3.2.1 h, j, k","Warranty; potential and actual field failures","Review meetings · fields h, j, k","rec1"],
+    ["ISO 9.3.3","Outputs: improvement, quality system changes, resource needs","Review meetings · output fields; Review actions · output types","rec2"],
+    ["IATF 9.3.3.1","Action plan when customer performance targets are not met","Review actions · type Customer target action plan, with the KPI gap and owner","rec2"],
+    ["VDA 6.3 P2, P5","Project management and supplier management results reviewed","Review meetings · fields c7 (external providers), e","rec1"],
+    ["VDA 6.3 P6","Production process analysis: process results, rejection, capability","Review meetings · fields c3, c5; live production figures on Dashboards","dash"],
+    ["VDA 6.3 P7","Customer care, satisfaction, service and field failure analysis","Review meetings · fields c1, f, h, i, k","rec1"]];
+  function drawCov(h) {
+    h.innerHTML = `<h2 style="margin:0 0 4px">Clause coverage</h2><p class="note">Every requirement point of ISO 9001 clause 9.3, IATF 16949 clauses 9.3.1.1, 9.3.2.1, 9.3.3.1 and VDA 6.3 (P2, P5, P6, P7) and the screen that covers it. Click a row to open that screen.</p><div class="sc"><table class="cov"><thead><tr><th>Sl no</th><th>Clause</th><th>Requirement</th><th>Where this app covers it</th></tr></thead><tbody>${COV.map((r, i) => `<tr data-t="${r[3]}" style="cursor:pointer"><td>${i + 1}</td><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td class="ok">${esc(r[2])}</td></tr>`).join("")}</tbody></table></div>`;
+    h.onclick = (e) => { const tr = e.target.closest("tr[data-t]"); if (tr) tab(tr.dataset.t); };
+  }
+  /* ---------- tabs ---------- */
+  let T = "";
+  async function tab(t) {
+    if (t === "pres") { tab("dash"); present(); return; }
+    T = t;
+    document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.t === t));
+    ["stdhost", "rec1", "rec2", "cov"].forEach((id) => ($("#" + id).hidden = id !== t));
+    $("#app").hidden = t !== "dash"; $("#dbar").hidden = t !== "dash";
+    try {
+      if (t === "std") { const h = $("#stdhost"); if (!h.dataset.d && window.KMRStd) { KMRStd.draw(h, "mrv"); h.dataset.d = 1; } }
+      if (t === "rec1" && !$("#rec1").dataset.d) { $("#rec1").dataset.d = 1; await QMSRec.draw($("#rec1"), MRVREV); }
+      if (t === "rec2" && !$("#rec2").dataset.d) { $("#rec2").dataset.d = 1; await QMSRec.draw($("#rec2"), MRVACT); }
+      if (t === "cov" && !$("#cov").dataset.d) { $("#cov").dataset.d = 1; drawCov($("#cov")); }
+    } catch (e) { say(e.message); }
+    try { history.replaceState(null, "", "#go=" + t); } catch (e) {}
+  }
+
   async function load() {
     $("#app").innerHTML = '<p style="color:var(--mut)">Loading one year of data for all units… this takes a few seconds.</p>';
     const f = $("#f").value ? $("#f").value + "-01" : null, tv = $("#t").value;
@@ -329,12 +376,13 @@ body.pres .slide{display:none}body.pres .slide.cur{display:block;height:calc(100
   (async () => {
     try {
       if (!(await QP.init("mrv"))) return;
-      if (QP.DEMO) { $("#app").innerHTML = '<div class="card" style="padding:18px"><b>Management Review shows your own company\'s real figures.</b><p>There is no sample data for this app. Open it from a company that has it switched on.</p></div>'; return; }
+      if (QP.DEMO) { document.querySelectorAll("#tabs a").forEach((a) => (a.onclick = () => tab(a.dataset.t))); $("#app").innerHTML = '<div class="card" style="padding:18px"><b>Management Review shows your own company\'s real figures.</b><p>There is no sample data for this app. Open it from a company that has it switched on.</p></div>'; tab(((location.hash.match(/go=(\w+)/) || [])[1]) || "std"); return; }
       const mob = matchMedia("(max-width: 820px)").matches; $("#home").href = mob ? "/it/m.html?co=" + encodeURIComponent(QP.slug) : "/it/app/" + encodeURIComponent(QP.slug);
       $("#units").onclick = (e) => { const b = e.target.closest("[data-u]"); if (!b) return; S.unit = b.dataset.u; document.querySelectorAll("#units .chip").forEach((c) => c.classList.toggle("on", c === b)); $("#ref").textContent = "MR-" + S.D.to.slice(0, 7).replace("-", "") + "-" + (S.unit === "all" ? "ALL" : S.unit.slice(-4).toUpperCase()); draw(); };
-      $("#stdbtn").onclick = () => { let h = $("#stdhost"); if (!h) { h = document.createElement("div"); h.id = "stdhost"; h.className = "card"; h.style.cssText = "padding:14px;margin:10px 0"; $("#app").before(h); if (window.KMRStd) KMRStd.draw(h, "mrv"); } else h.remove(); };
       $("#reload").onclick = () => load().catch((e) => say(e.message));
       $("#present").onclick = present; $("#pexit").onclick = unpresent; $("#pnext").onclick = () => show(P + 1); $("#pprev").onclick = () => show(P - 1);
+      document.querySelectorAll("#tabs a").forEach((a) => (a.onclick = () => tab(a.dataset.t)));
+      tab(((location.hash.match(/go=(\w+)/) || [])[1]) || "std");
       await load();
     } catch (e) { say(e.message); $("#app").innerHTML = ""; }
   })();
