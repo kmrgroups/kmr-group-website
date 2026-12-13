@@ -487,6 +487,7 @@
     if (!hasF("hrms.attendance")) { el.innerHTML = '<div class="empty">Attendance is not part of this plan.</div>'; return; }
     const { from, to } = C.monthRange(S.rm), nd = C.monthDays(S.rm);
     el.innerHTML = '<div class="empty">Loading the month…</div>';
+    await autoWork();   // days since the last visit are worked out from the punches first, so the register is never behind
     let raw; try { raw = await call("kmr_hrms_att_lite", { p_from: from, p_to: to }); } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
     const A = holFix({ attendance: (raw || []).map((a) => ({ employee_id: a[0], work_date: String(a[1]).slice(0, 10), status: a[2], ot_min: a[3], late_min: a[4], leave_code: a[5], worked_min: a[6], in_at: a[7], remarks: a[8], out_at: a[9] })) }, from, to);
     const by = {}; A.attendance.forEach((r) => { by[r.employee_id + "|" + r.work_date] = r; });
