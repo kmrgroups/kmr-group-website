@@ -9,12 +9,17 @@
 }
 
 html { scroll-behavior: smooth; }
-body { background-color: #FAF7F1; color: #101828; font-size: 15px; }
+/* fit to any screen: on big or zoomed-out screens the whole page scales up and uses the width instead of a narrow centred strip */
+@media (min-width: 1700px) { html { font-size: 17.5px; } }
+@media (min-width: 2000px) { html { font-size: 20px; } }
+@media (min-width: 2400px) { html { font-size: 23px; } }
+@media (min-width: 3000px) { html { font-size: 28px; } }
+body { background-color: #FAF7F1; color: #101828; font-size: 0.9375rem; }
 ::selection { background-color: #C6A15B; color: #0B1C3A; }
 img { max-width: 100%; }
 
 @layer components {
-  .wrap { @apply mx-auto w-full max-w-[1360px] px-5 sm:px-8; }
+  .wrap { @apply mx-auto w-full max-w-[min(96vw,85rem)] px-5 sm:px-8; }
   .eyebrow { @apply inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.24em] text-gold-dark; }
   .eyebrow::before { content: ""; @apply block h-px w-8 bg-gold; }
   .eyebrow-light { @apply text-gold-light; }
