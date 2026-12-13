@@ -1,145 +1,118 @@
-/* Management Review - the review meeting record and its actions.
-   ISO 9001:2015 9.3.1, 9.3.2 (a-f), 9.3.3 · IATF 16949:2016 9.3.1.1, 9.3.2.1 (a-k), 9.3.3.1 · VDA 6.3 (P2, P5, P6.7, P7 evidence) */
-(function () {
-  "use strict";
-  const A = (k, label, help) => ({ k, label, type: "area", hideInList: true, help });
-  window.MRVREV = {
-    app: "mrv", kind: "review", prefix: "MR", format: "KMR/MRV/F-01",
-    title: "Management review meeting record",
-    intro: "One record for every management review. Top management reviews the quality system at planned intervals (at least once a year; more often when customer performance or changes call for it). Fill each input from the figures on the Dashboards tab and the apps named in the box above, then write the outputs.",
-    clauses: [["ISO", "9.3.1", "Management review - general"], ["IATF", "9.3.1.1", "Management review - supplemental"], ["ISO", "9.3.2", "Management review inputs"], ["IATF", "9.3.2.1", "Management review inputs - supplemental"], ["ISO", "9.3.3", "Management review outputs"], ["IATF", "9.3.3.1", "Management review outputs - supplemental"]],
-    fields: [
-      { k: "review_date", label: "Review date", type: "date", req: true },
-      { k: "period", label: "Period reviewed", type: "text", req: true, help: "For example Dec-25 to Nov-26" },
-      { k: "chair", label: "Chaired by (top management)", type: "text", req: true },
-      { k: "status", label: "Status", type: "select", opts: ["Planned", "Held", "Minutes issued", "Actions closed"], tone: { Planned: "a", Held: "b", "Minutes issued": "g", "Actions closed": "g" }, def: "Planned" },
-      { k: "next_review", label: "Next review planned on", type: "date" },
-      A("attendees", "Attendees (name and role)", "Top management and the heads of the processes reviewed"),
-      A("interval", "Why this review interval (IATF 9.3.1.1)", "At least once a year. Say why it is more often if customer targets are missed, issues changed or performance dropped."),
-      A("suitability", "Is the quality system suitable, adequate, effective and in line with the company direction? (ISO 9.3.1)", "Top management's conclusion"),
-      /* ISO 9001 9.3.2 inputs */
-      A("in_a", "ISO 9.3.2 a · Status of actions from previous reviews", "Each earlier action: done, open or late. The Review actions tab lists them."),
-      A("in_b", "ISO 9.3.2 b · Changes in external and internal issues that matter to the quality system", "Customers, laws, market, technology, people, plant, interested parties (see Policy & objectives in Minutes Of Meetings)"),
-      A("in_c1", "ISO 9.3.2 c1 · Customer satisfaction and feedback from interested parties (trend)", "Complaints, scorecards, audits by customers, feedback"),
-      A("in_c2", "ISO 9.3.2 c2 · Extent to which the quality objectives are met (trend)", "Each objective: target, actual, trend"),
-      A("in_c3", "ISO 9.3.2 c3 · Process performance and conformity of products and services (trend)", "Rejection, scrap, PPM, delivery, process results (VDA 6.3 P6.7)"),
-      A("in_c4", "ISO 9.3.2 c4 · Nonconformities and corrective actions (trend)", "8D problems opened, closed, repeated"),
-      A("in_c5", "ISO 9.3.2 c5 · Monitoring and measurement results (trend)", "Calibration status, SPC, MSA, inspection results"),
-      A("in_c6", "ISO 9.3.2 c6 · Audit results (trend)", "System, process (VDA 6.3), product and supplier audits"),
-      A("in_c7", "ISO 9.3.2 c7 · Performance of external providers (trend)", "Supplier quality, delivery, certificates, development (VDA 6.3 P5)"),
-      A("in_d", "ISO 9.3.2 d · Adequacy of resources", "People, machines, tools, gauges, space, money"),
-      A("in_e", "ISO 9.3.2 e · Effectiveness of actions taken on risks and opportunities", "Risk register, FMEA actions, contingency plans"),
-      A("in_f", "ISO 9.3.2 f · Opportunities for improvement", "Ideas and improvements proposed"),
-      /* IATF 16949 9.3.2.1 supplemental inputs */
-      A("iatf_a", "IATF 9.3.2.1 a · Cost of poor quality (internal and external failure cost)", "Rejection and scrap cost, rework, warranty, sorting; see the Dashboards tab"),
-      A("iatf_b", "IATF 9.3.2.1 b · Measures of process effectiveness", "How well each process reaches its planned result"),
-      A("iatf_c", "IATF 9.3.2.1 c · Measures of process efficiency for product realization processes", "OEE, running vs idle hours, set-up time, yield"),
-      A("iatf_d", "IATF 9.3.2.1 d · Product conformance", "First-time quality, PPM, customer returns"),
-      A("iatf_e", "IATF 9.3.2.1 e · Manufacturing feasibility assessments for changes and new facilities or products", "Results of feasibility reviews (APQP)"),
-      A("iatf_f", "IATF 9.3.2.1 f · Customer satisfaction against the objectives", "Targets and actual (IATF 9.1.2)"),
-      A("iatf_g", "IATF 9.3.2.1 g · Performance to maintenance objectives", "MTBF, MTTR, planned maintenance done, breakdown hours"),
-      A("iatf_h", "IATF 9.3.2.1 h · Warranty performance (where applicable)", "Warranty and service claims"),
-      A("iatf_i", "IATF 9.3.2.1 i · Customer scorecards (where applicable)", "Each customer's rating and the gap to target"),
-      A("iatf_j", "IATF 9.3.2.1 j · Potential field failures found by risk analysis (for example FMEA)", "High-severity items and their actions"),
-      A("iatf_k", "IATF 9.3.2.1 k · Actual field failures and their impact on safety or the environment", "Failures at the customer or in use"),
-      /* outputs */
-      A("out_improve", "ISO 9.3.3 · Output: opportunities for improvement", "Decisions taken; each one goes to the Review actions tab"),
-      A("out_change", "ISO 9.3.3 · Output: any need for changes to the quality system", "Policy, processes, documents, organisation"),
-      A("out_resource", "ISO 9.3.3 · Output: resource needs", "People, machines, training, money, with who approves"),
-      A("out_customer", "IATF 9.3.3.1 · Output: action plan when customer performance targets are not met", "For each missed target: the plan, owner and date"),
-      { k: "approved_by", label: "Approved by (top management)", type: "text" }
-    ],
-    summary: (rows) => {
-      const t = (new Date()).toISOString().slice(0, 10), last = rows.map((r) => r.review_date).filter(Boolean).sort().pop();
-      const days = last ? Math.floor((new Date(t) - new Date(last)) / 86400000) : null;
-      return `<span class="chip b">${rows.length} review${rows.length === 1 ? "" : "s"}</span> <span class="chip ${days == null || days > 365 ? "r" : "g"}">${last ? "last review " + days + " days ago" : "no review recorded yet"}</span> <span class="chip ${days == null || days > 365 ? "r" : "g"}">${days == null || days > 365 ? "review due: at least once a year" : "within the yearly limit"}</span>`;
-    }
-  };
-  window.MRVACT = {
-    app: "mrv", kind: "action", prefix: "MA", format: "KMR/MRV/F-02",
-    title: "Management review actions (outputs)",
-    intro: "Every output of a management review as an action with an owner and a date: improvement, a change to the quality system, a resource need, or an action plan for a missed customer target. The status of these actions is the first input of the next review.",
-    clauses: [["ISO", "9.3.3", "Management review outputs"], ["IATF", "9.3.3.1", "Management review outputs - supplemental"], ["ISO", "9.3.2", "Input a: status of actions from previous reviews"], ["ISO", "10.1", "Improvement - general"]],
-    fields: [
-      { k: "review_ref", label: "Review (MR number or date)", type: "text", req: true },
-      { k: "type", label: "Output type", type: "select", opts: ["Opportunity for improvement", "Change to the quality system", "Resource need", "Customer target action plan"], req: true },
-      { k: "action", label: "Action", type: "text", req: true },
-      { k: "gap", label: "KPI gap it closes", type: "text", help: "Which measure is short of target, and by how much" },
-      { k: "owner", label: "Owner", type: "text", req: true },
-      { k: "due", label: "Due date", type: "date", req: true },
-      { k: "status", label: "Status", type: "select", opts: ["Open", "In progress", "Done", "Effect checked"], tone: { Open: "a", "In progress": "a", Done: "b", "Effect checked": "g" }, def: "Open" },
-      { k: "effect", label: "Effect seen / how it was checked", type: "area", hideInList: true }
-    ],
-    summary: (rows) => { const t = (new Date()).toISOString().slice(0, 10); const open = rows.filter((r) => r.status === "Open" || r.status === "In progress"); return `<span class="chip b">${rows.length} action${rows.length === 1 ? "" : "s"}</span> <span class="chip a">${open.length} open</span> <span class="chip r">${open.filter((r) => r.due && r.due < t).length} late</span> <span class="chip g">${rows.filter((r) => r.status === "Effect checked").length} effect checked</span>`; }
-  };
-})();
-
-/* Review checklist: every point of the standards for management review, one row each, with status and finding saved per row.
-   Statements are plain-word summaries of the clauses (not the standards' own text). */
+/* Management Review - ONE entry screen: review details, every point of the standards (status + finding), and the actions.
+   ISO 9001:2015 9.3.1-9.3.3 · IATF 16949:2016 9.3.1.1, 9.3.2.1 a-k, 9.3.3.1 · VDA 6.3 P2, P5, P6, P7.
+   Statements are plain-word summaries, not the standards' own text. */
 (function () {
   "use strict";
   const R = [
-    ["ISO 9001","9.3.1","Top management reviews the quality system at planned intervals.","rec1"],
-    ["ISO 9001","9.3.1","The review checks the system is still suitable, adequate, effective and in line with the company direction.","rec1"],
-    ["ISO 9001","9.3.2 a","Status of actions from earlier management reviews is considered.","rec2"],
-    ["ISO 9001","9.3.2 b","Changes in external and internal issues that matter to the quality system are considered.","rec1"],
-    ["ISO 9001","9.3.2 c1","Customer satisfaction and feedback from interested parties.","rec1"],
-    ["ISO 9001","9.3.2 c2","Extent to which the quality objectives have been met.","rec1"],
-    ["ISO 9001","9.3.2 c3","Process performance and conformity of products and services.","dash"],
-    ["ISO 9001","9.3.2 c4","Nonconformities and corrective actions.","rec1"],
-    ["ISO 9001","9.3.2 c5","Monitoring and measurement results.","rec1"],
-    ["ISO 9001","9.3.2 c6","Audit results.","rec1"],
-    ["ISO 9001","9.3.2 c7","Performance of external providers (suppliers).","rec1"],
-    ["ISO 9001","9.3.2 d","Adequacy of resources.","dash"],
-    ["ISO 9001","9.3.2 e","Effectiveness of actions taken on risks and opportunities.","rec1"],
-    ["ISO 9001","9.3.2 f","Opportunities for improvement.","rec1"],
-    ["ISO 9001","9.3.3 a","Output: decisions on opportunities for improvement.","rec2"],
-    ["ISO 9001","9.3.3 b","Output: any need for changes to the quality system.","rec2"],
-    ["ISO 9001","9.3.3 c","Output: resource needs.","rec2"],
-    ["ISO 9001","9.3.3","Documented information is kept as evidence of the review results.","rec1"],
-    ["IATF 16949","9.3.1.1","Review is held at least once a year.","rec1"],
-    ["IATF 16949","9.3.1.1","Frequency is increased when risk to customer requirements, internal or external changes, or performance issues call for it.","rec1"],
-    ["IATF 16949","9.3.2.1 a","Cost of poor quality (internal and external failure cost).","dash"],
-    ["IATF 16949","9.3.2.1 b","Measures of process effectiveness.","rec1"],
-    ["IATF 16949","9.3.2.1 c","Measures of process efficiency for product realization processes.","dash"],
-    ["IATF 16949","9.3.2.1 d","Product conformance.","dash"],
-    ["IATF 16949","9.3.2.1 e","Changes to the quality system and manufacturing feasibility assessments.","rec1"],
-    ["IATF 16949","9.3.2.1 f","Customer satisfaction against the objectives.","rec1"],
-    ["IATF 16949","9.3.2.1 g","Performance to maintenance objectives.","rec1"],
-    ["IATF 16949","9.3.2.1 h","Warranty performance, where applicable.","rec1"],
-    ["IATF 16949","9.3.2.1 i","Customer scorecards and portals, where applicable.","rec1"],
-    ["IATF 16949","9.3.2.1 j","Potential field failures found by risk analysis such as FMEA.","rec1"],
-    ["IATF 16949","9.3.2.1 k","Actual field failures and their impact on safety or the environment.","rec1"],
-    ["IATF 16949","9.3.3.1","Action plan is made and carried out when customer performance targets are not met.","rec2"],
-    ["VDA 6.3","P2","Project management results (schedules, resources, change control) are looked at.","rec1"],
-    ["VDA 6.3","P5","Supplier management results (selection, monitoring, development) are looked at.","rec1"],
-    ["VDA 6.3","P6","Process analysis in production: process results, rejection, capability and monitoring.","dash"],
-    ["VDA 6.3","P7","Customer care, customer satisfaction, service and field failure analysis.","rec1"]];
-  const ST = ["Not reviewed", "Conforming", "Partly", "Not conforming", "Not applicable"], TN = { "Not reviewed": "n", Conforming: "g", Partly: "a", "Not conforming": "r", "Not applicable": "n" };
-  const key = (r, i) => "CK" + String(i + 1).padStart(2, "0");
-  window.MRVCHK = { rows: R, async draw(el) {
-    const esc = QP.esc, demo = QP.DEMO; let saved = {};
-    if (!demo) { try { (await QP.call("kmr_qms_list", { p_app: "mrv", p_kind: "check" }) || []).forEach((x) => { saved[x.ref] = x; }); } catch (e) { QP.say(e.message); } }
-    const d = (x) => (x && (x.data || x)) || {};
-    const go = { rec1: "Review meetings", rec2: "Review actions", dash: "Dashboards" };
+    ["ISO 9001","9.3.1","Top management reviews the quality system at planned intervals."],
+    ["ISO 9001","9.3.1","The review checks the system is still suitable, adequate, effective and in line with the company direction."],
+    ["ISO 9001","9.3.2 a","Status of actions from earlier management reviews is considered."],
+    ["ISO 9001","9.3.2 b","Changes in external and internal issues that matter to the quality system are considered."],
+    ["ISO 9001","9.3.2 c1","Customer satisfaction and feedback from interested parties."],
+    ["ISO 9001","9.3.2 c2","Extent to which the quality objectives have been met."],
+    ["ISO 9001","9.3.2 c3","Process performance and conformity of products and services.","qual"],
+    ["ISO 9001","9.3.2 c4","Nonconformities and corrective actions."],
+    ["ISO 9001","9.3.2 c5","Monitoring and measurement results."],
+    ["ISO 9001","9.3.2 c6","Audit results."],
+    ["ISO 9001","9.3.2 c7","Performance of external providers (suppliers)."],
+    ["ISO 9001","9.3.2 d","Adequacy of resources.","res"],
+    ["ISO 9001","9.3.2 e","Effectiveness of actions taken on risks and opportunities."],
+    ["ISO 9001","9.3.2 f","Opportunities for improvement."],
+    ["ISO 9001","9.3.3 a","Output: decisions on opportunities for improvement."],
+    ["ISO 9001","9.3.3 b","Output: any need for changes to the quality system."],
+    ["ISO 9001","9.3.3 c","Output: resource needs."],
+    ["ISO 9001","9.3.3","Documented information is kept as evidence of the review results."],
+    ["IATF 16949","9.3.1.1","Review is held at least once a year."],
+    ["IATF 16949","9.3.1.1","Frequency is increased when risk to customer requirements, internal or external changes, or performance issues call for it."],
+    ["IATF 16949","9.3.2.1 a","Cost of poor quality (internal and external failure cost).","qual"],
+    ["IATF 16949","9.3.2.1 b","Measures of process effectiveness."],
+    ["IATF 16949","9.3.2.1 c","Measures of process efficiency for product realization processes.","eff"],
+    ["IATF 16949","9.3.2.1 d","Product conformance.","qual"],
+    ["IATF 16949","9.3.2.1 e","Changes to the quality system and manufacturing feasibility assessments."],
+    ["IATF 16949","9.3.2.1 f","Customer satisfaction against the objectives."],
+    ["IATF 16949","9.3.2.1 g","Performance to maintenance objectives.","mnt"],
+    ["IATF 16949","9.3.2.1 h","Warranty performance, where applicable."],
+    ["IATF 16949","9.3.2.1 i","Customer scorecards and portals, where applicable."],
+    ["IATF 16949","9.3.2.1 j","Potential field failures found by risk analysis such as FMEA."],
+    ["IATF 16949","9.3.2.1 k","Actual field failures and their impact on safety or the environment."],
+    ["IATF 16949","9.3.3.1","Action plan is made and carried out when customer performance targets are not met."],
+    ["VDA 6.3","P2","Project management results (schedules, resources, change control) are looked at."],
+    ["VDA 6.3","P5","Supplier management results (selection, monitoring, development) are looked at."],
+    ["VDA 6.3","P6","Process analysis in production: process results, rejection, capability and monitoring.","eff"],
+    ["VDA 6.3","P7","Customer care, customer satisfaction, service and field failure analysis."]];
+  const ST = ["Not reviewed", "Conforming", "Partly", "Not conforming", "Not applicable"], TN = { "Not reviewed": "tn", Conforming: "tg", Partly: "ta", "Not conforming": "tr", "Not applicable": "tn" };
+  const TYPES = ["Opportunity for improvement", "Change to the quality system", "Resource need", "Customer target action plan"], AST = ["Open", "In progress", "Done", "Effect checked"];
+  const HEAD = [["review_date", "Review date", "date"], ["period", "Period reviewed", "text", "e.g. Dec-25 to Nov-26"], ["chair", "Chaired by (top management)", "text"], ["status", "Status", "sel", ["Planned", "Held", "Minutes issued", "Actions closed"]], ["next_review", "Next review planned on", "date"], ["approved_by", "Approved by", "text"]];
+  const AREA = [["attendees", "Attendees (name and role)"], ["interval", "Why this review interval (at least once a year; more often by risk, changes or performance)"], ["conclusion", "Conclusion: is the quality system suitable, adequate, effective and in line with the company direction?"]];
+  const k2 = (i) => "p" + String(i + 1).padStart(2, "0");
+
+  window.MRVSCR = { async draw(el, opt) {
+    opt = opt || {}; const esc = QP.esc, demo = QP.DEMO, say = QP.say, yr = new Date().getFullYear();
+    let rows = [], cur = null, mem = []; // cur: draft {id, ref, h, c, a}
+    const blank = () => ({ id: null, ref: "MR-" + yr + "-" + String(rows.length + 1).padStart(2, "0"), h: { status: "Planned" }, c: {}, a: [] });
+    const load = async () => { rows = demo ? mem : (await QP.call("kmr_qms_list", { p_app: "mrv", p_kind: "review2" })) || []; };
+    try { await load(); } catch (e) { say(e.message); }
+    const pick = (id) => { const r = rows.find((x) => x.id === id); if (!r) return blank(); const d = r.data || {}; return { id: r.id, ref: r.ref, h: d.h || {}, c: d.c || {}, a: (d.a || []).map((x) => Object.assign({}, x)) }; };
+    cur = rows.length ? pick(rows[rows.length - 1].id) : blank();
+    const sel = (opts, v, cls) => `<select class="${cls}">${opts.map((o) => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
     const draw = () => {
-      const n = (s) => R.filter((r, i) => (d(saved[key(r, i)]).status || "Not reviewed") === s).length;
-      el.innerHTML = `<div class="card" style="padding:14px"><h2 style="margin:0 0 4px">Review checklist · every point of the standards</h2><p class="note">One row for each requirement of ISO 9001 clause 9.3, IATF 16949 clauses 9.3.1.1, 9.3.2.1, 9.3.3.1 and VDA 6.3. Set the status, write the finding or evidence and the owner. Statements are summaries in plain words; read the standard for the exact text.${demo ? " (Sample view: saving is switched off here.)" : ""}</p>
-      <div style="margin-bottom:8px">${ST.map((s) => `<span class="tag t${TN[s]}">${s}: ${n(s)}</span>`).join(" ")}</div>
-      <div class="sc" style="max-height:70vh"><table><thead><tr><th>Sl no</th><th>Standard</th><th>Clause</th><th>Requirement (summary)</th><th>Screen</th><th>Status</th><th>Finding / evidence</th><th>Owner</th><th>Date</th><th></th></tr></thead><tbody>${R.map((r, i) => { const k = key(r, i), x = d(saved[k]); return `<tr data-k="${k}" data-i="${i}"><td>${i + 1}</td><td>${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td><a href="#go=${r[3]}" data-t="${r[3]}">${go[r[3]]}</a></td><td><select class="s">${ST.map((s) => `<option${s === (x.status || "Not reviewed") ? " selected" : ""}>${s}</option>`).join("")}</select></td><td><input class="f" style="width:100%;min-width:180px" value="${esc(x.finding || "")}"></td><td><input class="o" style="width:110px" value="${esc(x.owner || "")}"></td><td><input class="dt" type="date" value="${esc(x.date || "")}"></td><td><button class="btn o sv">Save</button></td></tr>`; }).join("")}</tbody></table></div></div>`;
+      const hints = (opt.hints && opt.hints()) || {};
+      const n = (s) => R.filter((r, i) => ((cur.c[k2(i)] || {}).status || "Not reviewed") === s).length;
+      const last = rows.map((r) => (r.data && r.data.h && r.data.h.review_date) || "").filter(Boolean).sort().pop(), days = last ? Math.floor((Date.now() - new Date(last)) / 864e5) : null;
+      const open = cur.a.filter((x) => x.status !== "Done" && x.status !== "Effect checked"), t = new Date().toISOString().slice(0, 10);
+      el.innerHTML = `<div class="card mrv" style="padding:14px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+        <b style="font-size:16px">Management review</b>
+        <select id="mrsel">${rows.map((r) => `<option value="${r.id}"${r.id === cur.id ? " selected" : ""}>${esc(r.ref)} · ${esc((r.data && r.data.h && r.data.h.review_date) || "no date")}</option>`).join("")}${cur.id ? "" : `<option selected>${esc(cur.ref)} (new)</option>`}</select>
+        <button class="btn o" id="mrnew">+ New review</button><span style="flex:1"></span>
+        <button class="btn" id="mrsave">Save review</button><button class="btn o" onclick="window.print()">Print / PDF</button>${cur.id ? '<button class="btn o" id="mrdel" style="color:#991b1b">Delete</button>' : ""}
+      </div>
+      <p class="note" style="margin:0 0 8px">Enter everything for one review on this screen, top to bottom, then press <b>Save review</b>. Reference <b>${esc(cur.ref)}</b> · Report format F-MR-REV-01 Rev 01. ${days == null || days > 365 ? '<span class="tag tr">review due: at least once a year</span>' : `<span class="tag tg">last review ${days} days ago</span>`}</p>
+      <h2 style="font-size:15px;margin:10px 0 6px">1 · Review details</h2>
+      <div class="mgrid">${HEAD.map(([k, l, ty, x]) => `<label>${esc(l)}${ty === "sel" ? sel(x, cur.h[k] || x[0], "hd") : `<input class="hd" type="${ty}" value="${esc(cur.h[k] || "")}" placeholder="${esc(x || "")}">`}</label>`).join("").replace(/class="hd"/g, (m, o) => m)}
+      ${AREA.map(([k, l]) => `<label class="wide">${esc(l)}<textarea class="ha" data-k="${k}" rows="2">${esc(cur.h[k] || "")}</textarea></label>`).join("")}</div>
+      <h2 style="font-size:15px;margin:14px 0 4px">2 · Every point of the standards <span class="note" style="font-weight:400">(ISO 9001 clause 9.3 · IATF 16949 clauses 9.3.1.1, 9.3.2.1, 9.3.3.1 · VDA 6.3)</span></h2>
+      <div style="margin-bottom:6px">${ST.map((s) => `<span class="tag ${TN[s]}">${s}: ${n(s)}</span>`).join(" ")}</div>
+      <div class="sc" style="max-height:60vh"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:46px"><col style="width:84px"><col style="width:84px"><col style="width:30%"><col style="width:18%"><col style="width:130px"><col></colgroup>
+      <thead><tr><th>Sl no</th><th>Standard</th><th>Clause</th><th>Requirement (summary)</th><th>Live figure from the apps</th><th>Status</th><th>Finding / evidence</th></tr></thead><tbody>
+      ${R.map((r, i) => { const x = cur.c[k2(i)] || {}; return `<tr data-i="${i}"><td>${i + 1}</td><td>${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td style="font-size:12.5px;color:#475569">${r[3] && hints[r[3]] ? hints[r[3]] : ""}</td><td>${sel(ST, x.status || "Not reviewed", "cs")}</td><td><textarea class="cf" rows="1" style="width:100%">${esc(x.finding || "")}</textarea></td></tr>`; }).join("")}</tbody></table></div>
+      <h2 style="font-size:15px;margin:14px 0 4px">3 · Outputs and actions <span class="note" style="font-weight:400">(ISO 9.3.3, IATF 9.3.3.1) · ${open.length} open, ${open.filter((x) => x.due && x.due < t).length} late</span></h2>
+      <div class="sc" style="max-height:50vh"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:46px"><col style="width:190px"><col><col style="width:20%"><col style="width:120px"><col style="width:130px"><col style="width:130px"><col style="width:40px"></colgroup>
+      <thead><tr><th>Sl no</th><th>Output type</th><th>Action</th><th>KPI gap it closes</th><th>Owner</th><th>Due date</th><th>Status</th><th></th></tr></thead><tbody>
+      ${cur.a.map((x, i) => `<tr data-a="${i}"><td>${i + 1}</td><td>${sel(TYPES, x.type || TYPES[0], "at")}</td><td><textarea class="aa" rows="1" style="width:100%">${esc(x.action || "")}</textarea></td><td><textarea class="ag" rows="1" style="width:100%">${esc(x.gap || "")}</textarea></td><td><input class="ao" style="width:100%" value="${esc(x.owner || "")}"></td><td><input class="ad" type="date" value="${esc(x.due || "")}"></td><td>${sel(AST, x.status || "Open", "as")}</td><td><button class="btn o arm" title="Remove this row">✕</button></td></tr>`).join("") || '<tr><td colspan="8" style="color:#64748b">No actions yet. Use + Add action.</td></tr>'}</tbody></table></div>
+      <button class="btn o" id="mradd" style="margin-top:8px">+ Add action</button></div>`;
+      el.querySelectorAll("textarea.cf,textarea.aa,textarea.ag").forEach((t) => { const f = () => { t.style.height = "auto"; t.style.height = Math.max(34, t.scrollHeight) + "px"; }; f(); t.oninput = f; });
+    };
+    const grab = () => { // read the screen into cur
+      const hd = el.querySelectorAll(".mgrid .hd"); HEAD.forEach(([k], i) => { cur.h[k] = hd[i].value.trim(); });
+      el.querySelectorAll(".ha").forEach((t) => { cur.h[t.dataset.k] = t.value.trim(); });
+      el.querySelectorAll("tr[data-i]").forEach((tr) => { const i = +tr.dataset.i, s = tr.querySelector(".cs").value, f = tr.querySelector(".cf").value.trim(); if (s !== "Not reviewed" || f) cur.c[k2(i)] = { status: s, finding: f }; else delete cur.c[k2(i)]; });
+      cur.a = [...el.querySelectorAll("tr[data-a]")].map((tr) => ({ type: tr.querySelector(".at").value, action: tr.querySelector(".aa").value.trim(), gap: tr.querySelector(".ag").value.trim(), owner: tr.querySelector(".ao").value.trim(), due: tr.querySelector(".ad").value, status: tr.querySelector(".as").value }));
     };
     draw();
+    el.onchange = (e) => { if (e.target.id === "mrsel") { grab(); cur = pick(e.target.value); draw(); } };
     el.onclick = async (e) => {
-      const a = e.target.closest("a[data-t]"); if (a) { e.preventDefault(); const t = document.querySelector('#tabs a[data-t="' + a.dataset.t + '"]'); if (t) t.click(); return; }
-      const b = e.target.closest(".sv"); if (!b) return;
-      if (demo) { QP.say("Saving is switched off in the sample view. Open the app from your company to save."); return; }
-      const tr = b.closest("tr"), k = tr.dataset.k, old = saved[k], r = R[+tr.dataset.i];
-      const data = { clause: r[0] + " " + r[1], statement: r[2], status: tr.querySelector(".s").value, finding: tr.querySelector(".f").value.trim(), owner: tr.querySelector(".o").value.trim(), date: tr.querySelector(".dt").value };
-      try {
-        await QP.call("kmr_qms_save", { p_app: "mrv", p_kind: "check", p: { id: old ? old.id : null, ref: k, data, why: "Review checklist update" } });
-        (await QP.call("kmr_qms_list", { p_app: "mrv", p_kind: "check" }) || []).forEach((x) => { saved[x.ref] = x; });
-        b.textContent = "Saved ✓"; setTimeout(() => (b.textContent = "Save"), 1500);
-      } catch (err) { QP.say(err.message); }
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.id === "mrnew") { cur = blank(); draw(); }
+      if (b.id === "mradd") { grab(); cur.a.push({ type: TYPES[0], status: "Open" }); draw(); }
+      if (b.classList.contains("arm")) { grab(); cur.a.splice(+b.closest("tr").dataset.a, 1); draw(); }
+      if (b.id === "mrsave") {
+        grab(); if (!cur.h.review_date || !cur.h.chair) { say("Enter the review date and who chaired the review."); return; }
+        if (cur.a.some((x) => !x.action || !x.owner || !x.due)) { say("Each action needs the action text, an owner and a due date."); return; }
+        try {
+          const data = { h: cur.h, c: cur.c, a: cur.a };
+          if (demo) { const o = rows.find((x) => x.id === cur.id); if (o) o.data = data; else { cur.id = "d" + Date.now(); rows.push({ id: cur.id, ref: cur.ref, data }); } }
+          else { const r = await QP.call("kmr_qms_save", { p_app: "mrv", p_kind: "review2", p: { id: cur.id, ref: cur.ref, data, why: "Updated on the review screen" } }); await load(); cur = pick(cur.id || (r && r.id)); }
+          draw(); say(demo ? "Saved for this sample view only." : "Saved. Every change is kept in the permanent history.");
+        } catch (err) { say(err.message); }
+      }
+      if (b.id === "mrdel") {
+        if (!confirm("Delete review " + cur.ref + "? This removes all its entries.")) return;
+        if (!confirm("Second warning: this cannot be undone from the screen (it stays in the permanent history). Delete " + cur.ref + "?")) return;
+        const why = prompt("Reason for deleting (at least 3 characters):"); if (!why || why.trim().length < 3) { say("A reason is needed to delete."); return; }
+        try { if (demo) rows.splice(rows.findIndex((x) => x.id === cur.id), 1); else { await QP.call("kmr_qms_delete", { p_app: "mrv", p_kind: "review2", p_id: cur.id, p_why: why.trim() }); await load(); } cur = rows.length ? pick(rows[rows.length - 1].id) : blank(); draw(); say("Deleted."); } catch (err) { say(err.message); }
+      }
     };
+    return { redraw: () => { grab(); draw(); } };
   } };
 })();
