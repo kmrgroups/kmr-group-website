@@ -9,6 +9,7 @@
     aud: { name: "Internal Audit", color: "#0F766E", what: "Audit programme with system, process, product and supplier audits, checklists with ratings, findings, actions with owner and due date, effectiveness checks, scores and an activity log." },
     crm: { name: "CRM & RFQ", color: "#BE185D", what: "Customers and suppliers with contacts, leads, follow-ups, RFQs with parts and costing sheets, supplier prices and numbered quotations with revisions." },
     spc: { name: "SPC Charts", color: "#0891B2", what: "Control charts with the readings behind them, signals with cause and action notes, and the latest capability result." },
+    mrv: { name: "Management Review", color: "#1D4ED8", what: "Management review of revenue and expenses for all units, worked out live from the other KMR apps." },
     tsk: { name: "ActionTrack", color: "#4F46E5", what: "Tasks with owner, due date, priority, checklist, comments, notifications and links to the meeting or sales entry they came from." },
     hrms: { name: "HRM & Payroll", color: "#0D9488", what: "Employees, shifts, holidays, leave, attendance, machine punches, payroll runs and payslips." },
     balloon: { name: "Balloon Inspector", color: "#A855F7", what: "Ballooned drawings and inspection reports (drawing files are kept so a restore brings them back)." },

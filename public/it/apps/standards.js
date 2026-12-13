@@ -458,6 +458,12 @@ tsk:[
 ['APQP','Plan & Define','Planning and tracking','Open items from APQP / PPAP reviews can be assigned as tasks with due dates; the dashboard shows the open and late items per person. APQP gate decisions stay in the APQP Planner.'],
 ['ISO','10.1','Improvement - general','The Continual improvement register records each improvement with its source, expected benefit, owner, due date and status.'],
 ['IATF','10.3.1','Continual improvement - supplemental','Improvements from process performance data, audits and management review are tracked to completion and to a check of the benefit; late ones are counted.']],
+mrv:[
+['IATF','9.3.2.1','Management review inputs','Sales, purchases by head, employee cost, quality loss (rejection and scrap), idle hours and customer share for any chosen months, per unit or for all units, worked out live from Sales Invoicing, GRN, HRM, Rejection and MMD.'],
+['IATF','9.1.1.1','Monitoring and measurement of manufacturing processes','Month-by-month trend of sales against known costs, production quantity and machine hours, with idle hours split by reason.'],
+['IATF','9.1.3','Analysis and evaluation','Charts and tables show trend, split by cost head and biggest items so management can decide on action plans.'],
+['ISO','9.3','Management review','One printed report and a full-screen presentation, each with the standards and clauses for its content, a unique reference number and the revision footer.'],
+['ISO','9.1.3','Analysis and evaluation','Figures come straight from the records in the apps and update whenever the screen is opened or the months are changed.']],
 hrms:[
 ['IATF','9.3.2.1','Management review inputs','Management review screen (salary-access people only): one year of sales, purchases from GRN (Goods Receipt Note) split into raw material, job work, tool, consumables, maintenance, gauges, packing, power/fuel and capital, employee and OT (overtime) cost, cost of poor quality (rejection / rework), customer share and machine idle hours, for every unit side by side.'],
 ['IATF','9.3.3.1','Management review outputs','The review writes what happened, where we are, the actions (each tied to the KPI gap it closes, with an owner) and the estimated yearly benefit. Full-screen presentation keeps one section per screen.'],
