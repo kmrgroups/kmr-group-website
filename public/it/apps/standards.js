@@ -72,6 +72,8 @@ mlp:[
 ['APQP','Phase 4','Product and process validation: production trial and planning','Throughput time is built from the validated cycle times of the control plan routes.']
 ],
 ppc:[
+['IATF','7.1.3.1 / 6.1.2.3','Plant, facility and equipment planning; contingency plans','Loading by machine fills each machine day by day from cycle time, shows its busy % and the pieces that do not fit the month, so an overloaded machine is seen early and recovery (overtime, another machine, outsourcing) can be planned.'],
+['IATF','8.5.1 / 8.4.2.1','Control of production; control of external processes','Loading by part gives every process its start, end and daily quantity, the next process waits for pieces from the earlier one, and the supplier process takes its turnaround days, so work in progress and supplier delays are planned and not found on the shop floor.'],
 ['IATF','7.1.3.1','Plant, facility and equipment planning','The Machine calendar places every part and process on the days of the month within what each machine group can give per day (hours per day, overall equipment effectiveness, number of machines), and shows load % so an overloaded group is seen before the month starts.'],
 ['IATF','8.4.2.4 / 8.5.4','Customer schedule; preservation and despatch','Today shows daily need, minimum and maximum finished stock, today\'s customer collection, the short quantity and what to make for tomorrow, so despatch is never promised from stock that is not there; a short is told to the customer planner the same morning.'],
 ['ISO','8.5.4 / 9.1.1','Preservation; monitoring and measurement','The Today alerts (collection short, stock below minimum, machine group overloaded, material to buy, no route) are the daily early-warning checks of the planning process.'],
