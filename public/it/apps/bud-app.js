@@ -31,7 +31,7 @@
 
   /* ---- auto-hide menu (remembered on this device) ---- */
   (function () {
-    const top = $("#top"), cb = $("#ahc"); let on = true; try { on = localStorage.getItem("bud-ah") !== "0"; } catch (e) { /* ignore */ }
+    const top = $("#top"), cb = $("#ahc"); let on = true; try { on = false; } catch (e) { /* ignore */ }
     const apply = () => { document.body.classList.toggle("ah", on); cb.checked = on; top.classList.remove("show"); };
     const show = () => top.classList.add("show"), hide = () => { if (!top.contains(document.activeElement) || !top.matches(":hover")) top.classList.remove("show"); };
     $("#rev").addEventListener("mouseenter", show); $("#pill").addEventListener("click", show);

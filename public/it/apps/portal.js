@@ -64,7 +64,7 @@
     bud: { color: "#B45309", desc: "Monthly budget against actual for raw material, tooling, consumables, manpower, electricity and more, linked to the other KMR apps.", demo: "/it/bud.html?demo=1" },
     layout: { color: "#7C3AED", desc: "1:1 metric scale factory machine shop and office layout generator — converts line concepts into lean cellular layouts with DXF export.", demo: "/it/layout.html?demo=1" },
   };
-  const SOON = [["ppc", "Production Planning & Control (full MES)"], ["qms", "QMS"], ["proc", "Procurement"], ["wms", "Warehouse Management"], ["8d", "8D Problem Solving"], ["audit", "IATF / ISO / VDA 6.3 audits"]];
+  const SOON = [["proc", "Procurement"], ["wms", "Warehouse Management"]];
   let brand = { name: "KMR Apps", logo_url: null }, rows = [], user = null, stats = {}, isAdmin = false, view = "home", ops = null, media = {}, plants = [], THEME = "";
 
   /** top of an app card: the app photo set in Website CMS (or the built-in illustration) — never a video: videos are for the public website only */

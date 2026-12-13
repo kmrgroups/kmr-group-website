@@ -27,7 +27,7 @@
   const nk = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
   (function () {
-    const top = $("#top"), cb = $("#ahc"); let on = true; try { on = localStorage.getItem("mlp-ah") !== "0"; } catch (e) { /* ignore */ }
+    const top = $("#top"), cb = $("#ahc"); let on = true; try { on = false; } catch (e) { /* ignore */ }
     const apply = () => { document.body.classList.toggle("ah", on); cb.checked = on; top.classList.remove("show"); };
     const show = () => top.classList.add("show");
     $("#rev").addEventListener("mouseenter", show); $("#pill").addEventListener("click", show);

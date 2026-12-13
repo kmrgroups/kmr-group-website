@@ -18,11 +18,11 @@
   const rep = (title, no) => { if (window.KMRReport) window.KMRReport.set({ title, doc: "", format: "KMR/PPC/F-" + no, rev: "01", date: "2026-12-13" }); };
   const hashGo = () => { const m = location.hash.match(/go=([a-z]+)/); return m ? m[1] : "std"; };
   const HEAD = { rm: "Raw material", tool: "Tools", cons: "Consumables", man: "Manpower", pwr: "Power", out: "Outsourced work", mnt: "Maintenance", oth: "Other" };
-  const SEC = ["std", "dash", "plan", "load", "buy", "bud", "trk"];
+  const SEC = ["std", "dash", "plan", "cal", "load", "buy", "bud", "trk"];
 
   /* ---- auto-hide menu (remembered on this device) ---- */
   (function () {
-    const top = $("#top"), cb = $("#ahc"); let on = true; try { on = localStorage.getItem("ppc-ah") !== "0"; } catch (e) { /* ignore */ }
+    const top = $("#top"), cb = $("#ahc"); let on = true; try { on = false; } catch (e) { /* ignore */ }
     const apply = () => { document.body.classList.toggle("ah", on); cb.checked = on; top.classList.remove("show"); };
     const show = () => top.classList.add("show");
     $("#rev").addEventListener("mouseenter", show); $("#pill").addEventListener("click", show);
@@ -71,7 +71,7 @@
     try {
       if (fresh || !S.d || S.d.month !== S.month) { S.d = await call("kmr_ppc_data", { p_month: S.month }); S.d.month = S.month; S.ran = new Date(Date.now() + 19800000).toISOString().slice(11, 16); }
       S.w = work(S.d);
-      ({ dash: drawDash, plan: drawPlan, load: drawLoad, buy: drawBuy, bud: drawBud, trk: drawTrk })[S.go]();
+      ({ dash: drawDash, plan: drawPlan, cal: drawCal, load: drawLoad, buy: drawBuy, bud: drawBud, trk: drawTrk })[S.go]();
     } catch (e) { say(e.message); }
   }
   document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#go="]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); history.replaceState(null, "", location.pathname + location.search + a.getAttribute("href")); route(); });
@@ -119,6 +119,69 @@
     if (!p.stages.length) return '<span class="mut">No route for this part yet. Add its processes and cycle times in the Operations Master.</span>';
     return '<table style="min-width:0"><thead><tr><th>Sl no</th><th>Process</th><th class="num">Cycle time (seconds)</th><th class="num">To make</th><th class="num">Made so far</th><th class="num">Machine hours</th></tr></thead><tbody>' +
       p.stages.map((s, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(s.op_no ? s.op_no + " · " : "") + esc(s.name) + (s.type === "supplier" ? " " + chip("Supplier", "x") : "") + '</td><td class="num">' + n0(s.ct) + '</td><td class="num">' + n0(s.to_make) + '</td><td class="num">' + n0(s.made) + '</td><td class="num">' + (s.type === "supplier" ? "–" : n1((+s.to_make || 0) * (+s.ct || 0) / 3600)) + "</td></tr>").join("") + "</tbody></table>";
+  }
+
+
+  /* ---- working days and machine calendar ---- */
+  function days() {
+    const [y, mo] = S.month.split("-").map(Number), dim = new Date(y, mo, 0).getDate(), hol = new Set(S.d.holidays || []);
+    const iso = (n) => S.month + "-" + String(n).padStart(2, "0"), dow = (n) => new Date(y, mo - 1, n).getDay();
+    const cm = td().slice(0, 7), today = S.month === cm ? +td().slice(8, 10) : S.month < cm ? dim + 1 : 0;
+    const work = (n) => dow(n) !== 0 && !hol.has(iso(n));
+    return { dim, iso, dow, work, today, start: Math.max(1, today) > dim ? 1 : Math.max(1, today), y, mo };
+  }
+  function buildCal() {
+    const d = S.d, W = S.w, D = days(), std = d.std || {}, hpd = +std.hoursPerDay || 21, eff = (+std.oee || (+d.oee || 0.85) * 100) / 100, cand = d.cand || {};
+    const hist = {}; (d.hist || []).forEach((h) => { const k = window.PPC.nk(h.part) + "|" + h.proc + "|" + +h.day.slice(8, 10); hist[k] = (hist[k] || 0) + (+h.qty || 0); });
+    const G = {};
+    W.parts.slice().sort((a, b) => (+b.sched || 0) - (+a.sched || 0)).forEach((p) => p.stages.forEach((s) => {
+      if (s.type === "supplier" || !((+s.to_make || 0) > 0)) return;
+      const k = String(s.name || "").toUpperCase().trim(), g = G[k] || (G[k] = { proc: s.name, key: k, items: [], mach: cand[k] || [] });
+      g.items.push({ part: p.part, name: p.name, ct: +s.ct || 0, qty: Math.round(+s.to_make), hours: (+s.to_make || 0) * (+s.ct || 0) / 3600 });
+    }));
+    const out = Object.values(G).sort((a, b) => b.items.reduce((x, i) => x + i.hours, 0) - a.items.reduce((x, i) => x + i.hours, 0));
+    out.forEach((g) => {
+      g.n = Math.max(1, g.mach.length); g.cap = g.n * hpd * eff; let day = D.start, left = g.cap; g.hours = 0;
+      g.items.forEach((it) => {
+        it.plan = {}; it.over = 0; g.hours += it.hours;
+        if (!(it.ct > 0)) { it.nocte = true; return; }
+        let rem = it.hours, first = 0, last = 0;
+        while (rem > 1e-9 && day <= D.dim) {
+          if (!D.work(day)) { day++; left = g.cap; continue; }
+          const use = Math.min(rem, left); it.plan[day] = (it.plan[day] || 0) + use * 3600 / it.ct; if (!first) first = day; last = day; rem -= use; left -= use;
+          if (left < 1e-9) { day++; left = g.cap; }
+        }
+        it.over = rem > 1e-9 ? Math.round(rem * 3600 / it.ct) : 0; it.first = first; it.last = last;
+        it.act = {}; it.actTot = 0;
+        for (let n = 1; n <= D.dim; n++) { const v = hist[window.PPC.nk(it.part) + "|" + g.key + "|" + n]; if (v) { it.act[n] = v; it.actTot += v; } }
+      });
+      g.items.forEach((it) => { if (!it.act) { it.act = {}; it.actTot = 0; for (let n = 1; n <= D.dim; n++) { const v = hist[window.PPC.nk(it.part) + "|" + g.key + "|" + n]; if (v) { it.act[n] = v; it.actTot += v; } } } });
+      const wd = []; for (let n = D.start; n <= D.dim; n++) if (D.work(n)) wd.push(n);
+      g.avail = wd.length * g.cap;
+    });
+    return { D, hpd, eff, groups: out };
+  }
+  function drawCal() {
+    const C = buildCal(), D = C.D, dn = []; for (let n = 1; n <= D.dim; n++) dn.push(n);
+    const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const head = dn.map((n) => '<th class="num" style="min-width:34px;padding:3px;font-size:11px;' + (!D.work(n) ? "background:#fde2e2;" : n === D.today ? "background:#dbeafe;" : "") + '">' + WD[D.dow(n)] + "<br>" + n + "</th>").join("");
+    let sl = 0;
+    const body = C.groups.map((g) => {
+      const load = g.avail ? 100 * g.hours / g.avail : 0;
+      let h = '<tr><td colspan="' + (7 + D.dim) + '" style="background:var(--bg);font-weight:700"><b>' + esc(g.proc) + "</b> · " + (g.mach.length ? esc(g.mach.slice(0, 5).join(", ")) + (g.mach.length > 5 ? " +" + (g.mach.length - 5) : "") + " (" + g.n + " machines, from production history)" : "machine not known: counted as 1") + " · " + n1(g.cap) + " h per day · hours needed " + n1(g.hours) + " of " + n1(g.avail) + " available " + chip(Math.round(load) + "% load", load > 100 ? "r" : load > 85 ? "a" : "g") + "</td></tr>";
+      g.items.forEach((it) => {
+        sl++;
+        const st = it.nocte ? chip("No cycle time", "x") : it.actTot >= it.qty ? chip("Done", "g") : it.over ? chip("Runs past month end", "a") : it.actTot > 0 ? chip("Running", "b") : chip("Planned", "b");
+        const pc = dn.map((n) => '<td class="num" style="padding:3px;font-size:11px;' + (it.plan[n] ? "background:#bfdbfe;font-weight:700;" : !D.work(n) ? "background:#fef2f2;" : "") + '">' + (it.plan[n] ? n0(it.plan[n]) : "") + "</td>").join("");
+        const ac = dn.map((n) => '<td class="num" style="padding:3px;font-size:11px;' + (it.act[n] ? "background:#bbf7d0;font-weight:700;" : !D.work(n) ? "background:#fef2f2;" : "") + '">' + (it.act[n] ? n0(it.act[n]) : "") + "</td>").join("");
+        h += "<tr><td rowspan='2'>" + sl + "</td><td rowspan='2'><b>" + esc(it.part) + "</b><br><small class='mut'>" + esc(it.name || "") + "</small></td><td rowspan='2' class='num'>" + n0(it.qty) + "</td><td rowspan='2' class='num'>" + (it.first ? it.first + "/" + String(D.mo).padStart(2, "0") : "–") + "</td><td rowspan='2' class='num'>" + (it.last ? it.last + "/" + String(D.mo).padStart(2, "0") : "–") + "</td><td rowspan='2'>" + st + "</td><td>Plan</td>" + pc + "</tr><tr><td>Actual</td>" + ac + "</tr>";
+      });
+      return h;
+    }).join("");
+    $("#cal").innerHTML = bar() +
+      '<p class="note">Each part and process is placed on the days of the month, in order, up to what its machine group can give per day (' + n1(C.hpd) + " hours × overall equipment effectiveness " + Math.round(C.eff * 100) + "% × number of machines). <b>Plan</b> (blue) starts today; <b>Actual</b> (green) is the production entered in Material movement. Red columns are Sundays and holidays. A process is planned on its own, so the next process should start only after the earlier one has made the parts.</p>" +
+      T('<table style="min-width:0"><thead><tr><th>Sl no</th><th>Part</th><th class="num">Quantity</th><th class="num">Start</th><th class="num">End</th><th>Status</th><th></th>' + head + "</tr></thead><tbody>" + (body || '<tr><td colspan="' + (7 + D.dim) + '" class="mut">Nothing to make this month.</td></tr>') + "</tbody></table>");
+    bindBar("PPC machine calendar", 7);
   }
 
   /* ---------- Load: machine hours ---------- */
@@ -175,6 +238,15 @@
     bindBar("PPC track - plan against actual", 6);
   }
 
-  window.PPC = { work };
+
+  function dayWise() {
+    const D = days(), left = []; for (let n = Math.max(1, D.today || 1); n <= D.dim; n++) if (D.work(n)) left.push(n);
+    const P = S.w.parts.filter((p) => (+p.balance || 0) > 0).sort((a, b) => b.balance - a.balance), k = Math.max(1, left.length);
+    const rows = P.map((p, i) => "<tr><td>" + (i + 1) + "</td><td>" + nm(p) + '</td><td class="num">' + n0(p.balance) + '</td><td class="num">' + n0(p.fg) + '</td><td class="num"><b>' + n0(Math.ceil(p.balance / k)) + "</b></td></tr>").join("");
+    return '<h3 style="margin:14px 0 4px">Daily despatch needed</h3><p class="note">Balance to deliver ÷ working days left (' + left.length + " days, Sundays and holidays left out). This is the figure to give the despatch team each morning.</p>" +
+      T('<table><thead><tr><th>Sl no</th><th>Part</th><th class="num">Balance to deliver</th><th class="num">Finished stock</th><th class="num">Despatch per working day</th></tr></thead><tbody>' + (rows || '<tr><td colspan="5" class="mut">Nothing left to deliver.</td></tr>') + "</tbody></table>");
+  }
+
+  window.PPC = { work, nk: (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "") };
   (async () => { try { await QP.init("ppc", "kmr_ppc_context"); if (!QP.ctx) return; await route(); } catch (e) { say(e.message); } })();
 })();

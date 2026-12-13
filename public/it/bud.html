@@ -76,6 +76,7 @@ body.ah #top.show~#pill{display:none}
 @media(max-width:640px){.bl{grid-template-columns:96px 1fr 70px}}
 @media print{#top,#pill,#rev,.back{display:none!important}.sc{max-height:none;overflow:visible}}
 </style>
+<style>/* menu is fixed: always visible, content starts below it (no hide-and-seek) */body.ah #top{position:sticky!important;top:0;left:auto!important;right:auto!important;transform:none!important;box-shadow:none!important}#rev,#pill{display:none!important}label:has(#ahc){display:none!important}</style>
 </head><body>
 <div id="rev"></div><button id="pill" title="Show the menu">☰ Menu</button>
 <div id="top"><header><span class="clogo" id="clogo" hidden></span><div><h1>Budget</h1><small id="co">Loading…</small></div><div style="flex:1"></div><label style="display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer"><input type="checkbox" id="ahc" style="width:auto"> Auto-hide menu</label><span class="chip x" id="role"></span></header>

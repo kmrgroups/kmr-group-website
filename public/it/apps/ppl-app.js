@@ -16,7 +16,7 @@
 
   /* ---- auto-hide menu (remembered on this device) ---- */
   (function () {
-    const top = $("#top"), cb = $("#ahc"); let on = true; try { on = localStorage.getItem("ppl-ah") !== "0"; } catch (e) { /* ignore */ }
+    const top = $("#top"), cb = $("#ahc"); let on = true; try { on = false; } catch (e) { /* ignore */ }
     const apply = () => { document.body.classList.toggle("ah", on); cb.checked = on; top.classList.remove("show"); };
     const show = () => top.classList.add("show");
     $("#rev").addEventListener("mouseenter", show); $("#pill").addEventListener("click", show);
