@@ -18,7 +18,7 @@
   const rep = (title, no) => { if (window.KMRReport) window.KMRReport.set({ title, doc: "", format: "KMR/PPC/F-" + no, rev: "01", date: "2026-12-13" }); };
   const hashGo = () => { const m = location.hash.match(/go=([a-z]+)/); return m ? m[1] : "std"; };
   const HEAD = { rm: "Raw material", tool: "Tools", cons: "Consumables", man: "Manpower", pwr: "Power", out: "Outsourced work", mnt: "Maintenance", oth: "Other" };
-  const SEC = ["std", "dash", "plan", "cal", "load", "buy", "bud", "trk"];
+  const SEC = ["std", "dash", "today", "plan", "cal", "load", "buy", "bud", "trk"];
 
   /* ---- auto-hide menu (remembered on this device) ---- */
   (function () {
@@ -71,7 +71,7 @@
     try {
       if (fresh || !S.d || S.d.month !== S.month) { S.d = await call("kmr_ppc_data", { p_month: S.month }); S.d.month = S.month; S.ran = new Date(Date.now() + 19800000).toISOString().slice(11, 16); }
       S.w = work(S.d);
-      ({ dash: drawDash, plan: drawPlan, cal: drawCal, load: drawLoad, buy: drawBuy, bud: drawBud, trk: drawTrk })[S.go]();
+      ({ dash: drawDash, today: drawToday, plan: drawPlan, cal: drawCal, load: drawLoad, buy: drawBuy, bud: drawBud, trk: drawTrk })[S.go]();
     } catch (e) { say(e.message); }
   }
   document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#go="]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); history.replaceState(null, "", location.pathname + location.search + a.getAttribute("href")); route(); });
@@ -121,6 +121,47 @@
       p.stages.map((s, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(s.op_no ? s.op_no + " · " : "") + esc(s.name) + (s.type === "supplier" ? " " + chip("Supplier", "x") : "") + '</td><td class="num">' + n0(s.ct) + '</td><td class="num">' + n0(s.to_make) + '</td><td class="num">' + n0(s.made) + '</td><td class="num">' + (s.type === "supplier" ? "–" : n1((+s.to_make || 0) * (+s.ct || 0) / 3600)) + "</td></tr>").join("") + "</tbody></table>";
   }
 
+
+
+  /* ---- Today: daily collection plan, alerts, daily routine (from the SEG workbook) ---- */
+  function cover() { let a = 3, b = 4; try { a = +localStorage.getItem("ppc-min") || 3; b = +localStorage.getItem("ppc-max") || 4; } catch (e) { /* ignore */ } return [a, Math.max(b, a)]; }
+  function drawToday() {
+    const D = days(), W = S.w, [cmin, cmax] = cover(), key = "ppc-cpc-" + td();
+    let saved = {}; try { saved = JSON.parse(localStorage.getItem(key) || "{}"); } catch (e) { /* ignore */ }
+    const wl = []; for (let n = Math.max(1, D.today || 1); n <= D.dim; n++) if (D.work(n)) wl.push(n);
+    const wdAll = []; for (let n = 1; n <= D.dim; n++) if (D.work(n)) wdAll.push(n);
+    const k = Math.max(1, wl.length), kAll = Math.max(1, wdAll.length);
+    const rows = W.parts.filter((p) => (+p.sched || 0) > 0).map((p) => {
+      const rate = (+p.sched || 0) / kAll, min = Math.round(rate * cmin), max = Math.round(rate * cmax), fg = +p.fg || 0, bal = +p.balance || 0;
+      const cpc = saved[p.part] != null ? +saved[p.part] : Math.min(bal, Math.ceil(bal / k)), desp = Math.min(fg, cpc), short = cpc - desp, after = fg - desp;
+      const mk = Math.max(0, max - after), cov = rate ? after / rate : 0;
+      const act = bal <= 0 ? "Month's schedule is complete" : short > 0 ? "SHORT " + n0(short) + ": finish the nearest stock first and tell the customer planner" : after < min ? "Below minimum: run in the next lot" : "Stock is fine";
+      const pr = bal <= 0 ? 9 : short > 0 ? 1 : after < min ? 2 : 3;
+      return { p, rate, min, max, fg, cpc, desp, short, after, mk, cov, act, pr };
+    }).sort((a, b) => a.pr - b.pr || b.rate - a.rate);
+    const C = buildCal(), over = C.groups.filter((g) => g.avail && g.hours > g.avail).map((g) => g.proc + " " + Math.round(100 * g.hours / g.avail) + "% load");
+    const w = S.w, behind = (w.parts || []).filter((p) => p.lag && p.lag > 15).length;
+    const A = [
+      ["Customer collection short today", rows.filter((r) => r.short > 0).length, "r", "Parts where today's collection is more than the stock ready to despatch"],
+      ["Finished stock below minimum", rows.filter((r) => r.pr === 2).length, "a", "Parts that fall under the minimum after today's despatch (minimum = " + cmin + " days of cover)"],
+      ["Machine groups overloaded", over.length, "r", over.length ? over.slice(0, 6).join(", ") : "No group needs more hours than it has"],
+      ["Raw material to buy", (w.mats || []).filter((m) => (+m.to_buy || 0) > 0).length, "a", "Materials below what the month needs. See the Buy screen"],
+      ["Parts with no route or cycle time", (W.parts || []).filter((p) => p.no_route).length, "a", "Planning cannot be exact until these are filled. See Dashboard"]
+    ];
+    const tiles = A.map((a) => '<div class="kpi" style="--c:var(--' + (a[1] ? (a[2] === "r" ? "r" : "a") : "g") + ')"><b>' + a[1] + "</b><span>" + esc(a[0]) + "</span><small class='mut'>" + esc(a[3]) + "</small></div>").join("");
+    const body = rows.map((r, i) => "<tr><td>" + (i + 1) + "</td><td>" + nm(r.p) + '</td><td class="num">' + n0(r.rate) + '</td><td class="num">' + n0(r.min) + '</td><td class="num">' + n0(r.max) + '</td><td class="num">' + n0(r.fg) + '</td><td class="num"><input type="number" min="0" class="cpc" data-p="' + esc(r.p.part) + '" value="' + r.cpc + '" style="width:80px"></td><td class="num">' + n0(r.desp) + '</td><td class="num">' + (r.short ? "<b style='color:#b91c1c'>" + n0(r.short) + "</b>" : "0") + '</td><td class="num">' + n0(r.after) + '</td><td class="num"><b>' + n0(r.mk) + '</b></td><td class="num">' + n1(r.cov) + "</td><td>" + chip(r.act, r.pr === 1 ? "r" : r.pr === 2 ? "a" : r.pr === 9 ? "x" : "g") + "</td></tr>").join("");
+    const routine = [["08:00", "Stores", "Count finished parts ready to despatch, part by part"], ["08:15", "Planning", "Type today's customer collection (CPC) in the yellow column below"], ["08:30", "Despatch", "Pack and invoice what is ready; planning tells the customer planner about any short quantity"], ["09:00", "Planning", "Release the day's make list (Machine calendar) and raw material issue"], ["Each shift", "Shift in-charge", "Load machines in calendar order; check output against plan every 2 hours"], ["17:00", "Quality", "Clear final inspection so parts reach tomorrow's despatch"]];
+    $("#today").innerHTML = bar() +
+      '<p class="note">One page for the morning. Everything comes from the plan, stock and despatch already in the apps; the only thing to type is the customer\'s collection quantity (yellow). Minimum stock = ' + cmin + " days of daily need, maximum = " + cmax + ' days. <button class="btn" id="cov">Change days of cover</button></p>' +
+      '<div class="kpis">' + tiles + "</div>" +
+      '<h3 style="margin:12px 0 4px">Daily collection and despatch (' + td() + ")</h3>" +
+      T('<table><thead><tr><th>Sl no</th><th>Part</th><th class="num">Daily need</th><th class="num">Minimum stock</th><th class="num">Maximum stock</th><th class="num">Ready stock</th><th class="num">Today\'s collection (type)</th><th class="num">Despatch</th><th class="num">Short</th><th class="num">Stock after despatch</th><th class="num">Make for tomorrow</th><th class="num">Days of cover</th><th>What to do</th></tr></thead><tbody>' + (body || '<tr><td colspan="13" class="mut">No schedule this month.</td></tr>') + "</tbody></table>") +
+      '<h3 style="margin:14px 0 4px">Daily routine: who does what, when</h3>' +
+      T('<table><thead><tr><th>Sl no</th><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>' + routine.map((r, i) => "<tr><td>" + (i + 1) + "</td><td>" + r[0] + "</td><td>" + r[1] + "</td><td>" + r[2] + "</td></tr>").join("") + "</tbody></table>");
+    document.querySelectorAll("#today input.cpc").forEach((i) => { i.style.background = "#fef9c3"; i.addEventListener("change", () => { saved[i.dataset.p] = Math.max(0, +i.value || 0); try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) { /* ignore */ } drawToday(); }); });
+    const cv = $("#cov"); if (cv) cv.addEventListener("click", () => { const a = prompt("Minimum stock: how many days of daily need?", cmin); if (a === null) return; const b = prompt("Maximum stock: how many days of daily need?", cmax); if (b === null) return; try { localStorage.setItem("ppc-min", String(Math.max(0, +a || 3))); localStorage.setItem("ppc-max", String(Math.max(0, +b || 4))); } catch (e) { /* ignore */ } drawToday(); });
+    bindBar("PPC today", 8);
+  }
 
   /* ---- working days and machine calendar ---- */
   function days() {

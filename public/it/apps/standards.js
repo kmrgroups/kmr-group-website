@@ -72,6 +72,9 @@ mlp:[
 ['APQP','Phase 4','Product and process validation: production trial and planning','Throughput time is built from the validated cycle times of the control plan routes.']
 ],
 ppc:[
+['IATF','7.1.3.1','Plant, facility and equipment planning','The Machine calendar places every part and process on the days of the month within what each machine group can give per day (hours per day, overall equipment effectiveness, number of machines), and shows load % so an overloaded group is seen before the month starts.'],
+['IATF','8.4.2.4 / 8.5.4','Customer schedule; preservation and despatch','Today shows daily need, minimum and maximum finished stock, today\'s customer collection, the short quantity and what to make for tomorrow, so despatch is never promised from stock that is not there; a short is told to the customer planner the same morning.'],
+['ISO','8.5.4 / 9.1.1','Preservation; monitoring and measurement','The Today alerts (collection short, stock below minimum, machine group overloaded, material to buy, no route) are the daily early-warning checks of the planning process.'],
 ['IATF','8.1','Operational planning and control','One run takes the customer schedule and the stock at every stage and works out the quantity to make at each process, the machine hours, the material and tools to buy and the cost, so every plan comes from the same demand.'],
 ['IATF','8.5.1.1','Control plan','Each process quantity follows the route and cycle times held for the part; parts with no route or cycle time, and tools not linked to the Tool master, are listed as gaps on the Dashboard before the plan is trusted.'],
 ['IATF','8.5.2.1','Identification and traceability','Stock is taken by stage (finished, inspected, work in progress, incoming, supplier), so the plan nets what is already past each process.'],
