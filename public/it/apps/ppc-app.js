@@ -670,7 +670,7 @@
   document.addEventListener("input", (e) => { const i = e.target; if (i.dataset && i.dataset.dl && DD.el === i) ddOpen(i, false); else if (i.dataset && i.dataset.dl && document.activeElement === i) ddOpen(i, false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "Tab") ddClose(); else if (e.key === "ArrowDown" && e.target.dataset && e.target.dataset.dl && !DD.el) ddOpen(e.target, true); });
   document.addEventListener("focusout", (e) => { if (e.target.dataset && e.target.dataset.dl) setTimeout(() => { if (document.activeElement !== e.target) ddClose(); }, 120); });
-  window.addEventListener("scroll", () => ddClose(), true);
+  window.addEventListener("scroll", (e) => { if (e.target && e.target.closest && e.target.closest(".ppdd")) return; ddClose(); }, true);
   document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#go="]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); history.replaceState(null, "", location.pathname + location.search + a.getAttribute("href")); route(); });
   window.addEventListener("hashchange", () => route());
   window.addEventListener("resize", () => { try { fixSticky(); } catch (e) { /* ignore */ } });
