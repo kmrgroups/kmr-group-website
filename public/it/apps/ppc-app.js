@@ -207,7 +207,7 @@
   /* ---------- cells ---------- */
   const I = (k, id, f, v, o) => {
     o = o || {};
-    return '<input class="cx' + (o.n ? " n" : "") + '" data-k="' + k + '" data-i="' + esc(id) + '" data-f="' + f + '" type="' + (o.t || "text") + '" value="' + esc(v == null ? "" : v) + '"' + (o.t === "number" ? ' step="any" min="0"' : "") + (o.list ? ' list="' + o.list + '"' : "") + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "") + ' title="' + esc(v == null ? "" : v) + '" aria-label="' + esc(o.al || f) + '">';
+    return '<input class="cx' + (o.n ? " n" : "") + '" data-k="' + k + '" data-i="' + esc(id) + '" data-f="' + f + '" type="' + (o.t || "text") + '" value="' + esc(v == null ? "" : v) + '"' + (o.t === "number" ? ' step="any" min="0"' : "") + (o.list ? ' data-dl="' + o.list + '" autocomplete="off"' : "") + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "") + ' title="' + esc(v == null ? "" : v) + '" aria-label="' + esc(o.al || f) + '">';
   };
   const calc = (fn, cls) => { CX.push(fn); return '<td class="n ro ' + (cls || "") + '" data-cx="' + (CX.length - 1) + '">' + esc(fn()) + "</td>"; };
   const ro = (t, cls) => '<td class="ro ' + (cls || "") + '">' + esc(t == null ? "" : t) + "</td>";
@@ -650,6 +650,27 @@
       draw();
     } catch (e) { say(e.message); }
   }
+  /* ---------- pick-list for linked fields: opens on click, closes on pick, Esc, second click or click elsewhere ---------- */
+  const DD = { el: null, box: null };
+  function ddClose() { if (DD.box) { DD.box.remove(); DD.box = null; DD.el = null; } }
+  function ddOpen(inp, all) {
+    const src = document.getElementById(inp.dataset.dl); if (!src) return;
+    const q = norm(inp.value), opts = [...src.options].map((o) => ({ v: o.value, l: o.textContent || "" }));
+    const list = (all || !q ? opts : opts.filter((o) => norm(o.v).includes(q) || norm(o.l).includes(q))).slice(0, 200);
+    ddClose(); if (!list.length) return;
+    const b = document.createElement("div"); b.className = "ppdd";
+    b.innerHTML = list.map((o, i) => '<div class="ppdo" data-i="' + i + '"><b>' + esc(o.v) + "</b>" + (o.l ? "<span>" + esc(o.l) + "</span>" : "") + "</div>").join("");
+    const r = inp.getBoundingClientRect(); b.style.left = Math.max(4, Math.min(r.left, innerWidth - 264)) + "px"; b.style.minWidth = Math.max(r.width, 200) + "px";
+    document.body.appendChild(b); const h = Math.min(b.offsetHeight, 260), below = innerHeight - r.bottom;
+    if (below < h + 8 && r.top > below) { b.style.bottom = (innerHeight - r.top + 2) + "px"; } else { b.style.top = (r.bottom + 2) + "px"; }
+    b.onmousedown = (e) => { e.preventDefault(); const d = e.target.closest(".ppdo"); if (!d) return; inp.value = list[+d.dataset.i].v; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); ddClose(); };
+    DD.box = b; DD.el = inp;
+  }
+  document.addEventListener("mousedown", (e) => { const i = e.target.closest && e.target.closest("input[data-dl]"); if (i) { if (DD.el === i) { e.preventDefault(); ddClose(); } else { setTimeout(() => ddOpen(i, true), 0); } } else if (!(e.target.closest && e.target.closest(".ppdd"))) ddClose(); });
+  document.addEventListener("input", (e) => { const i = e.target; if (i.dataset && i.dataset.dl && DD.el === i) ddOpen(i, false); else if (i.dataset && i.dataset.dl && document.activeElement === i) ddOpen(i, false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "Tab") ddClose(); else if (e.key === "ArrowDown" && e.target.dataset && e.target.dataset.dl && !DD.el) ddOpen(e.target, true); });
+  document.addEventListener("focusout", (e) => { if (e.target.dataset && e.target.dataset.dl) setTimeout(() => { if (document.activeElement !== e.target) ddClose(); }, 120); });
+  window.addEventListener("scroll", () => ddClose(), true);
   document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#go="]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); history.replaceState(null, "", location.pathname + location.search + a.getAttribute("href")); route(); });
   window.addEventListener("hashchange", () => route());
   window.addEventListener("resize", () => { try { fixSticky(); } catch (e) { /* ignore */ } });
