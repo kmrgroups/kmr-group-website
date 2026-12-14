@@ -1,11 +1,11 @@
-/* PPC - Production Planning and Control. One run works out every plan from the sales schedule and the stock:
-   Plan (what to make), Load (machine hours), Buy (raw material and tools), Budget (cost), Track (plan against actual).
-   The other planning apps read this same run and keep only their own data-entry screens. */
+/* PPC - Production Planning and Control, laid out like the Planning_sample workbook.
+   Part Master, Process Master, Sales Plan, Sales Tracker, Production Plan, Production Tracker, Capacity Plan, RM Plan and Tools Plan are editable on the screen
+   (add, edit, delete) and saved as masters in the database; the two loading screens work out the daily loading from the same data. Excel and PDF of every table. */
 (function () {
   "use strict";
-  const { $, esc, say, call } = QP;
-  const S = { go: "std", month: "", d: null, ran: "" };
+  const S = { go: "std", month: "", d: null, w: null, loaded: "" };
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const { $, esc, say, call } = QP;
   const td = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
   const mlong = (ym) => MON[+ym.slice(5, 7) - 1] + " " + ym.slice(0, 4);
   const n0 = (v) => (v == null || v === "" || isNaN(v) ? "–" : Math.round(+v).toLocaleString("en-IN"));
@@ -17,20 +17,6 @@
   const nm = (p) => "<b>" + esc(p.part) + "</b><br><small class='mut'>" + esc(p.name || "") + "</small>";
   const rep = (title, no) => { if (window.KMRReport) window.KMRReport.set({ title, doc: "", format: "KMR/PPC/F-" + no, rev: "01", date: "2026-12-13" }); };
   const hashGo = () => { const m = location.hash.match(/go=([a-z]+)/); return m ? m[1] : "std"; };
-  const SEC = ["std", "dash", "part", "proc", "sales", "plan", "load", "lm", "lp", "rm", "tool", "st", "pt"];
-
-  /* ---- auto-hide menu (remembered on this device) ---- */
-  (function () {
-    const top = $("#top"), cb = $("#ahc"); let on = true; try { on = false; } catch (e) { /* ignore */ }
-    const apply = () => { document.body.classList.toggle("ah", on); cb.checked = on; top.classList.remove("show"); };
-    const show = () => top.classList.add("show");
-    $("#rev").addEventListener("mouseenter", show); $("#pill").addEventListener("click", show);
-    top.addEventListener("mouseleave", () => { if (document.body.classList.contains("ah")) setTimeout(() => { if (!top.matches(":hover")) top.classList.remove("show"); }, 250); });
-    document.addEventListener("click", (e) => { if (document.body.classList.contains("ah") && !top.contains(e.target) && e.target.id !== "pill") top.classList.remove("show"); });
-    top.addEventListener("click", (e) => { if (e.target.closest(".tab") && document.body.classList.contains("ah")) setTimeout(() => top.classList.remove("show"), 150); });
-    cb.addEventListener("change", () => { on = cb.checked; try { localStorage.setItem("ppc-ah", on ? "1" : "0"); } catch (e) { /* ignore */ } apply(); });
-    apply();
-  })();
 
   /* ---- numbers worked out once from the run, used by every screen ---- */
   function work(d) {
@@ -52,100 +38,347 @@
   }
 
   function bar(withRun) {
-    return '<div class="row"><label>Month <input type="month" id="pm" value="' + S.month + '" style="width:auto"></label><button class="btn sm" id="pgo">' + (withRun ? "Run all plans" : "Show") + '</button><span class="grow"></span><button class="btn o sm" id="ppr">Print report</button></div><div id="pmsg"></div>';
+    return '<div class="row"><label>Month <input type="month" id="pm" value="' + S.month + '" style="width:auto"></label><button class="btn sm" id="pgo">' + (withRun ? "Run all plans" : "Show") + '</button><span class="grow"></span><button class="btn o sm" data-a="xl">Excel</button><button class="btn o sm" data-a="pdf">PDF</button></div><div id="pmsg"></div>';
   }
   function bindBar(title, no) {
     const R = $("#" + S.go), q = (id) => R.querySelector(id);
-    q("#pgo").onclick = () => { const v = q("#pm").value; if (!v) { say("Choose a month."); return; } S.month = v; route(true); };
-    q("#ppr").onclick = () => { rep(title, no); window.print(); };
+    q("#pgo").onclick = () => { const v = q("#pm").value; if (!v) { say("Choose a month."); return; } flush().then(() => { S.month = v; route(true); }); };
+    q("[data-a=xl]").onclick = () => exportXl(); q("[data-a=pdf]").onclick = () => exportPdf();
   }
 
-  async function route(fresh) {
-    const go = hashGo(); S.go = SEC.includes(go) ? go : "std";
-    if (!S.month) S.month = td().slice(0, 7);
-    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.t === S.go));
-    SEC.forEach((s) => $("#" + s).classList.toggle("hide", s !== S.go));
-    window.scrollTo(0, 0);
-    if (S.go === "std") { KMRStd.draw($("#std"), "ppc"); return; }
+  /* ======================= editable masters and entries, laid out like Planning_sample.xlsx ======================= */
+  const M = { part: [], proc: [], tool: [], sales: [], ext: [], sact: [], pact: [], cfg: [] };
+  const MONTHLY = { sales: 1, ext: 1, sact: 1, pact: 1 };
+  const KIND = { part: "Part Master", proc: "Process Master", tool: "Tools Plan", sales: "Sales Plan", ext: "Plan entries", sact: "Sales Tracker", pact: "Production Tracker", cfg: "Settings" };
+  const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const uid = () => "r" + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+  const norm = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const num = (v) => (v === "" || v == null || isNaN(v) ? 0 : +v);
+  const n2 = (v) => (v == null || isNaN(v) || !isFinite(v) ? "–" : (+v).toLocaleString("en-IN", { maximumFractionDigits: 2 }));
+  const CX = [];                 // calculated cells of the screen being shown
+  const dirty = new Set();
+  let saveT = null, saving = Promise.resolve();
+
+  const partOf = (code) => M.part.find((p) => norm(p.part) === norm(code) && norm(code));
+  const nameOf = (code) => (partOf(code) || {}).name || "";
+  const procsOf = (code) => M.proc.filter((p) => norm(p.part) === norm(code) && norm(code)).sort((a, b) => (parseFloat(a.opno) || 0) - (parseFloat(b.opno) || 0));
+  const isSup = (p) => /supplier/i.test(p.pname || "") || String(p.mc || "").trim() === "-";
+  const getX = (id) => M.ext.find((x) => x.id === id) || {};
+  const cfg = () => Object.assign({ eff: 85, hrs: 7.5, shifts: 3, wd: "" }, M.cfg[0] || {});
+  const monthDays = () => { const [y, m] = S.month.split("-").map(Number); return { y, m, dim: new Date(y, m, 0).getDate() }; };
+  const workDays = () => { const { y, m, dim } = monthDays(); let k = 0; for (let n = 1; n <= dim; n++) if (new Date(y, m - 1, n).getDay() !== 0) k++; return k; };
+  const availDays = () => num(cfg().wd) || workDays();
+  const dsum = (o) => { let t = 0; for (let n = 1; n <= 31; n++) t += num((o || {})["d" + n]); return t; };
+
+  /* one block per sales row: its processes, the stock at each, and the balance to produce (stock netted back, as in the workbook) */
+  function spine() {
+    return M.sales.map((s) => {
+      const pr = procsOf(s.part), st = pr.map((p) => num(getX("plan|" + p.id).stock)), tot = st.reduce((a, b) => a + b, 0), bal = [];
+      pr.forEach((p, i) => bal.push(i === 0 ? num(s.qty) - tot : st[i - 1] + bal[i - 1]));
+      return { s, part: partOf(s.part), pr, st, tot, bal };
+    });
+  }
+  const blockOf = (sid) => spine().find((b) => b.s.id === sid) || { s: {}, pr: [], st: [], bal: [], tot: 0 };
+
+  /* ---------- saving ---------- */
+  const stat = (t, bad) => { const e = $("#" + S.go + " .pstat"); if (e) { e.textContent = t; e.style.color = bad ? "var(--r)" : "var(--mut)"; } };
+  function markDirty(k) { dirty.add(k); stat("Saving…"); clearTimeout(saveT); saveT = setTimeout(flush, 600); }
+  function flush() {
+    clearTimeout(saveT);
+    const ks = [...dirty], mon = S.month; dirty.clear(); if (!ks.length) return saving;
+    saving = saving.then(async () => {
+      try {
+        for (const k of ks) await call("kmr_ppc_save", { p_kind: k, p_month: MONTHLY[k] ? mon : "", p_rows: M[k] });
+        stat("Saved " + new Date(Date.now() + 19800000).toISOString().slice(11, 16));
+      } catch (e) { stat("Not saved: " + e.message, true); say(e.message); ks.forEach((k) => dirty.add(k)); }
+    });
+    return saving;
+  }
+  async function loadAll() {
+    await flush();
+    const r = await call("kmr_ppc_load", { p_month: S.month });
+    Object.keys(M).forEach((k) => (M[k] = []));
+    (r.recs || []).forEach((x) => { if (M[x.kind]) M[x.kind].push(x.data); });
+    S.loaded = S.month;
+  }
+
+  /* ---------- cells ---------- */
+  const I = (k, id, f, v, o) => {
+    o = o || {};
+    return '<input class="cx' + (o.n ? " n" : "") + '" data-k="' + k + '" data-i="' + esc(id) + '" data-f="' + f + '" type="' + (o.t || "text") + '" value="' + esc(v == null ? "" : v) + '"' + (o.t === "number" ? ' step="any" min="0"' : "") + (o.list ? ' list="' + o.list + '"' : "") + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "") + ' title="' + esc(v == null ? "" : v) + '" aria-label="' + esc(o.al || f) + '">';
+  };
+  const calc = (fn, cls) => { CX.push(fn); return '<td class="n ro ' + (cls || "") + '" data-cx="' + (CX.length - 1) + '">' + esc(fn()) + "</td>"; };
+  const ro = (t, cls) => '<td class="ro ' + (cls || "") + '">' + esc(t == null ? "" : t) + "</td>";
+  const td_ = (h, cls) => '<td class="' + (cls || "") + '">' + h + "</td>";
+  const th_ = (t, cls, span) => '<th class="' + (cls || "") + '"' + (span ? ' rowspan="' + span + '"' : "") + ">" + t + "</th>";
+  const actCell = (k, id, plus) => '<td class="act">' + (plus ? '<button class="ib" data-add="' + k + '" data-i="' + esc(id) + '" title="Add a process to this part" aria-label="Add a process to this part">＋</button>' : "") + '<button class="ib d" data-del="' + k + '" data-i="' + esc(id) + '" title="Delete this row" aria-label="Delete this row">🗑</button></td>';
+  const dl = () => '<datalist id="dl-part">' + M.part.map((p) => '<option value="' + esc(p.part) + '">' + esc(p.name || "") + "</option>").join("") + '</datalist><datalist id="dl-cust">' + [...new Set(M.part.map((p) => p.cust).filter(Boolean))].map((c) => '<option value="' + esc(c) + '">').join("") + '</datalist><datalist id="dl-mc">' + [...new Set(M.proc.map((p) => p.mc).filter((x) => x && x !== "-"))].map((c) => '<option value="' + esc(c) + '">').join("") + "</datalist>";
+  function table(widths, head, body, cls) {
+    return '<div class="pp"><table class="pt ' + (cls || "") + '" data-nofilter data-nosno><colgroup>' + widths.map((w) => '<col style="width:' + w + 'px">').join("") + "</colgroup><thead>" + head + "</thead><tbody>" + body + "</tbody></table></div>";
+  }
+  const hdr = (labels, extra) => "<tr>" + labels.map((l, i) => th_(l, i === 0 ? "sl" : /Nos|INR|Sec|%|hours|Hours|Days|Shift|Stock|Quantity|Balance|Total/.test(l) && i > 3 ? "n" : "")).join("") + (extra || "") + "</tr>";
+  function dayHead(fixed, nAct) {
+    const { y, m, dim } = monthDays(); let a = "<tr>" + fixed.map((l, i) => th_(l, i === 0 ? "sl" : "", 2)).join(""), b = "<tr class='t2'>";
+    for (let n = 1; n <= dim; n++) { const sun = new Date(y, m - 1, n).getDay() === 0; a += '<th class="dy' + (sun ? " sun" : "") + '">' + n + "</th>"; b += '<th class="dy w' + (sun ? " sun" : "") + '">' + WD[new Date(y, m - 1, n).getDay()] + "</th>"; }
+    return a + (nAct ? th_("Actions", "act", 2) : "") + "</tr>" + b + "</tr>";
+  }
+  const dayCells = (k, id, o) => { const { y, m, dim } = monthDays(); let h = ""; for (let n = 1; n <= dim; n++) h += '<td class="dc' + (new Date(y, m - 1, n).getDay() === 0 ? " sun" : "") + '">' + I(k, id, "d" + n, (o || {})["d" + n], { n: 1, t: "number", al: "Day " + n }) + "</td>"; return h; };
+  const mtop = (title, o) => {
+    o = o || {};
+    return '<div class="row pbar"><b style="font-size:15px">' + title + "</b>" + (o.month ? '<label>Month <input type="month" data-a="m" value="' + S.month + '" style="width:auto"></label>' : "") +
+      '<input type="search" data-a="q" placeholder="Search this table…" aria-label="Search this table" style="width:200px">' +
+      (o.add ? '<button class="btn sm" data-a="add">＋ ' + o.add + "</button>" : "") + (o.imp ? '<button class="btn o sm" data-a="imp">Fill from Operations Master and Sales Flow</button>' : "") +
+      '<span class="grow"></span><span class="pstat mut" style="font-size:12px"></span><button class="btn o sm" data-a="xl">Excel</button><button class="btn o sm" data-a="pdf">PDF</button></div>' + (o.note ? '<p class="note">' + o.note + "</p>" : "");
+  };
+
+  /* ---------- editing ---------- */
+  function setField(k, id, f, v) {
+    let o = M[k].find((x) => x.id === id);
+    if (!o) { o = { id }; M[k].push(o); }
+    o[f] = v == null ? "" : v;
+    markDirty(k);
+    return o;
+  }
+  function autofill(k, o, root) {
+    const set = (f, v) => { if (v == null || v === "" || o[f]) return; o[f] = v; const el = root.querySelector('[data-k="' + k + '"][data-i="' + o.id + '"][data-f="' + f + '"]'); if (el) el.value = v; };
+    if ((k === "proc" || k === "sales") && partOf(o.part)) { const p = partOf(o.part); set("cust", p.cust); if (k === "sales") set("price", p.price); }
+    if (k === "proc" && o.mc) { const t = M.proc.find((x) => x.id !== o.id && x.mc === o.mc && x.mcname); if (t) set("mcname", t.mcname); }
+  }
+  function refresh() { const R = $("#" + S.go); R.querySelectorAll("[data-cx]").forEach((c) => { c.textContent = CX[c.dataset.cx](); }); }
+  const live = (R) => {
+    R.oninput = (e) => {
+      const t = e.target; if (t.dataset.a === "q") { const q = t.value.toLowerCase(); R.querySelectorAll(".pt tbody tr").forEach((r) => { r.style.display = !q || r.textContent.toLowerCase().includes(q) || [...r.querySelectorAll("input")].some((i) => i.value.toLowerCase().includes(q)) ? "" : "none"; }); return; }
+      if (!t.dataset.k) return;
+      const o = setField(t.dataset.k, t.dataset.i, t.dataset.f, t.value); autofill(t.dataset.k, o, R); refresh();
+    };
+    R.onchange = (e) => { const t = e.target; if (t.dataset.a === "m") { if (t.value) flush().then(() => { S.month = t.value; route(true); }); return; } if (t.dataset && t.dataset.k) { const o = M[t.dataset.k].find((x) => x.id === t.dataset.i); if (o) autofill(t.dataset.k, o, R); refresh(); } };
+    R.onclick = (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.a === "add") return addRow(S.go);
+      if (b.dataset.a === "imp") return importOps();
+      if (b.dataset.a === "xl") return exportXl();
+      if (b.dataset.a === "pdf") return exportPdf();
+      if (b.dataset.del) return delRow(b.dataset.del, b.dataset.i);
+      if (b.dataset.add) return addProc(b.dataset.i);
+      if (b.dataset.addpart) return addProcPart(b.dataset.addpart);
+    };
+  };
+  function focusNew(id) { const r = $("#" + S.go).querySelector('tr[data-r="' + id + '"] input'); if (r) { r.scrollIntoView({ block: "center" }); r.focus(); } }
+  function addRow(go) {
+    const id = uid();
+    if (go === "part") M.part.push({ id, cust: "", part: "", name: "", price: "", hsn: "", cgst: "", sgst: "", igst: "", rm: "", rmper: "", uom: "", rmprice: "" }), markDirty("part");
+    else if (go === "proc") { const l = M.proc[M.proc.length - 1] || {}; M.proc.push({ id, cust: l.cust || "", part: l.part || "", opno: "", pname: "", mc: "", mcname: "", set: "", prog: "", ct: "", rem: "" }); markDirty("proc"); }
+    else M.sales.push({ id, cust: "", part: "", price: "", qty: "", deliv: "", t1: "", t2: "" }), markDirty("sales");
+    draw(); focusNew(id);
+  }
+  function addProc(refId) {
+    const r = M.proc.find((p) => p.id === refId); if (!r) return;
+    const last = procsOf(r.part).pop() || r, id = uid();
+    M.proc.push({ id, cust: r.cust, part: r.part, opno: String((parseFloat(last.opno) || 0) + 10), pname: "", mc: "", mcname: "", set: "", prog: "", ct: "", rem: "" });
+    markDirty("proc"); draw(); focusNew(id);
+  }
+  function addProcPart(code) {
+    const s = M.sales.find((x) => norm(x.part) === norm(code)) || {}, id = uid();
+    M.proc.push({ id, cust: s.cust || (partOf(code) || {}).cust || "", part: code, opno: "10", pname: "", mc: "", mcname: "", set: "", prog: "", ct: "", rem: "" }); markDirty("proc"); draw(); focusNew(id);
+  }
+  function delRow(k, id) {
+    const label = { part: "this part", proc: "this process (it is removed from the Process master and from every plan)", sales: "this sales row", tool: "this process (it is removed from the Process master and from every plan)" }[k] || "this row";
+    if (!confirm("Delete " + label + "?")) return;
+    if (!confirm("Second confirmation: delete " + label + "? The deleted details are kept in the Change log.")) return;
+    if (k === "part") M.part = M.part.filter((x) => x.id !== id);
+    else if (k === "sales") { M.sales = M.sales.filter((x) => x.id !== id); M.sact = M.sact.filter((x) => x.id !== id); markDirty("sact"); }
+    else { M.proc = M.proc.filter((x) => x.id !== id); M.tool = M.tool.filter((x) => x.id !== id); M.pact = M.pact.filter((x) => x.id !== id); M.ext = M.ext.filter((x) => x.id.split("|")[1] !== id); ["tool", "pact", "ext"].forEach(markDirty); k = "proc"; }
+    markDirty(k); draw();
+  }
+  async function importOps() {
+    if (!confirm("Add the parts, processes and this month's schedule found in the Operations Master and Sales Flow? Rows you already have are kept.")) return;
     try {
-      if (fresh || !S.d || S.d.month !== S.month) { S.d = await call("kmr_ppc_data", { p_month: S.month }); S.d.month = S.month; S.ran = new Date(Date.now() + 19800000).toISOString().slice(11, 16); }
-      S.w = work(S.d);
-      ({ dash: drawDash, part: drawPart, proc: drawProc, sales: drawSales, plan: drawPlan, load: drawLoad, lm: drawLM, lp: drawLP, rm: drawRM, tool: drawTool, st: drawST, pt: drawPT })[S.go]();
+      const d = await call("kmr_ppc_data", { p_month: S.month });
+      (d.parts || []).forEach((p) => {
+        if (!partOf(p.part)) M.part.push({ id: uid(), cust: p.buyers || "", part: p.part, name: p.name || "", price: "", hsn: "", cgst: "", sgst: "", igst: "", rm: "", rmper: "", uom: "", rmprice: "" });
+        if (!procsOf(p.part).length) (p.stages || []).forEach((s) => M.proc.push({ id: uid(), cust: p.buyers || "", part: p.part, opno: String(s.op_no || ""), pname: (s.name || "") + (s.type === "supplier" && !/supplier/i.test(s.name || "") ? " (Supplier Process)" : ""), mc: s.machine || (s.type === "supplier" ? "-" : ""), mcname: "", set: "", prog: "", ct: s.ct || "", rem: "" }));
+        if (+p.sched > 0 && !M.sales.some((x) => norm(x.part) === norm(p.part))) M.sales.push({ id: uid(), cust: p.buyers || "", part: p.part, price: "", qty: p.sched, deliv: "", t1: "", t2: "" });
+      });
+      ["part", "proc", "sales"].forEach(markDirty); say("Filled from the Operations Master and Sales Flow. Check the rows, then add price, machines and stock."); draw();
     } catch (e) { say(e.message); }
   }
-  document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#go="]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); history.replaceState(null, "", location.pathname + location.search + a.getAttribute("href")); route(); });
-  window.addEventListener("hashchange", () => route());
 
-  /* ---------- Dashboard and Run ---------- */
-  function drawDash() {
-    const W = S.w, d = S.d, P = W.parts, noR = P.filter((p) => p.no_route), gaps = d.gaps || [], over = W.proc.filter((o) => o.need > 0).length;
-    const noCt = W.proc.filter((o) => o.noct > 0);
-    const link = (code, hash, t) => '<a href="' + QP.appHref(code, hash ? { hash } : {}) + '">' + t + "</a>";
-    $("#dash").innerHTML = bar(true) +
-      '<h3 style="margin:4px 0">' + mlong(S.month) + " · all plans from the sales schedule</h3>" +
-      '<p class="note">Press <b>Run all plans</b> after you change the sales schedule or any stock. One run fills every screen. Last run today at ' + esc(S.ran) + ".</p>" +
-      '<div class="tiles">' + tile("Parts in the plan", P.length, "#2563eb", "from the Sales Flow schedule") +
-      tile("Schedule (pieces)", n0(W.tot("sched")), "#7c3aed", "customer schedule this month") + tile("Despatched so far", n0(W.tot("desp")), "#16a34a", "from Sales Flow") +
-      tile("Still to make at first process", n0(W.tot("first")), "#ea580c", "after all stock") + tile("Machine hours needed", n0(W.hrs), "#f97316", "all processes") +
-      tile("Raw material to buy", inr(W.mv), "#0d9488", "at the rates in the Operations Master") + "</div>" +
-      '<div class="cd wide"><h3>Gaps to close before you trust the plan</h3>' +
-      '<table><thead><tr><th>Sl no</th><th>Gap</th><th class="num">Count</th><th>What to do</th></tr></thead><tbody>' +
-      [["Parts with no route (no process list or cycle time)", noR.length, noR.slice(0, 6).map((p) => esc(p.part)).join(", ") + (noR.length > 6 ? " …" : "") + " · add the route in the Operations Master"],
-       ["Processes with a quantity but no cycle time", noCt.length, noCt.slice(0, 4).map((o) => esc(o.proc)).join(", ") + " · add the cycle time in the Operations Master"],
-       ["Tools not linked to the Tool master", gaps.length, "Link each tool in the Operations Master so tool cost and life are worked out"]]
-        .map((r, i) => "<tr><td>" + (i + 1) + "</td><td>" + r[0] + '</td><td class="num">' + (r[1] ? chip(r[1], "r") : chip("0", "g")) + "</td><td>" + (r[1] ? r[2] : '<span class="mut">None</span>') + "</td></tr>").join("") + "</tbody></table></div>" +
-      '<div class="cd wide"><h3>Where you type data (everything else is worked out here)</h3><div class="links">' +
-      link("sales", "go=plan", "Sales Flow · schedule and despatch") + link("ppl", "go=entry", "Production plan · stock by stage") + link("rmp", "", "Raw Material · stock and receipts") +
-      link("tlp", "", "Tool plan · tool stock") + link("mlp", "", "Machine loading · machine status") + link("bud", "", "Budget · set budget and actual bills") + link("mmd", "", "Material movement · production entry") + "</div>" +
-      '<p class="note">The other planning apps now show this same run, so a number is the same wherever you look.</p></div>';
-    bindBar("PPC dashboard", 1);
-  }
-
-  /* ---------- Part master (read from the Operations Master) ---------- */
+  /* ---------- Part Master ---------- */
+  const H_PART = ["Sl no", "Customer Name", "Customer Part #", "Customer Part Name", "Customer Part Price in INR", "HSN #", "CGST", "SGST", "IGST", "Raw Material Specification", "RM Required per part", "UOM", "RM Unit Price in INR"];
   function drawPart() {
-    const P = S.w.parts.slice().sort((a, b) => String(a.part).localeCompare(String(b.part)));
-    const rows = P.map((p, i) => "<tr><td>" + (i + 1) + "</td><td>" + nm(p) + "</td><td>" + esc(p.buyers || "") + '</td><td class="num">' + p.stages.length + "</td><td>" + (p.no_route ? chip("No route", "r") : chip("Route ready", "g")) + "</td></tr>").join("");
-    $("#part").innerHTML = bar() + '<p class="note">Every part in this month\'s customer schedule. Parts and routes are kept in the Operations Master, so a change there shows here after you press <b>Show</b>.</p>' +
-      T('<table><thead><tr><th>Sl no</th><th>Part</th><th>Customer</th><th class="num">Processes</th><th>Route</th></tr></thead><tbody>' + (rows || '<tr><td colspan="5" class="mut">No parts in the schedule.</td></tr>') + "</tbody></table>");
-    bindBar("PPC part master", 2);
+    const body = M.part.map((p, i) => '<tr data-r="' + p.id + '">' + td_(i + 1, "sl") + td_(I("part", p.id, "cust", p.cust, { list: "dl-cust" })) + td_(I("part", p.id, "part", p.part)) + td_(I("part", p.id, "name", p.name)) + td_(I("part", p.id, "price", p.price, { t: "number", n: 1 })) + td_(I("part", p.id, "hsn", p.hsn)) +
+      td_(I("part", p.id, "cgst", p.cgst, { t: "number", n: 1 })) + td_(I("part", p.id, "sgst", p.sgst, { t: "number", n: 1 })) + td_(I("part", p.id, "igst", p.igst, { t: "number", n: 1 })) + td_(I("part", p.id, "rm", p.rm)) + td_(I("part", p.id, "rmper", p.rmper, { t: "number", n: 1 })) + td_(I("part", p.id, "uom", p.uom)) + td_(I("part", p.id, "rmprice", p.rmprice, { t: "number", n: 1 })) + actCell("part", p.id) + "</tr>").join("");
+    $("#part").innerHTML = mtop("Part Master", { add: "Add part", imp: 1, note: "Type each part once. Everything else in this app picks the part, customer, price and raw material from here. Changes save by themselves." }) + dl() +
+      table([36, 120, 100, 150, 80, 76, 52, 52, 52, 150, 76, 52, 80, 64], hdr(H_PART, th_("Actions", "act")), body || '<tr><td colspan="14" class="mut">No parts yet. Press Add part, or fill from the Operations Master.</td></tr>');
   }
 
-  /* ---------- Process master: route, machine, cycle time ---------- */
+  /* ---------- Process Master ---------- */
+  const H_PROC = ["Sl no", "Customer Name", "Customer Part #", "Customer Part Name", "Process #", "Process Name", "Machine Code", "Machine Name", "Setting Time in Sec", "Program Time in Sec", "Cycle Time in Sec", "Remarks"];
   function drawProc() {
-    const d = S.d, std = d.std || {}, hpd = +std.hoursPerDay || 21, eff = (+std.oee || (+d.oee || 0.85) * 100) / 100, cand = d.cand || {}, rows = [];
-    S.w.parts.forEach((p) => p.stages.forEach((s) => {
-      const ct = +s.ct || 0, mc = s.machine || (cand[String(s.name || "").toUpperCase().trim()] || []).join(", ");
-      rows.push("<tr><td>" + (rows.length + 1) + "</td><td>" + nm(p) + "</td><td>" + esc(s.op_no || "") + "</td><td>" + esc(s.name) + "</td><td>" + (s.type === "supplier" ? chip("Supplier", "x") : "In-house") + "</td><td>" + (mc ? esc(mc) : '<span class="mut">Not known</span>') + '</td><td class="num">' + (ct ? n0(ct) : chip("Missing", "r")) + '</td><td class="num">' + (ct ? n0(3600 / ct * eff) : "–") + '</td><td class="num">' + (ct ? n0(hpd * eff * 3600 / ct) : "–") + "</td></tr>");
-    }));
-    $("#proc").innerHTML = bar() + '<p class="note">Cycle time is in seconds. <b>Pieces per hour</b> = 3,600 ÷ cycle time × overall equipment effectiveness (' + Math.round(eff * 100) + '%). <b>Pieces per day</b> uses ' + hpd + " working hours a day. Machine is the one set on the route; if none, the machines that made this process before.</p>" +
-      T('<table><thead><tr><th>Sl no</th><th>Part</th><th>Op no</th><th>Process</th><th>Type</th><th>Machine</th><th class="num">Cycle time (s)</th><th class="num">Pieces per hour</th><th class="num">Pieces per day</th></tr></thead><tbody>' + (rows.join("") || '<tr><td colspan="9" class="mut">No routes yet.</td></tr>') + "</tbody></table>");
-    bindBar("PPC process master", 3);
+    const rows = M.proc.slice().sort((a, b) => norm(a.part).localeCompare(norm(b.part)) || (parseFloat(a.opno) || 0) - (parseFloat(b.opno) || 0));
+    const body = rows.map((p, i) => '<tr data-r="' + p.id + '">' + td_(i + 1, "sl") + td_(I("proc", p.id, "cust", p.cust, { list: "dl-cust" })) + td_(I("proc", p.id, "part", p.part, { list: "dl-part" })) + calc(() => nameOf(p.part), "l") + td_(I("proc", p.id, "opno", p.opno, { n: 1 })) + td_(I("proc", p.id, "pname", p.pname)) + td_(I("proc", p.id, "mc", p.mc, { list: "dl-mc" })) + td_(I("proc", p.id, "mcname", p.mcname)) +
+      td_(I("proc", p.id, "set", p.set, { t: "number", n: 1 })) + td_(I("proc", p.id, "prog", p.prog, { t: "number", n: 1 })) + td_(I("proc", p.id, "ct", p.ct, { t: "number", n: 1 })) + td_(I("proc", p.id, "rem", p.rem)) + actCell("proc", p.id, 1) + "</tr>").join("");
+    $("#proc").innerHTML = mtop("Process Master", { add: "Add process", note: "One row for each process of each part. A supplier process is written with (Supplier Process) in its name and - as machine code. Cycle time is in seconds." }) + dl() +
+      table([36, 120, 100, 150, 56, 180, 80, 130, 76, 76, 76, 150, 64], hdr(H_PROC, th_("Actions", "act")), body || '<tr><td colspan="13" class="mut">No processes yet.</td></tr>');
   }
 
-  /* ---------- Sales plan: customer schedule and despatch ---------- */
+  /* ---------- Sales Plan ---------- */
+  const H_SALES = ["Sl no", "Customer Name", "Customer Part #", "Customer Part Name", "Customer Part Price in INR", "Customer Schedule Quantity in Nos", "Delivery Date", "Tentative 1 - Schedule Quantity in Nos", "Tentative 2 - Schedule Quantity in Nos", "Customer Schedule Quantity Values in INR", "Tentative 1 - Schedule Quantity Values in INR", "Tentative 2 - Schedule Quantity Values in INR"];
   function drawSales() {
-    const W = S.w, D = days(), left = []; for (let n = Math.max(1, D.today || 1); n <= D.dim; n++) if (D.work(n)) left.push(n);
-    const k = Math.max(1, left.length), P = W.parts.filter((p) => +p.sched > 0).sort((a, b) => b.sched - a.sched);
-    const rows = P.map((p, i) => "<tr><td>" + (i + 1) + "</td><td>" + nm(p) + "</td><td>" + esc(p.buyers || "") + '</td><td class="num">' + n0(p.sched) + '</td><td class="num">' + n0(p.desp) + '</td><td class="num"><b>' + n0(p.balance) + '</b></td><td class="num">' + n0(p.fg) + '</td><td class="num">' + n0(Math.ceil((+p.balance || 0) / k)) + "</td></tr>").join("");
-    $("#sales").innerHTML = bar(true) + '<p class="note">The customer schedule comes from Sales Flow; type or change it there, then press <b>Run all plans</b>. <b>Despatch per working day</b> = balance ÷ working days left (' + left.length + " days, Sundays and holidays left out).</p>" +
-      '<div class="tiles">' + tile("Schedule (pieces)", n0(W.tot("sched")), "#7c3aed") + tile("Despatched", n0(W.tot("desp")), "#16a34a") + tile("Balance", n0(W.tot("balance")), "#ea580c") + "</div>" +
-      T('<table><thead><tr><th>Sl no</th><th>Part</th><th>Customer</th><th class="num">Schedule</th><th class="num">Despatched</th><th class="num">Balance to deliver</th><th class="num">Finished stock</th><th class="num">Despatch per working day</th></tr></thead><tbody>' + (rows || '<tr><td colspan="8" class="mut">No schedule this month.</td></tr>') + "</tbody></table>");
-    bindBar("PPC sales plan", 4);
+    const body = M.sales.map((s, i) => '<tr data-r="' + s.id + '">' + td_(i + 1, "sl") + td_(I("sales", s.id, "cust", s.cust, { list: "dl-cust" })) + td_(I("sales", s.id, "part", s.part, { list: "dl-part" })) + calc(() => nameOf(s.part), "l") + td_(I("sales", s.id, "price", s.price, { t: "number", n: 1 })) + td_(I("sales", s.id, "qty", s.qty, { t: "number", n: 1 })) + td_(I("sales", s.id, "deliv", s.deliv, { t: "date" })) +
+      td_(I("sales", s.id, "t1", s.t1, { t: "number", n: 1 })) + td_(I("sales", s.id, "t2", s.t2, { t: "number", n: 1 })) + calc(() => n0(num(s.price) * num(s.qty))) + calc(() => n0(num(s.price) * num(s.t1))) + calc(() => n0(num(s.price) * num(s.t2))) + actCell("sales", s.id) + "</tr>").join("");
+    const tot = '<tr class="tot"><td></td><td colspan="4"><b>Total</b></td>' + calc(() => n0(M.sales.reduce((a, s) => a + num(s.qty), 0))) + "<td></td>" + calc(() => n0(M.sales.reduce((a, s) => a + num(s.t1), 0))) + calc(() => n0(M.sales.reduce((a, s) => a + num(s.t2), 0))) + calc(() => n0(M.sales.reduce((a, s) => a + num(s.price) * num(s.qty), 0))) + calc(() => n0(M.sales.reduce((a, s) => a + num(s.price) * num(s.t1), 0))) + calc(() => n0(M.sales.reduce((a, s) => a + num(s.price) * num(s.t2), 0))) + "<td></td></tr>";
+    $("#sales").innerHTML = mtop("Sales Plan", { month: 1, add: "Add part", note: "The customer schedule for " + mlong(S.month) + ". Choose the part number from the Part Master and its customer, name and price come with it. Values = price × quantity." }) + dl() +
+      table([36, 120, 100, 140, 76, 90, 104, 90, 90, 100, 100, 100, 64], hdr(H_SALES, th_("Actions", "act")), (body || '<tr><td colspan="13" class="mut">No schedule for this month yet. Press Add part.</td></tr>') + (M.sales.length ? tot : ""));
   }
 
-  /* ---------- Production plan: pieces to make at every process ---------- */
-  function drawPlan() {
-    const rows = [];
-    S.w.parts.slice().sort((a, b) => (b.first || 0) - (a.first || 0)).forEach((p) => {
-      if (!p.stages.length) { rows.push("<tr><td>" + (rows.length + 1) + "</td><td>" + nm(p) + '</td><td colspan="7" class="mut">No route yet. Add its processes and cycle times in the Operations Master.</td></tr>'); return; }
-      p.stages.forEach((s) => { const mk = +s.to_make || 0, mad = +s.made || 0, ct = +s.ct || 0; rows.push("<tr><td>" + (rows.length + 1) + "</td><td>" + nm(p) + "</td><td>" + esc(s.op_no ? s.op_no + " · " : "") + esc(s.name) + (s.type === "supplier" ? " " + chip("Supplier", "x") : "") + '</td><td class="num">' + n0(ct) + '</td><td class="num"><b>' + n0(mk) + '</b></td><td class="num">' + n0(mad) + '</td><td class="num">' + n0(Math.max(0, mk - mad)) + '</td><td class="num">' + (s.type === "supplier" ? "–" : n1(mk * ct / 3600)) + "</td><td>" + (mk <= 0 ? chip("Covered by stock", "b") : mad >= mk ? chip("Done", "g") : chip("To make", "a")) + "</td></tr>"); });
+  /* ---------- Sales Tracker ---------- */
+  function drawSalesT() {
+    const fixed = ["Sl no", "Customer Name", "Customer Part #", "Customer Part Name", "Customer Part Price in INR", "Customer Schedule Quantity in Nos", "Delivery Date", "Actual Quantity in Nos", "Pending Quantity in Nos", "Actual Quantity Value in INR", "Pending Quantity Value in INR"];
+    const body = M.sales.map((s, i) => { const a = M.sact.find((x) => x.id === s.id) || { id: s.id }; return '<tr data-r="' + s.id + '">' + td_(i + 1, "sl") + ro(s.cust) + ro(s.part) + calc(() => nameOf(s.part), "l") + td_(I("sales", s.id, "price", s.price, { t: "number", n: 1 })) + td_(I("sales", s.id, "qty", s.qty, { t: "number", n: 1 })) + td_(I("sales", s.id, "deliv", s.deliv, { t: "date" })) +
+      calc(() => n0(dsum(M.sact.find((x) => x.id === s.id)))) + calc(() => n0(num(s.qty) - dsum(M.sact.find((x) => x.id === s.id)))) + calc(() => n0(num(s.price) * dsum(M.sact.find((x) => x.id === s.id)))) + calc(() => n0(num(s.price) * (num(s.qty) - dsum(M.sact.find((x) => x.id === s.id))))) + dayCells("sact", s.id, a) + actCell("sales", s.id) + "</tr>"; }).join("");
+    const nd = monthDays().dim;
+    $("#salest").innerHTML = mtop("Sales Tracker", { month: 1, add: "Add part", note: "Type the quantity despatched on each day. Actual = total of the days; Pending = schedule − actual. Sundays are shaded." }) + dl() +
+      table([36, 100, 90, 110, 66, 76, 112, 76, 76, 86, 86].concat(new Array(nd).fill(40), [54]), dayHead(fixed, 1), body || '<tr><td colspan="' + (nd + 12) + '" class="mut">No schedule for this month. Add it in the Sales Plan.</td></tr>', "wide");
+  }
+
+  /* ---------- the process rows used by Production Plan, Production Tracker, Capacity Plan, RM Plan and Tools Plan ---------- */
+  function spineRows(fn, ncols) {
+    let out = "", i = 0;
+    spine().forEach((b) => {
+      if (!b.pr.length) { out += '<tr class="blk" data-r="' + b.s.id + '">' + td_(++i, "sl") + ro(b.s.cust) + ro(b.s.part) + calc(() => nameOf(b.s.part), "l") + td_(I("sales", b.s.id, "qty", b.s.qty, { t: "number", n: 1 })) + '<td colspan="' + (ncols - 5) + '" class="mut">' + (b.s.part ? "No process for this part yet. Press ＋ to add one." : "Choose the part in the Sales Plan.") + "</td>" + (b.s.part && M.part.length ? '<td class="act"><button class="ib" data-addpart="' + esc(b.s.part) + '" title="Add a process" aria-label="Add a process">＋</button></td>' : "<td></td>") + "</tr>"; return; }
+      b.pr.forEach((p, k) => { out += '<tr data-r="' + p.id + '"' + (k === 0 ? ' class="blk"' : "") + ">" + td_(++i, "sl") + (k === 0 ? ro(b.s.cust) + ro(b.s.part) + calc(() => nameOf(b.s.part), "l") + td_(I("sales", b.s.id, "qty", b.s.qty, { t: "number", n: 1 })) : ro("") + ro("") + ro("") + ro("")) + fn(b, p, k) + "</tr>"; });
     });
-    $("#plan").innerHTML = bar() + '<p class="note">Pieces to make at a process = schedule still to deliver − stock at every stage after it + safety stock (stage stock is entered in the Production plan app).</p>' +
-      T('<table><thead><tr><th>Sl no</th><th>Part</th><th>Process</th><th class="num">Cycle time (s)</th><th class="num">To make</th><th class="num">Made so far</th><th class="num">Balance</th><th class="num">Machine hours</th><th>Status</th></tr></thead><tbody>' + (rows.join("") || '<tr><td colspan="9" class="mut">Nothing to make this month.</td></tr>') + "</tbody></table>");
-    bindBar("PPC production plan", 5);
+    return out;
+  }
+  const bal = (sid, pid) => { const b = blockOf(sid), k = b.pr.findIndex((p) => p.id === pid); return k < 0 ? 0 : b.bal[k]; };
+  const FIX5 = ["Sl no", "Customer Name", "Customer Part #", "Customer Part Name", "Customer Schedule Quantity in Nos"];
+  const procCells = (p) => td_(I("proc", p.id, "opno", p.opno, { n: 1 })) + td_(I("proc", p.id, "pname", p.pname));
+
+  /* ---------- Production Plan ---------- */
+  function drawPlan() {
+    const body = spineRows((b, p) => procCells(p) + td_(I("ext", "plan|" + p.id, "stock", getX("plan|" + p.id).stock, { t: "number", n: 1 })) + calc(() => n0(bal(b.s.id, p.id))) + td_(I("ext", "plan|" + p.id, "rem", getX("plan|" + p.id).rem)) + actCell("proc", p.id, 1), 10);
+    $("#plan").innerHTML = mtop("Production Plan", { month: 1, add: "Add part", note: "Balance to produce at the first process = schedule − stock at all processes. At the next process = stock after the earlier process + the earlier balance. Type the stock in Nos at each process." }) + dl() +
+      table([36, 120, 100, 150, 90, 60, 190, 90, 100, 170, 64], hdr(FIX5.concat(["Process #", "Process Name", "Stock in Nos", "Balance to Produce in Nos", "Remarks"]), th_("Actions", "act")), body || '<tr><td colspan="11" class="mut">Add the schedule in the Sales Plan and the processes in the Process Master.</td></tr>');
   }
 
+  /* ---------- Production Tracker ---------- */
+  function drawPlanT() {
+    const fixed = FIX5.concat(["Process #", "Process Name", "Stock in Nos", "Balance to Produce in Nos", "Actual Produced in Nos", "Pending to Produce in Nos", "Production Efficiency in %", "Remarks"]);
+    const body = spineRows((b, p) => { const a = () => M.pact.find((x) => x.id === p.id); return procCells(p) + calc(() => n0(num(getX("plan|" + p.id).stock))) + calc(() => n0(bal(b.s.id, p.id))) + calc(() => n0(dsum(a()))) + calc(() => n0(bal(b.s.id, p.id) - dsum(a()))) + calc(() => (bal(b.s.id, p.id) > 0 ? Math.round(100 * dsum(a()) / bal(b.s.id, p.id)) + "%" : "–")) + td_(I("ext", "pt|" + p.id, "rem", getX("pt|" + p.id).rem)) + dayCells("pact", p.id, a()) + actCell("proc", p.id, 1); }, 13 + monthDays().dim);
+    const nd = monthDays().dim;
+    $("#plant").innerHTML = mtop("Production Tracker", { month: 1, add: "Add part", note: "Type the quantity produced at each process on each day. Efficiency = actual ÷ balance to produce. The stock and balance come from the Production Plan." }) + dl() +
+      table([36, 100, 90, 110, 80, 56, 186, 66, 84, 76, 84, 76, 100].concat(new Array(nd).fill(40), [54]), dayHead(fixed, 1), body || '<tr><td colspan="' + (nd + 14) + '" class="mut">Nothing to track yet.</td></tr>', "wide");
+  }
 
+  /* ---------- Capacity Plan ---------- */
+  function drawCap() {
+    const c = cfg(), body = spineRows((b, p) => {
+      const sup = isSup(p), x = "cap|" + p.id, ctn = () => num(p.ct), pph = () => (ctn() > 0 && !sup ? 3600 / ctn() * num(cfg().eff) / 100 : 0), hrs = () => (pph() ? bal(b.s.id, p.id) / pph() : 0), hs = () => num(getX(x).hrs) || num(cfg().hrs), dd = () => hrs() / (hs() * num(cfg().shifts)), av = () => num(getX(x).wd) || availDays();
+      return procCells(p) + calc(() => n0(num(getX("plan|" + p.id).stock))) + calc(() => n0(bal(b.s.id, p.id))) + td_(I("proc", p.id, "mc", p.mc, { list: "dl-mc" })) + td_(I("proc", p.id, "mcname", p.mcname)) + td_(I("proc", p.id, "set", p.set, { t: "number", n: 1 })) + td_(I("proc", p.id, "prog", p.prog, { t: "number", n: 1 })) + td_(I("proc", p.id, "ct", p.ct, { t: "number", n: 1 })) +
+        calc(() => (pph() ? n0(pph()) : "–")) + calc(() => (pph() ? n1(hrs()) : "–")) + td_(I("ext", x, "hrs", getX(x).hrs, { t: "number", n: 1, ph: String(c.hrs) })) + calc(() => (pph() ? n1(hrs() / hs()) : "–")) + calc(() => (pph() ? n1(dd()) : "–")) + td_(I("ext", x, "wd", getX(x).wd, { t: "number", n: 1, ph: String(availDays()) })) + calc(() => (pph() ? n1(av() - dd()) : "–"), "") + td_(I("ext", x, "rem", getX(x).rem)) + actCell("proc", p.id, 1);
+    }, 22);
+    $("#cap").innerHTML = mtop("Capacity Plan", { month: 1, add: "Add part", note: "PPH (pieces per hour) = 3,600 ÷ cycle time × efficiency. Hours = balance ÷ PPH. Shifts = hours ÷ hours per shift. Days = hours ÷ (hours per shift × shifts per day). Not booked days = available days − days required." }) +
+      '<div class="row cfgbar"><label>Efficiency % <input type="number" id="cf-eff" value="' + c.eff + '" min="1" max="100" step="any"></label><label>Working hours per shift <input type="number" id="cf-hrs" value="' + c.hrs + '" min="0" step="any"></label><label>Shifts per day <input type="number" id="cf-shifts" value="' + c.shifts + '" min="1" step="any"></label><label>Available working days in the month <input type="number" id="cf-wd" value="' + (c.wd || "") + '" placeholder="' + workDays() + '" min="0" step="any"></label></div>' + dl() +
+      table([34, 88, 80, 100, 72, 56, 186, 60, 76, 76, 92, 66, 66, 62, 56, 72, 62, 68, 64, 72, 68, 100, 54], hdr(FIX5.concat(["Process #", "Process Name", "Stock in Nos", "Balance to Produce in Nos", "Machine Code", "Machine Name", "Setting Time in Sec", "Program Time in Sec", "Cycle Time in Sec", "PPH @ " + c.eff + "%", "Hours Required to produce balance quantity in hours", "Working Hours / Shift", "Shift Required to produce balance quantity", "Days Required to produce balance quantity", "Available Working Days in a Month", "Not Booked Days in a Month", "Remarks"]), th_("Actions", "act")), body || '<tr><td colspan="23" class="mut">Add the schedule in the Sales Plan and the processes in the Process Master.</td></tr>', "capt");
+    ["eff", "hrs", "shifts", "wd"].forEach((k) => { const e = $("#cf-" + k); e.oninput = () => { if (!M.cfg[0]) M.cfg[0] = { id: "cfg" }; M.cfg[0][k] = e.value; markDirty("cfg"); refresh(); const h = $("#cap").querySelector("th:nth-child(15)"); if (h && k === "eff") h.textContent = "PPH @ " + cfg().eff + "%"; }; });
+  }
+
+  /* ---------- RM Plan ---------- */
+  function drawRM() {
+    const body = spineRows((b, p, k) => {
+      const first = k === 0, x = "rm|" + b.s.id, pt = () => partOf(b.s.part) || {}, req = () => (num(b.s.qty) - blockOf(b.s.id).tot) * num(pt().rmper), avail = () => num(getX(x).avail);
+      return procCells(p) + calc(() => n0(num(getX("plan|" + p.id).stock))) + (first ? calc(() => n0(blockOf(b.s.id).tot)) + calc(() => n0(num(b.s.qty) - blockOf(b.s.id).tot)) + td_(b.part ? I("part", b.part.id, "rm", b.part.rm) : "") + td_(b.part ? I("part", b.part.id, "rmper", b.part.rmper, { t: "number", n: 1 }) : "") + td_(b.part ? I("part", b.part.id, "uom", b.part.uom) : "") + td_(b.part ? I("part", b.part.id, "rmprice", b.part.rmprice, { t: "number", n: 1 }) : "") +
+        calc(() => n2(req())) + td_(I("ext", x, "avail", getX(x).avail, { t: "number", n: 1 })) + calc(() => n2(req() - avail())) + calc(() => n0(num(pt().rmprice) * (req() - avail()))) + td_(I("ext", x, "rem", getX(x).rem)) : '<td class="ro"></td>'.repeat(11)) + actCell("proc", p.id, 1);
+    }, 19);
+    $("#rm").innerHTML = mtop("RM Plan", { month: 1, add: "Add part", note: "Raw material needed = balance to start the 1st process × raw material per part. To be purchased = needed − available stock. Budget = unit price × quantity to purchase. The raw material specification, quantity and price are kept in the Part Master." }) + dl() +
+      table([34, 88, 80, 100, 72, 56, 186, 60, 66, 86, 100, 76, 50, 70, 86, 72, 84, 90, 100, 54], hdr(FIX5.concat(["Process #", "Process Name", "Stock in Nos", "Total Stock", "Balance to Start 1st Process in Nos", "Raw Material Name", "Raw Material Required per Part", "UOM", "RM Unit Price in INR", "RM Required to produce the balance quantity", "RM Available Stock", "RM to be Purchased", "RM Budget in INR", "Remarks"]), th_("Actions", "act")), body || '<tr><td colspan="20" class="mut">Add the schedule in the Sales Plan and the processes in the Process Master.</td></tr>', "capt");
+  }
+
+  /* ---------- Tools Plan ---------- */
+  function drawTool() {
+    const body = spineRows((b, p) => {
+      const t = M.tool.find((x) => x.id === p.id) || { id: p.id }, life = () => { const q = M.tool.find((x) => x.id === p.id) || {}; return num(q.edges) * num(q.life); }, need = () => (life() > 0 ? bal(b.s.id, p.id) / life() : 0), unit = () => num((M.tool.find((x) => x.id === p.id) || {}).cost);
+      return procCells(p) + calc(() => n0(num(getX("plan|" + p.id).stock))) + calc(() => n0(bal(b.s.id, p.id))) + td_(I("tool", p.id, "code", t.code)) + td_(I("tool", p.id, "name", t.name)) + td_(I("tool", p.id, "cost", t.cost, { t: "number", n: 1 })) + td_(I("tool", p.id, "edges", t.edges, { t: "number", n: 1 })) + td_(I("tool", p.id, "life", t.life, { t: "number", n: 1 })) +
+        calc(() => n0(life())) + calc(() => (life() > 0 ? n2(need()) : "–")) + calc(() => (life() > 0 ? n0(unit() * need()) : "–")) + td_(I("tool", p.id, "rem", t.rem)) + actCell("proc", p.id, 1);
+    }, 18);
+    $("#tool").innerHTML = mtop("Tools Plan", { month: 1, add: "Add part", note: "Total tool life = cutting edges × life per edge. Tools required = balance to produce ÷ total tool life. Budget = unit cost × tools required. Tool details are kept against the process and stay for every month." }) + dl() +
+      table([34, 88, 80, 100, 72, 56, 186, 60, 76, 80, 120, 68, 66, 70, 76, 72, 84, 100, 54], hdr(FIX5.concat(["Process #", "Process Name", "Stock in Nos", "Balance to Produce in Nos", "Tool Code", "Tool Name", "Unit Cost in INR", "No. of Cutting Edges in Nos", "Tool Life per Edge in Nos", "Total Tool Life in Nos", "Tools Required in Nos", "Budget required in INR", "Remarks"]), th_("Actions", "act")), body || '<tr><td colspan="19" class="mut">Add the schedule in the Sales Plan and the processes in the Process Master.</td></tr>', "capt");
+  }
+
+  /* ---------- Change log ---------- */
+  async function drawLog() {
+    const r = await call("kmr_ppc_log", {}), nm_ = (d) => (d && (d.part || d.pname || d.id)) || "";
+    const what = (x) => { const o = (x.detail || {}).old, n = (x.detail || {}).new; if (x.action === "edit") return Object.keys(Object.assign({}, o, n)).filter((k) => k !== "id" && String((o || {})[k] == null ? "" : o[k]) !== String((n || {})[k] == null ? "" : n[k])).map((k) => k + ": " + ((o || {})[k] == null ? "" : o[k]) + " → " + ((n || {})[k] == null ? "" : n[k])).join("; "); return Object.entries(x.action === "add" ? n || {} : o || {}).filter(([k, v]) => k !== "id" && v !== "" && v != null).map(([k, v]) => k + ": " + v).join("; "); };
+    const body = (r || []).map((x, i) => "<tr>" + td_(i + 1, "sl") + ro(new Date(x.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })) + ro(x.by) + ro(KIND[x.kind] || x.kind) + ro(x.month) + td_(chip(x.action === "add" ? "Added" : x.action === "edit" ? "Edited" : "Deleted", x.action === "add" ? "g" : x.action === "edit" ? "a" : "r")) + ro(nm_((x.detail || {}).new || (x.detail || {}).old)) + ro(what(x), "l") + "</tr>").join("");
+    $("#log").innerHTML = mtop("Change log", { note: "Every add, edit and delete in these screens, with date, time and user. It cannot be changed or deleted." }) +
+      table([40, 130, 170, 130, 70, 80, 130, 520], hdr(["Sl no", "Date and time", "User", "Screen", "Month", "Action", "Record", "What changed"]), body || '<tr><td colspan="8" class="mut">Nothing changed yet.</td></tr>');
+  }
+
+  /* ---------- Excel and PDF of the table on the screen (values typed in the cells are taken as they stand) ---------- */
+  function grab() {
+    const t = $("#" + S.go).querySelector("table");
+    const txt = (c) => { const k = c.cloneNode(true); k.querySelectorAll("br").forEach((b) => b.replaceWith(" ")); return k.textContent.replace(/\s+/g, " ").trim(); };
+    const val = (c) => { const i = c.querySelector("input,select"); return i ? i.value : txt(c); };
+    const build = (trs, fn) => {   // rows and columns laid out as on the screen, a joined cell leaves blanks under or beside it
+      const out = [], occ = {};
+      trs.forEach((tr, ri) => { const row = (out[ri] = out[ri] || []); let ci = 0; [...tr.cells].forEach((c) => { while (occ[ri + "," + ci]) ci++; const rs = c.rowSpan || 1, cs = c.colSpan || 1; for (let a = 0; a < rs; a++) for (let b = 0; b < cs; b++) if (a || b) occ[(ri + a) + "," + (ci + b)] = 1; row[ci] = { v: fn(c), act: c.classList.contains("act"), rs }; ci += cs; }); });
+      return out;
+    };
+    const H = build([...t.tHead.rows], txt), B = build([...t.tBodies[0].rows].filter((r) => r.style.display !== "none" && r.cells.length > 1), val);
+    const len = Math.max(...H.concat(B).map((r) => r.length)), cut = new Set();
+    (H[0] || []).forEach((c, i) => { if (c && c.act) cut.add(i); });
+    const flat = (m) => m.map((r) => Array.from({ length: len }, (_, i) => (r[i] && r[i].v) || "").filter((_, i) => !cut.has(i)));
+    let fixedN = 0; while (H.length > 1 && H[0][fixedN] && H[0][fixedN].rs > 1) fixedN++;
+    const cols = [...t.querySelectorAll("colgroup col")].map((c) => parseFloat(c.style.width) || 40), widths = cols.length ? cols.filter((_, i) => !cut.has(i)) : new Array(len - cut.size).fill(40);
+    return { t, head: flat(H), rows: flat(B), fixedN, widths };
+  }
+  const scrTitle = () => ($("#" + S.go + " .pbar b") || {}).textContent || { lm: "Loading by machine", lp: "Loading by part" }[S.go] || "PPC";
+  async function exportXl() {
+    const { head, rows, fixedN } = grab(), name = scrTitle(), day = new Date(Date.now() + 19800000).toISOString().slice(0, 10), co = ($("#co") || {}).textContent || "";
+    const toN = (v) => (/^-?[\d,]+(\.\d+)?%?$/.test(String(v).trim()) && String(v).trim() !== "" && !/^0\d/.test(String(v).trim()) ? (String(v).endsWith("%") ? parseFloat(String(v).replace(/,/g, "")) / 100 : parseFloat(String(v).replace(/,/g, ""))) : v);
+    try {
+      if (!window.ExcelJS) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(name.slice(0, 30), { views: [{ state: "frozen", ySplit: 2 + head.length, xSplit: 1 }], pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
+      const w = head[0].length;
+      ws.mergeCells(1, 1, 1, Math.max(2, w)); ws.getCell(1, 1).value = (co ? co + " — " : "") + name + (MONTHLY_SCREEN[S.go] ? " — " + mlong(S.month) : ""); ws.getCell(1, 1).font = { bold: true, size: 14 };
+      ws.mergeCells(2, 1, 2, Math.max(2, w)); ws.getCell(2, 1).value = "Date: " + day + " · Rows: " + rows.length; ws.getCell(2, 1).font = { color: { argb: "FF64748B" } };
+      head.forEach((h) => { const r = ws.addRow(h); r.eachCell((c) => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF174B80" } }; c.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; c.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } }; }); });
+      if (head.length > 1) for (let c = 1; c <= fixedN; c++) { try { ws.mergeCells(3, c, 4, c); } catch (e) { /* ignore */ } }
+      rows.forEach((r) => { const x = ws.addRow(r.map(toN)); x.eachCell((c, ci) => { if (String(r[ci - 1]).endsWith("%") && typeof c.value === "number") c.numFmt = "0%"; c.border = { top: { style: "thin", color: { argb: "FFBBBBBB" } }, left: { style: "thin", color: { argb: "FFBBBBBB" } }, bottom: { style: "thin", color: { argb: "FFBBBBBB" } }, right: { style: "thin", color: { argb: "FFBBBBBB" } } }; c.alignment = { vertical: "middle", wrapText: true }; }); });
+      head[0].forEach((h, i) => { const mx = Math.max(...rows.slice(0, 200).map((r) => String(r[i] == null ? "" : r[i]).length), 0); ws.getColumn(i + 1).width = Math.min(34, Math.max(i === 0 ? 6 : 9, Math.min(h.length, 14) + 2, mx + 2)); });
+      const buf = await wb.xlsx.writeBuffer(), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })); a.download = "PPC_" + name.replace(/[^\w]+/g, "_") + "_" + S.month + ".xlsx"; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    } catch (e) {
+      const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"', a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["﻿" + head.concat(rows).map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "PPC_" + name.replace(/[^\w]+/g, "_") + "_" + S.month + ".csv"; document.body.append(a); a.click(); setTimeout(() => a.remove(), 500);
+    }
+  }
+  function exportPdf() {
+    const { head, rows, widths } = grab(), name = scrTitle(), wide = head[0].length > 20, no = SCREEN_NO[S.go] || 1;
+    if (window.KMRReport) KMRReport.set({ title: "PPC - " + name + (MONTHLY_SCREEN[S.go] ? " - " + mlong(S.month) : ""), doc: "", format: "KMR/PPC/F-" + no, rev: "01", date: "2026-12-13", land: true });
+    let h = $("#ppp"); if (!h) { h = document.createElement("div"); h.id = "ppp"; document.body.append(h); }
+    const e = (x) => esc(x == null ? "" : x);
+    h.className = wide ? "wide" : "";
+    const sum = widths.reduce((x, y) => x + y, 0) || 1;
+    h.innerHTML = '<table class="ppt" data-nosno><colgroup>' + widths.map((w) => '<col style="width:' + (100 * w / sum).toFixed(3) + '%">').join("") + "</colgroup><thead>" + head.map((r) => "<tr>" + r.map((c) => "<th>" + e(c) + "</th>").join("") + "</tr>").join("") + "</thead><tbody>" + rows.map((r) => "<tr>" + r.map((c) => "<td>" + e(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
+    document.body.classList.add("pp-pr");
+    const done = () => { document.body.classList.remove("pp-pr"); window.removeEventListener("afterprint", done); }; window.addEventListener("afterprint", done); setTimeout(() => window.print(), 60);
+  }
+  const MONTHLY_SCREEN = { sales: 1, salest: 1, plan: 1, plant: 1, cap: 1, rm: 1, tool: 1, lm: 1, lp: 1 };
+  const SCREEN_NO = { part: 1, proc: 2, sales: 3, salest: 4, plan: 5, plant: 6, cap: 7, rm: 8, tool: 9, lm: 10, lp: 11, log: 12 };
+  function fixSticky() { const R = $("#" + S.go); R.querySelectorAll("table.pt").forEach((t) => { const r2 = t.tHead.rows[1]; if (r2) { const dy = t.tHead.rows[0].querySelector("th.dy"), h = dy ? dy.offsetHeight : 24; [...r2.cells].forEach((c) => (c.style.top = h + "px")); } }); }
+
+  /* ---------- loading screens read the same masters ---------- */
+  function adapt() {
+    const c = cfg(), { y, m, dim } = monthDays(), cand = {}, hist = [], iso = (n) => S.month + "-" + String(n).padStart(2, "0");
+    M.proc.forEach((p) => { const k = String(p.pname || "").toUpperCase().trim(); if (p.mc && p.mc !== "-") (cand[k] = cand[k] || []).includes(p.mc) || (cand[k] = cand[k] || []).push(p.mc); });
+    const parts = spine().filter((b) => b.s.part).map((b) => {
+      const a = M.sact.find((x) => x.id === b.s.id), desp = dsum(a), sched = num(b.s.qty);
+      return { part: b.s.part, name: nameOf(b.s.part), sched, desp, fg: 0, first: b.bal[0] || 0, balance: Math.max(0, sched - desp), buyers: b.s.cust, no_route: !b.pr.length,
+        stages: b.pr.map((p, i) => { const pa = M.pact.find((x) => x.id === p.id); for (let n = 1; n <= dim; n++) if (num((pa || {})["d" + n])) hist.push({ part: b.s.part, proc: String(p.pname || "").toUpperCase().trim(), day: iso(n), qty: num(pa["d" + n]) }); return { seq: i + 1, name: p.pname, op_no: p.opno, type: isSup(p) ? "supplier" : "in", ct: num(p.ct), machine: p.mc && p.mc !== "-" ? p.mc : "", to_make: Math.max(0, b.bal[i]), made: dsum(pa), book: 0 }; }) };
+    });
+    return { month: S.month, oee: num(c.eff) / 100, std: { hoursPerDay: num(c.hrs) * num(c.shifts), oee: num(c.eff), supplierDays: 2 }, holidays: [], cand, hist, parts, avail_hours: availDays() * num(c.hrs) * num(c.shifts) * num(c.eff) / 100, materials: [], tools: [], gaps: [], today: td() };
+  }
 
   /* ---- working days and machine calendar ---- */
   function days() {
@@ -155,66 +388,6 @@
     const work = (n) => dow(n) !== 0 && !hol.has(iso(n));
     return { dim, iso, dow, work, today, start: Math.max(1, today) > dim ? 1 : Math.max(1, today), y, mo };
   }
-  /* ---------- Capacity plan: machine hours needed ---------- */
-  function drawLoad() {
-    const W = S.w, mx = Math.max(1, ...W.proc.map((o) => o.need));
-    const rows = W.proc.map((o, i) => "<tr><td>" + (i + 1) + "</td><td><b>" + esc(o.proc) + '</b></td><td class="num">' + n0(o.pcs) + '</td><td class="num">' + n1(o.hours) + '</td><td class="num"><b>' + n1(o.need) + '</b></td><td><div class="pb"><i class="' + (o.need > 8 ? "r" : o.need > 4 ? "a" : "") + '" style="width:' + Math.min(100, 100 * o.need / mx) + '%"></i></div></td><td class="num">' + o.parts + "</td><td>" + (o.noct ? chip(o.noct + " without cycle time", "a") : "") + "</td></tr>").join("");
-    $("#load").innerHTML = bar() +
-      '<p class="note">Each machine can give <b>' + n1(W.avail) + " hours</b> this month (hours per day × working days × overall equipment effectiveness, from the plant standards). <b>Machines needed</b> = hours needed ÷ hours one machine gives. Compare it with the machines you have in the Machine loading plan.</p>" +
-      '<div class="tiles">' + tile("Total machine hours", n0(W.hrs), "#f97316") + tile("Processes with work", W.proc.length, "#2563eb") + tile("Overall equipment effectiveness", Math.round((+S.d.oee || 0) * 100) + "%", "#7c3aed", "used for hours available") + "</div>" +
-      T('<table><thead><tr><th>Sl no</th><th>Process</th><th class="num">Pieces to make</th><th class="num">Hours needed</th><th class="num">Machines needed</th><th>Load</th><th class="num">Parts</th><th>Check</th></tr></thead><tbody>' + (rows || '<tr><td colspan="8" class="mut">Nothing to make this month.</td></tr>') + "</tbody></table>") +
-      '<p class="note">To balance machines day by day, see Loading by machine, or open <a href="' + QP.appHref("mlp") + '">Machine loading plan</a>.</p>';
-    bindBar("PPC capacity plan", 6);
-  }
-
-  /* ---------- Raw material plan ---------- */
-  function drawRM() {
-    const W = S.w;
-    const mr = W.mats.slice().sort((a, b) => (+b.to_buy || 0) - (+a.to_buy || 0)).map((m, i) => "<tr><td>" + (i + 1) + "</td><td><b>" + esc(m.code) + "</b><br><small class='mut'>" + esc(m.supplier || "No supplier") + '</small></td><td>' + esc(m.used_by || "") + '</td><td class="num">' + n0(m.need) + '</td><td class="num">' + n0(m.on_hand) + '</td><td class="num">' + n0(m.on_order) + '</td><td class="num"><b>' + n0(m.to_buy) + '</b></td><td class="num">' + n0(m.order_qty) + '</td><td class="num">' + (m.rate ? "₹ " + n1(m.rate) : chip("No rate", "a")) + '</td><td class="num">' + inr(m.value) + "</td><td>" + (m.lead_days ? m.lead_days + " days" : "–") + "</td></tr>").join("");
-    $("#rm").innerHTML = bar() + '<p class="note">Need = pieces to make × material per piece, less stock and open orders. Materials and rates come from the Operations Master; orders are placed in the Raw Material app.</p>' +
-      T('<table><thead><tr><th>Sl no</th><th>Material and supplier</th><th>Used for</th><th class="num">Need</th><th class="num">In stock</th><th class="num">On order</th><th class="num">To buy</th><th class="num">Order quantity</th><th class="num">Rate</th><th class="num">Value</th><th>Lead time</th></tr></thead><tbody>' + (mr || '<tr><td colspan="11" class="mut">No raw material need this month.</td></tr>') + "</tbody></table>");
-    bindBar("PPC raw material plan", 9);
-  }
-
-  /* ---------- Tools plan ---------- */
-  function drawTool() {
-    const d = S.d, tools = d.tools || [], gaps = d.gaps || [];
-    const tr = tools.map((t, i) => "<tr><td>" + (i + 1) + "</td><td><b>" + esc(t.tool || "") + "</b><br><small class='mut'>" + esc(t.name || "") + '</small></td><td class="num">' + (t.life > 0 ? n0(t.life) : chip("Life missing", "r")) + '</td><td class="num">' + n0(t.pcs) + '</td><td class="num">' + (t.need == null ? "–" : n0(t.need)) + '</td><td class="num">' + n0(t.on_hand) + '</td><td class="num"><b>' + (t.to_buy == null ? "–" : n0(t.to_buy)) + '</b></td><td class="num">' + (t.cost == null ? "–" : inr(t.cost)) + "</td><td>" + esc(t.used_for || "") + "</td></tr>").join("");
-    $("#tool").innerHTML = bar() + '<p class="note">Tools needed = pieces to make ÷ (cutting edges × pieces per edge). Only tools linked to the Tool master are counted.</p>' +
-      T('<table><thead><tr><th>Sl no</th><th>Tool</th><th class="num">Life (pieces)</th><th class="num">Pieces to make</th><th class="num">Tools needed</th><th class="num">In stock</th><th class="num">To buy</th><th class="num">Cost</th><th>Used for</th></tr></thead><tbody>' + (tr || '<tr><td colspan="9" class="mut">No tool is linked to the Tool master yet, so no tool need can be worked out. ' + (gaps.length ? gaps.length + " tool(s) are waiting to be linked." : "") + "</td></tr>") + "</tbody></table>");
-    bindBar("PPC tools plan", 10);
-  }
-
-  /* ---------- Sales tracker: despatch against schedule ---------- */
-  function drawST() {
-    const W = S.w, e = W.elapsed, P = W.parts.filter((p) => +p.sched > 0);
-    const rows = P.map((p, i) => {
-      const plan = p.sched * e, gap = p.desp - plan, pct = p.sched ? 100 * p.desp / p.sched : 0;
-      const c = p.desp >= p.sched ? "g" : gap >= -0.05 * p.sched ? "g" : gap >= -0.15 * p.sched ? "a" : "r";
-      return "<tr><td>" + (i + 1) + "</td><td>" + nm(p) + '</td><td class="num">' + n0(p.sched) + '</td><td class="num">' + n0(plan) + '</td><td class="num">' + n0(p.desp) + '</td><td class="num ' + (gap < 0 ? "over" : "ok2") + '">' + (gap < 0 ? "−" : "+") + n0(Math.abs(gap)) + '</td><td><div class="pb"><i class="' + (c === "g" ? "" : c) + '" style="width:' + Math.min(100, pct) + '%"></i></div></td><td>' + chip(c === "g" ? "Green" : c === "a" ? "Amber" : "Red", c) + "</td></tr>";
-    }).join("");
-    const red = P.filter((p) => p.desp - p.sched * e < -0.15 * p.sched && p.desp < p.sched).length;
-    $("#st").innerHTML = bar() + '<p class="note">Plan to date = schedule × share of the month gone (' + Math.round(e * 100) + '%). Despatch comes from Sales Flow, so nothing is typed twice. <b>Green</b>: on or ahead. <b>Amber</b>: up to 15% behind. <b>Red</b>: more than 15% behind. Raise an action for each red in <a href="' + QP.appHref("tsk") + '">ActionTrack</a>.</p>' +
-      '<div class="tiles">' + tile("Parts tracked", P.length, "#2563eb") + tile("Red parts", red, red ? "#dc2626" : "#16a34a", "more than 15% behind") + tile("Despatched of schedule", W.tot("sched") ? Math.round(100 * W.tot("desp") / W.tot("sched")) + "%" : "–", "#7c3aed") + "</div>" +
-      T('<table><thead><tr><th>Sl no</th><th>Part</th><th class="num">Schedule</th><th class="num">Plan to date</th><th class="num">Despatched</th><th class="num">Gap</th><th>Progress</th><th>Status</th></tr></thead><tbody>' + (rows || '<tr><td colspan="8" class="mut">No schedule this month.</td></tr>') + "</tbody></table>");
-    bindBar("PPC sales tracker", 11);
-  }
-
-  /* ---------- Production tracker: made against to make, every process ---------- */
-  function drawPT() {
-    const e = S.w.elapsed, rows = []; let red = 0;
-    S.w.parts.forEach((p) => p.stages.forEach((s) => {
-      const mk = +s.to_make || 0; if (mk <= 0) return;
-      const mad = +s.made || 0, plan = mk * e, gap = mad - plan, pct = 100 * mad / mk, c = mad >= mk || gap >= -0.05 * mk ? "g" : gap >= -0.15 * mk ? "a" : "r"; if (c === "r") red++;
-      rows.push("<tr><td>" + (rows.length + 1) + "</td><td>" + nm(p) + "</td><td>" + esc(s.op_no ? s.op_no + " · " : "") + esc(s.name) + '</td><td class="num">' + n0(mk) + '</td><td class="num">' + n0(plan) + '</td><td class="num">' + n0(mad) + '</td><td class="num ' + (gap < 0 ? "over" : "ok2") + '">' + (gap < 0 ? "−" : "+") + n0(Math.abs(gap)) + '</td><td><div class="pb"><i class="' + (c === "g" ? "" : c) + '" style="width:' + Math.min(100, pct) + '%"></i></div></td><td>' + chip(c === "g" ? "Green" : c === "a" ? "Amber" : "Red", c) + "</td></tr>");
-    }));
-    $("#pt").innerHTML = bar() + '<p class="note">Made so far comes from production entries in Material movement. Plan to date = pieces to make × share of the month gone (' + Math.round(e * 100) + '%). Same colours as the Sales tracker.</p>' +
-      '<div class="tiles">' + tile("Processes tracked", rows.length, "#2563eb") + tile("Red processes", red, red ? "#dc2626" : "#16a34a", "more than 15% behind") + "</div>" +
-      T('<table><thead><tr><th>Sl no</th><th>Part</th><th>Process</th><th class="num">To make</th><th class="num">Plan to date</th><th class="num">Made so far</th><th class="num">Gap</th><th>Progress</th><th>Status</th></tr></thead><tbody>' + (rows.join("") || '<tr><td colspan="9" class="mut">Nothing to track this month.</td></tr>') + "</tbody></table>");
-    bindBar("PPC production tracker", 12);
-  }
-
-
   /* ---------- Machine loading: by machine and by part (daily quantity from cycle time, process after process) ---------- */
   function buildLoad() {
     const d = S.d, W = S.w, D = days(), std = d.std || {}, hpd = +std.hoursPerDay || 21, eff = (+std.oee || (+d.oee || 0.85) * 100) / 100, cand = d.cand || {}, lag = +std.supplierDays || 2;
@@ -259,7 +432,7 @@
     return { D, dayH, hpd, eff, jobs, parts, mach, avail: wd * dayH };
   }
   function ldCols(D, who) {
-    const w = who === "m" ? [34, 190, 76, 58, 60, 54, 112, 48] : [34, 170, 84, 76, 58, 60, 54, 112, 48];
+    const w = who === "m" ? [34, 190, 88, 66, 64, 58, 112, 48] : [34, 170, 84, 88, 66, 64, 58, 112, 48];
     return "<colgroup>" + w.map((x) => '<col style="width:' + x + 'px">').join("") + new Array(D.dim - D.from + 2).join('<col style="width:34px">') + "</colgroup>";
   }
   function ldHead(D) {
@@ -301,6 +474,28 @@
       T('<table style="min-width:0;table-layout:fixed">' + ldCols(D, "p") + '<thead><tr><th>Sl no</th><th>Process</th><th>Machine</th><th class="num">Quantity</th><th class="num">Cycle time (s)</th><th class="num">Start</th><th class="num">End</th><th>Status</th><th></th>' + ldHead(D) + "</tr></thead><tbody>" + (body || '<tr><td colspan="' + (10 + D.dim) + '" class="mut">No part with a route has work this month.</td></tr>') + "</tbody></table>");
     bindBar("PPC machine loading by part", 8);
   }
+
+  const SEC = ["std", "part", "proc", "sales", "salest", "plan", "plant", "cap", "rm", "tool", "lm", "lp", "log"];
+  const DRAW = () => ({ part: drawPart, proc: drawProc, sales: drawSales, salest: drawSalesT, plan: drawPlan, plant: drawPlanT, cap: drawCap, rm: drawRM, tool: drawTool });
+  function draw() { CX.length = 0; DRAW()[S.go](); const R = $("#" + S.go); live(R); fixSticky(); }
+  async function route(fresh) {
+    const go = hashGo(); S.go = SEC.includes(go) ? go : "std";
+    if (!S.month) S.month = td().slice(0, 7);
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.t === S.go));
+    SEC.forEach((s) => $("#" + s).classList.toggle("hide", s !== S.go));
+    window.scrollTo(0, 0);
+    if (S.go === "std") { KMRStd.draw($("#std"), "ppc"); return; }
+    try {
+      if (fresh || S.loaded !== S.month) await loadAll();
+      if (S.go === "lm" || S.go === "lp") { S.d = adapt(); S.w = work(S.d); (S.go === "lm" ? drawLM : drawLP)(); return; }
+      if (S.go === "log") { CX.length = 0; await drawLog(); live($("#log")); fixSticky(); return; }
+      draw();
+    } catch (e) { say(e.message); }
+  }
+  document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#go="]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); history.replaceState(null, "", location.pathname + location.search + a.getAttribute("href")); route(); });
+  window.addEventListener("hashchange", () => route());
+  window.addEventListener("resize", () => { try { fixSticky(); } catch (e) { /* ignore */ } });
+  window.addEventListener("pagehide", () => { if (dirty.size) flush(); });
 
   window.PPC = { work, nk: (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "") };
   (async () => { try { await QP.init("ppc", "kmr_ppc_context"); if (!QP.ctx) return; await route(); } catch (e) { say(e.message); } })();
