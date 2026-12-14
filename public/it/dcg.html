@@ -81,7 +81,7 @@ const instOf=(id)=>(S.d.instruments||[]).find(i=>i.id===id);
 const partyOpts=()=>`<datalist id="parties">${parties().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>`;
 const num=(v)=>v===''||v==null?0:Number(v);
 
-async function load(){S.d=await call('kmr_dcg_load',{p_months:S.months||3});if(!S.items&&!S.itemsBusy){S.itemsBusy=true;call('kmr_dcg_items',{}).then(r=>{S.items=r}).catch(()=>{S.items={items:[],parties:[]}}).finally(()=>{S.itemsBusy=false})}}
+async function load(){S.d=await call('kmr_dcg_load',{p_months:S.months||3});if(!S.co)S.co=await call('kmr_dcg_company',{}).catch(()=>({}));if(!S.items&&!S.itemsBusy){S.itemsBusy=true;call('kmr_dcg_items',{}).then(r=>{S.items=r}).catch(()=>{S.items={items:[],parties:[]}}).finally(()=>{S.itemsBusy=false})}}
 async function route(){
   const go=hashGo();
   if(go!==S.go){S.view=null;S.edit=null;S.grn=null;S.po=null;S.sch=null;S.sview=null;S.go=go}
@@ -111,7 +111,7 @@ const goTo=(t)=>{history.replaceState(null,'',location.pathname+location.search+
 function onType(e){
   const t=e.target,o=t.dataset.o&&S[t.dataset.o];if(!o)return;
   if(t.dataset.o==='sch'&&(t.dataset.q||t.dataset.d)){if(t.dataset.q)o.qty[t.dataset.q]=t.value;else o.due[t.dataset.d]=t.value;return}
-  if(t.dataset.l!==undefined)o.lines[+t.dataset.l][t.dataset.f]=t.value;
+  if(t.dataset.l!==undefined){const l=o.lines[+t.dataset.l];l[t.dataset.f]=t.value;if(t.dataset.o==='edit'&&(t.dataset.f==='qty'||t.dataset.f==='x_rate')&&l.x_rate!==''&&l.x_rate!=null){l.value=String(Math.round((+l.qty||0)*(+l.x_rate||0)*100)/100);const el=document.querySelector('[data-o="edit"][data-l="'+t.dataset.l+'"][data-f="value"]');if(el)el.value=l.value}}
   else if(t.dataset.h){o[t.dataset.h]=t.value;
     if(e.type==='change'&&t.dataset.h==='party_name'&&t.dataset.o==='edit'&&!o.party_addr){const p=S.d.dcs.find(x=>x.party_name===t.value&&x.party_addr),q=opsP().find(x=>x.name===t.value);if(p){o.party_addr=p.party_addr||'';o.party_gstin=p.party_gstin||'';editDc()}else if(q){o.party_addr=q.addr||'';o.party_gstin=q.gstin||'';editDc()}}
     if(e.type==='change'&&t.dataset.h==='supplier_name'&&t.dataset.o==='po'&&!o.supplier_addr){const q=opsP().find(x=>x.name===t.value);if(q){o.supplier_addr=q.addr||'';if(!o.supplier_gstin)o.supplier_gstin=q.gstin||'';editPo()}}}
@@ -145,7 +145,9 @@ const itemOpts=(k)=>itemList(k).map(i=>`<option value="${esc(i.code)} — ${esc(
 const itemBox=(o)=>{const k=S.ik||'gauges',n=((S.items||{}).items||[]).length;return `<div class="box noprint"><h3>Items from Operations Master</h3><div class="row"><select id="ibt" style="max-width:170px">${Object.entries(KIND).map(([v,l])=>`<option value="${v}" ${v===k?'selected':''}>${l}</option>`).join('')}</select><input id="ibi" list="ibl" placeholder="Type a code or name to search…" style="max-width:380px"><datalist id="ibl">${itemOpts(k)}</datalist><button class="btn o sm" data-a="${o}-addi">Add item</button></div><p class="note">${n?'Gauges, tools, parts, raw materials and consumables are taken from the Operations Master. For anything else use “+ Add item” and type it.':'The Operations Master has no items yet — type the items in the lines below.'}</p></div>`};
 const pickItem=()=>{const v=($('#ibi')||{}).value||'',k=($('#ibt')||{}).value||'gauges',c=v.split(' — ')[0].trim(),it=itemList(k).find(i=>i.code===c||(i.code+' — '+i.name)===v);return it?{item_code:it.code,description:it.name+(it.info?' ('+it.info+')':''),uom:it.uom||'Nos',hsn:it.hsn||''}:null};
 document.addEventListener('change',(e)=>{if(e.target.id==='ibt'){S.ik=e.target.value;const dl=$('#ibl');if(dl)dl.innerHTML=itemOpts(S.ik);const i=$('#ibi');if(i)i.value=''}});
-const blankLine=()=>({instrument_id:'',item_code:'',description:'',hsn:'',uom:'Nos',qty:'1',value:'',remarks:''});
+const xin=(o,ex)=>{Object.entries(ex||{}).forEach(([k,v])=>{o['x_'+k]=v})};
+const xout=(o)=>{const r={};Object.keys(o).filter(k=>k.startsWith('x_')&&typeof o[k]!=='object').forEach(k=>{r[k.slice(2)]=o[k]==null?'':o[k]});return r};
+const blankLine=()=>({instrument_id:'',item_code:'',description:'',hsn:'',uom:'Nos',qty:'1',value:'',remarks:'',x_net_wt:'',x_rate:'',x_packages:''});
 function editDc(){
   const e=S.edit,hc=QP.ctx.has_calib,pur=e.kind==='returnable'?PUR_R:PUR_N;
   if(!pur.includes(e.purpose))e.purpose=pur[0];
@@ -156,7 +158,7 @@ function editDc(){
   const lines=e.lines.map((l,i)=>{const g=l.instrument_id?instOf(l.instrument_id):null;return `<tr><td>${i+1}</td><td>${g?`<span class="cp cb">${esc(g.tag)}</span>`:''}</td>
    <td><input data-o="edit" data-l="${i}" data-f="item_code" value="${esc(l.item_code)}"></td><td class="w"><input data-o="edit" data-l="${i}" data-f="description" value="${esc(l.description)}"></td>
    <td><input data-o="edit" data-l="${i}" data-f="hsn" value="${esc(l.hsn)}" style="min-width:80px"></td><td><input data-o="edit" data-l="${i}" data-f="uom" value="${esc(l.uom)}" style="min-width:60px"></td>
-   <td><input data-o="edit" data-l="${i}" data-f="qty" type="number" step="any" inputmode="decimal" value="${esc(l.qty)}"></td><td><input data-o="edit" data-l="${i}" data-f="value" type="number" step="any" inputmode="decimal" value="${esc(l.value)}"></td>
+   <td><input data-o="edit" data-l="${i}" data-f="qty" type="number" step="any" inputmode="decimal" value="${esc(l.qty)}"></td><td><input data-o="edit" data-l="${i}" data-f="x_net_wt" type="number" step="any" inputmode="decimal" value="${esc(l.x_net_wt)}"></td><td><input data-o="edit" data-l="${i}" data-f="x_rate" type="number" step="any" inputmode="decimal" value="${esc(l.x_rate)}"></td><td><input data-o="edit" data-l="${i}" data-f="value" type="number" step="any" inputmode="decimal" value="${esc(l.value)}"></td><td><input data-o="edit" data-l="${i}" data-f="x_packages" value="${esc(l.x_packages)}" placeholder="(12) Plastic tray" style="min-width:130px"></td>
    <td><button class="btn o sm" data-a="dc-rm" data-i="${i}" title="Remove">✕</button></td></tr>`}).join('');
   $('#dc').innerHTML=`${partyOpts()}<h3 style="margin:0 0 6px">${e.id?'Edit draft challan':'New delivery challan'}</h3>
   <div class="seg noprint"><label class="${e.kind==='returnable'?'on':''}"><input type="radio" name="dk" value="returnable" ${e.kind==='returnable'?'checked':''} data-a="dc-kind"> Returnable (will come back)</label><label class="${e.kind==='non_returnable'?'on':''}"><input type="radio" name="dk" value="non_returnable" ${e.kind==='non_returnable'?'checked':''} data-a="dc-kind"> Non-returnable</label></div>
@@ -169,60 +171,115 @@ function editDc(){
    <div><label>Mode</label><select data-o="edit" data-h="mode">${['','By hand','Own vehicle','Transporter','Courier'].map(m=>`<option ${m===e.mode?'selected':''}>${m}</option>`).join('')}</select></div>
    ${e.kind==='returnable'?fld('edit','expected_return','Expected return date','date'):''}
    <div><label>Against PO (optional)</label><select data-o="edit" data-h="po_id"><option value="">—</option>${S.d.pos.filter(p=>p.status!=='cancelled').map(p=>`<option value="${p.id}" ${p.id===e.po_id?'selected':''}>${esc(p.po_no)} — ${esc(p.supplier_name)}</option>`).join('')}</select></div>
-   <div style="grid-column:span 2"><label>Remarks</label><input data-o="edit" data-h="remarks" value="${esc(e.remarks)}"></div></div>
+   <div style="grid-column:span 2"><label>Remarks</label><input data-o="edit" data-h="remarks" value="${esc(e.remarks)}"></div>
+   ${fld('edit','x_nature','Nature of processing / manufacturing to be carried out')}${fld('edit','x_po_ref','PO no. (if not chosen above)')}${fld('edit','x_po_date','PO date','date')}${fld('edit','x_ewb_no','E-way bill no. (fill after the portal makes it)')}${fld('edit','x_ewb_dt','E-way bill date and time')}${fld('edit','x_ewb_valid','E-way bill valid until')}</div>
   ${gauge}
   ${itemBox('dc')}
-  <div class="sc"><table class="lt" data-nofilter><thead><tr><th>S.No</th><th>Gauge</th><th>Item code</th><th>Description</th><th>HSN</th><th>Unit</th><th class="n">Qty</th><th class="n">Value ₹</th><th></th></tr></thead><tbody>${lines||'<tr><td colspan="9" class="mut">No items yet — add a gauge above or add an item.</td></tr>'}</tbody></table></div>
+  <div class="sc"><table class="lt" data-nofilter><thead><tr><th>S.No</th><th>Gauge</th><th>Item code</th><th>Description</th><th>HSN</th><th>Unit</th><th class="n">Qty</th><th class="n">Net wt (kg)</th><th class="n">Rate ₹</th><th class="n">Taxable value ₹</th><th>No. and kind of packages</th><th></th></tr></thead><tbody>${lines||'<tr><td colspan="12" class="mut">No items yet — add a gauge above or add an item.</td></tr>'}</tbody></table></div>
   <div class="row noprint"><button class="btn o sm" data-a="dc-addl">+ Add item</button><span class="grow"></span><button class="btn o" data-a="dc-close">Close</button><button class="btn o" data-a="dc-save">Save draft</button><button class="btn" data-a="dc-saveissue">Save &amp; issue</button></div>`;
 }
-const dcPayload=()=>{const e=S.edit;return {id:e.id||null,dc_date:e.dc_date,kind:e.kind,purpose:e.purpose,party_name:e.party_name,party_addr:e.party_addr,party_gstin:e.party_gstin,vehicle_no:e.vehicle_no,mode:e.mode,expected_return:e.expected_return,po_id:e.po_id||null,remarks:e.remarks,
+const dcPayload=()=>{const e=S.edit;return {id:e.id||null,dc_date:e.dc_date,kind:e.kind,purpose:e.purpose,party_name:e.party_name,party_addr:e.party_addr,party_gstin:e.party_gstin,vehicle_no:e.vehicle_no,mode:e.mode,expected_return:e.expected_return,po_id:e.po_id||null,remarks:e.remarks,extra:xout(e),
   lines:e.lines.filter(l=>l.description.trim()||l.instrument_id).map(l=>({instrument_id:l.instrument_id||null,item_code:l.item_code,description:l.description,uom:l.uom,qty:l.qty,hsn:l.hsn,value:l.value,remarks:l.remarks}))}};
 async function saveDc(issue){
-  const id=await call('kmr_dcg_dc_save',{p:dcPayload()});
+  const pl=dcPayload(),id=await call('kmr_dcg_dc_save',{p:pl});
+  await call('kmr_dcg_dc_extra_save',{p_id:id,p_extra:pl.extra,p_lines:S.edit.lines.filter(l=>l.description.trim()||l.instrument_id).map(l=>({net_wt:l.x_net_wt||'',rate:l.x_rate||'',packages:l.x_packages||''}))});
   if(issue){
     const r=await call('kmr_dcg_dc_issue',{p_id:id});
     S.edit=null;await load();S.view={k:'dc',id};paint();
     say(`Challan ${r.dc_no} issued.`+(r.gauges?` ${r.gauges} gauge(s) now show as Out for calibration in Calibration Hub.`:''),true);
   }else{S.edit=null;await load();S.view=null;paint();say('Draft saved.',true)}
 }
+const WORDS=(n)=>{n=Math.round(Number(n||0));if(!n)return 'Zero';const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  const two=(x)=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?'-'+a[x%10]:'');const three=(x)=>(x>=100?a[Math.floor(x/100)]+' Hundred'+(x%100?' ':''):'')+(x%100?two(x%100):'');
+  let o=[];for(const [v,t] of [[1e7,'Crore'],[1e5,'Lakh'],[1e3,'Thousand']]){if(n>=v){o.push(three(Math.floor(n/v))+' '+t);n%=v}}if(n)o.push(three(n));return o.join(' ')};
+const dmy=(x)=>x?String(x).slice(0,10).split('-').reverse().join('-'):'';
+const co=()=>{const c=S.co||{},x=c.extra||{};return {name:c.legal_name||QP.ctx.company,addr:[c.addr1,c.addr2,c.loc].filter(Boolean).join(', ')+(c.pin?' - '+c.pin:''),phone:c.phone||'',email:c.email||'',gstin:c.gstin||'',pan:x.pan||((c.gstin||'').slice(2,12)),reg:x.reg_office||'',fdc:x.fmt_dc||'',fpo:x.fmt_po||'',fpoc:x.po_note||''}};
+const lineVal=(l)=>Number(l.value||0),lx=(l)=>l.extra||{};
+function dcPrintBox(d){const x=d.extra||{};const f=(k,l,t)=>`<div><label>${l}</label><input data-xd="${k}" type="${t||'text'}" value="${esc(x[k]||'')}"></div>`;
+  return `<div class="box noprint"><h3>Details printed on the challan and e-way bill</h3><p class="note">Fill these after the challan is issued; they print in the same format as the ERP challan. The e-way bill number comes from the e-way bill portal.</p>
+  <div class="dg">${f('nature','Nature of processing / manufacturing')}${f('po_ref','PO no. (if not chosen on the challan)')}${f('po_date','PO date','date')}${f('ewb_no','E-way bill no.')}${f('ewb_dt','E-way bill date and time')}${f('ewb_valid','E-way bill valid until')}${f('ewb_by','E-way bill generated by')}${f('transporter','Transporter name (Part B)')}</div>
+  <div class="sc"><table class="lt" data-nofilter><thead><tr><th>S.No</th><th>Description</th><th>Net wt (kg)</th><th>Rate ₹</th><th>No. and kind of packages</th></tr></thead><tbody>${d.lines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.description)}</td><td><input data-xl="${i}" data-k="net_wt" type="number" step="any" value="${esc(lx(l).net_wt||'')}"></td><td><input data-xl="${i}" data-k="rate" type="number" step="any" value="${esc(lx(l).rate||'')}"></td><td><input data-xl="${i}" data-k="packages" value="${esc(lx(l).packages||'')}"></td></tr>`).join('')}</tbody></table></div>
+  <div class="row"><button class="btn" data-a="dc-xsave">Save details</button><button class="btn o" data-a="dc-ewbview">${S.view.mode==='ewb'?'Show challan':'Show e-way bill print'}</button></div></div>`}
+function docEwbDc(d){const c=co(),x=d.extra||{},tv=d.lines.reduce((s,l)=>s+lineVal(l),0),po=d.po_id?poOf(d.po_id):null;
+  const hsn=d.lines.length?(d.lines[0].hsn||'')+(d.lines.length>1?' - '+esc(d.lines[0].description).slice(0,12)+'( +'+(d.lines.length-1)+' )':''):'';
+  return `<div class="docv pgb"><h2 style="text-align:left">e-Way Bill</h2>
+   <table><tr><td>E-Way Bill No:</td><td><b>${esc(x.ewb_no||'')}</b></td><td>E-Way Bill Date:</td><td>${esc(x.ewb_dt||'')}</td></tr>
+   <tr><td>Generated By:</td><td>${esc(c.gstin)} - ${esc(c.name)}</td><td>Valid Until:</td><td>${esc(x.ewb_valid||'')}</td></tr></table>
+   <h3 style="margin:8px 0 2px">Part - A</h3>
+   <table><tr><td>GSTIN of Supplier</td><td>${esc(c.gstin)}, ${esc(c.name)}</td></tr><tr><td>Place of Dispatch</td><td>${esc((S.co||{}).loc||'')}${(S.co||{}).pin?'-'+esc(S.co.pin):''}</td></tr>
+   <tr><td>GSTIN of Recipient</td><td>${esc(d.party_gstin||'')}, ${esc(d.party_name)}</td></tr><tr><td>Place of Delivery</td><td>${esc(d.party_addr||'')}</td></tr>
+   <tr><td>Document No.</td><td>${esc(d.dc_no||'')}</td></tr><tr><td>Document Date</td><td>${dmy(d.dc_date)}</td></tr><tr><td>Transaction Type</td><td>Regular</td></tr>
+   <tr><td>Value of Goods</td><td>${tv?tv.toLocaleString('en-IN',{maximumFractionDigits:2}):''}</td></tr><tr><td>HSN Code</td><td>${hsn}</td></tr><tr><td>Reason for Transportation</td><td>Outward - Supply (delivery challan${d.kind==='returnable'?', returnable':''})</td></tr></table>
+   <h3 style="margin:8px 0 2px">Part - B</h3>
+   <table><thead><tr><th>Mode</th><th>Vehicle / Trans Doc No &amp; Dt.</th><th>From</th><th>Entered Date</th><th>Entered By</th></tr></thead><tbody><tr><td>${esc(d.mode||'Road')}</td><td>${esc(d.vehicle_no||'')}</td><td>${esc((S.co||{}).loc||'')}</td><td>${esc(x.ewb_dt||'')}</td><td>${esc(c.gstin)}</td></tr></tbody></table>
+   <div style="font-size:11px">Note: this copy carries the numbers that the e-way bill portal gave. It is not a new e-way bill. Make the e-way bill on the portal.</div></div>`}
 function docDc(id){
   const d=dcOf(id);if(!d){S.view=null;return drawDc()}
-  const copy=S.view.copy||'all',co=QP.ctx.company;
+  const copy=S.view.copy||'all',c=co(),x=d.extra||{},po=d.po_id?poOf(d.po_id):null;
   const labels=copy==='all'?['Original for consignee','Duplicate for transporter','Triplicate for consignor']:[{o:'Original for consignee',d:'Duplicate for transporter',t:'Triplicate for consignor'}[copy]];
-  const tv=d.lines.reduce((s,l)=>s+num(l.value),0);
+  const tv=d.lines.reduce((s,l)=>s+lineVal(l),0);
+  const typ=(d.kind==='returnable'?'RETURNABLE':'NON-RETURNABLE')+(d.expected_return?' - '+dmy(d.expected_return):'');
   const one=(lab)=>`<div class="docv pgb">${d.status==='cancelled'?'<div class="wm">CANCELLED</div>':d.status==='draft'?'<div class="wm">DRAFT</div>':''}
-   <div class="cl">${esc(lab)}</div><h2>DELIVERY CHALLAN</h2><div class="sub">${d.kind==='returnable'?'RETURNABLE — goods sent for '+esc((PUR[d.purpose]||'').toLowerCase())+', to be returned':'NON-RETURNABLE — goods sent for '+esc((PUR[d.purpose]||'').toLowerCase())}. Not a sale.</div>
-   <div class="two"><div><b>Consignor</b><br>${esc(co)}</div><div><b>Challan no.:</b> ${esc(d.dc_no||'(not issued)')}<br><b>Date:</b> ${fmt(d.dc_date)}<br>${d.kind==='returnable'?`<b>Return by:</b> ${fmt(d.expected_return)}<br>`:''}${d.po_id&&poOf(d.po_id)?`<b>Against PO:</b> ${esc(poOf(d.po_id).po_no)}<br>`:''}<b>Vehicle / mode:</b> ${esc([d.vehicle_no,d.mode].filter(Boolean).join(' · ')||'—')}</div></div>
-   <div class="two"><div><b>Consignee</b><br>${esc(d.party_name)}<br>${esc(d.party_addr||'')}</div><div><b>GSTIN:</b> ${esc(d.party_gstin||'—')}<br><b>Place of supply:</b> as per consignee address</div></div>
-   <table><thead><tr><th>S.No</th><th>Item code</th><th>Description</th><th>HSN</th><th>Unit</th><th class="n">Qty</th><th class="n">Value ₹</th></tr></thead><tbody>${d.lines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.item_code||'')}</td><td>${esc(l.description)}${l.instrument_id&&instOf(l.instrument_id)?'':''}</td><td>${esc(l.hsn||'')}</td><td>${esc(l.uom)}</td><td class="n">${n3(l.qty)}</td><td class="n">${l.value!=null?Number(l.value).toLocaleString('en-IN',{maximumFractionDigits:2}):''}</td></tr>`).join('')}<tr><td colspan="6" class="n"><b>Total value</b></td><td class="n"><b>${tv?tv.toLocaleString('en-IN',{maximumFractionDigits:2}):''}</b></td></tr></tbody></table>
-   ${d.remarks?`<div><b>Remarks:</b> ${esc(d.remarks)}</div>`:''}
-   ${d.kind==='returnable'?'<div style="margin-top:4px">Please return the goods with your delivery note / calibration certificate quoting the challan number above.</div>':''}
-   <div class="sg"><div>Prepared by${d.issued_by?': '+esc(d.issued_by):''}</div><div>Authorised signatory</div><div>Receiver’s signature and stamp</div></div></div>`;
-  $('#dc').innerHTML=`<div class="row noprint"><button class="btn o" data-a="back">← All challans</button><span class="grow"></span><label class="mut">Copies</label><select id="cps" style="width:auto"><option value="all" ${copy==='all'?'selected':''}>All three copies</option><option value="o" ${copy==='o'?'selected':''}>Original</option><option value="d" ${copy==='d'?'selected':''}>Duplicate</option><option value="t" ${copy==='t'?'selected':''}>Triplicate</option></select><button class="btn" data-a="print">Print / save PDF</button></div>${labels.map(one).join('')}`;
-  rep('Delivery Challan',d.dc_no||'Draft','01');
+   <div class="cl">${esc(lab)}</div><h2>DELIVERY CHALLAN</h2>
+   <div style="text-align:center;font-size:11px"><b>${esc(c.name)}</b><br>${esc(c.reg||c.addr)}<br>${c.phone?'PHONE NO: '+esc(c.phone)+' · ':''}${c.email?'Email : '+esc(c.email):''}<br>GSTIN : ${esc(c.gstin)}${c.pan?' / PAN : '+esc(c.pan):''}</div>
+   <div class="two"><div><b>Details of Receiver :</b><br><b>${esc(d.party_name)}</b><br>${esc(d.party_addr||'')}<br>GSTIN : ${esc(d.party_gstin||'')}</div>
+   <div>D.C. No : <b>${esc(d.dc_no||'(not issued)')}</b><br>Dated : ${dmy(d.dc_date)}<br>Ref : PO No ${esc((po&&po.po_no)||x.po_ref||'')}<br>PO Date : ${dmy((po&&po.po_date)||x.po_date)}<br>E-way bill No. : ${esc(x.ewb_no||'')} &nbsp; Date : ${esc(x.ewb_dt||'')}<br>Vehicle No. : ${esc(d.vehicle_no||'')}<br>Mode of Dispatch : ${esc(d.mode||'By Road')}</div></div>
+   <div class="two"><div>DC Type : <b>${esc(typ)}</b></div><div>Nature of processing / manufacturing to be carried out : <b>${esc(x.nature||(PUR[d.purpose]||''))}</b></div></div>
+   <table><thead><tr><th>Sl. No.</th><th>Description</th><th>Part / Drg No.</th><th>HSN / SAC Code</th><th class="n">Quantity</th><th>Unit</th><th class="n">Net Wt. (in KGS)</th><th class="n">Rate</th><th>No. &amp; description of packages</th><th class="n">Taxable Value</th></tr></thead><tbody>${d.lines.map((l,i)=>{const e=lx(l);return `<tr><td>${i+1}</td><td>${esc(l.description)}</td><td>${esc(l.item_code||'')}</td><td>${esc(l.hsn||'')}</td><td class="n">${Number(l.qty).toLocaleString('en-IN',{minimumFractionDigits:2})}</td><td>${esc(l.uom)}</td><td class="n">${e.net_wt?Number(e.net_wt).toLocaleString('en-IN',{minimumFractionDigits:2}):''}</td><td class="n">${e.rate?Number(e.rate).toLocaleString('en-IN',{minimumFractionDigits:2}):''}</td><td>${esc(e.packages||'')}</td><td class="n">${l.value!=null?Number(l.value).toLocaleString('en-IN',{minimumFractionDigits:2}):''}</td></tr>`}).join('')}<tr><td colspan="9" class="n"><b>Total Value Rs.</b></td><td class="n"><b>${tv?tv.toLocaleString('en-IN',{minimumFractionDigits:2}):''}</b></td></tr></tbody></table>
+   <div>Amount in Words - INR : <b>${tv?'Rupees '+WORDS(tv)+' only':''}</b></div>${d.remarks?`<div>Remarks: ${esc(d.remarks)}</div>`:''}
+   <div class="sg"><div>Received in good condition,<br>Receiver’s Signature &amp; Seal</div><div>Prepared by${d.issued_by?': '+esc(d.issued_by):''}</div><div>For ${esc(c.name)}<br>Authorized Signatory</div></div>
+   ${d.kind==='returnable'?`<div class="two" style="margin-top:8px"><div><b>TO BE FILLED BY THE PROCESSOR</b><br>1. Date &amp; time of dispatch of finished goods to parent factory :<br>2. Quantity dispatched (UOM) &amp; entered in account :<br>3. Nature of processing / manufacturing done :<br>4. Quantity of waste material returned if any :</div><div><br>Place :<br>Date :<br><br>Stamp &amp; Signature of Authorized Person of Processor</div></div>`:''}
+   <div style="font-size:10px;margin-top:6px">${esc(c.fdc||'')}</div></div>`;
+  const ex=S.view.mode==='ewb'&&x.ewb_no?docEwbDc(d):labels.map(one).join('');
+  $('#dc').innerHTML=`<div class="row noprint"><button class="btn o" data-a="back">← All challans</button><span class="grow"></span><label class="mut">Copies</label><select id="cps" style="width:auto"><option value="all" ${copy==='all'?'selected':''}>All three copies</option><option value="o" ${copy==='o'?'selected':''}>Original</option><option value="d" ${copy==='d'?'selected':''}>Duplicate</option><option value="t" ${copy==='t'?'selected':''}>Triplicate</option></select><button class="btn" data-a="print">Print / save PDF</button></div>${canEdit()?dcPrintBox(d):''}${ex}`;
+  rep(S.view.mode==='ewb'?'e-Way Bill (delivery challan)':'Delivery Challan',d.dc_no||'Draft',S.view.mode==='ewb'?'06':'01');
 }
 
 /* ===================== PURCHASE ORDERS ===================== */
 const POT={regular:'Regular PO',rate_contract:'Rate contract',yearly:'Yearly PO',bulk:'Bulk quantity PO'};
-const newPo=()=>({id:null,po_type:'regular',valid_from:'',valid_to:'',po_no:'',po_date:td(),supplier_name:'',supplier_gstin:'',supplier_addr:'',remarks:'',lines:[{item_code:'',description:'',uom:'Nos',qty:'',rate:'',received_qty:0}]});
+const newPo=()=>({id:null,po_type:'regular',valid_from:'',valid_to:'',po_no:'',po_date:td(),supplier_name:'',supplier_gstin:'',supplier_addr:'',remarks:'',lines:[blankPl()]});
+const blankPl=()=>({item_code:'',description:'',uom:'Nos',qty:'',rate:'',received_qty:0,x_make:'',x_hsn:'',x_dis:'0',x_cgst:'9',x_sgst:'9',x_igst:'0'});
 function drawPo(){
+  if(S.poView)return docPo(S.poView);
   if(S.po)return editPo();
   const rows=S.d.pos.map(p=>{const q=p.lines.reduce((s,l)=>s+Number(l.qty),0),r=p.lines.reduce((s,l)=>s+Number(l.received_qty),0),v=p.lines.reduce((s,l)=>s+Number(l.qty)*Number(l.rate||0),0),ed=canEdit(),op=p.status==='open'||p.status==='part_received';
     return `<tr><td><b>${esc(p.po_no)}</b></td><td>${fmt(p.po_date)}</td><td>${esc(p.supplier_name)}</td><td>${esc(POT[p.po_type]||'Regular PO')}${p.valid_to?'<div class="mut">till '+fmt(p.valid_to)+'</div>':''}</td><td class="num">${p.lines.length}</td><td class="num">${n3(q)}</td><td class="num">${n3(r)}</td><td class="num">${v?inr(v):'—'}</td><td>${chip(PST,p.status)}</td>
-    <td style="white-space:nowrap">${ed&&op?`<button class="btn sm" data-a="po-recv" data-id="${p.id}">Receive (GRN)</button> <button class="btn o sm" data-a="sch-new" data-id="${p.id}">Release schedule</button> `:''}${ed&&p.status!=='cancelled'?`<button class="btn o sm" data-a="po-edit" data-id="${p.id}">Open / edit</button> `:''}${ed&&op?`<button class="btn o sm" data-a="po-close" data-id="${p.id}">Close</button> `:''}${ed&&!p.lines.some(l=>Number(l.received_qty)>0)&&p.status!=='cancelled'?`<button class="btn o sm" data-a="po-cancel" data-id="${p.id}">Cancel</button> `:''}${ed&&!S.d.grns.some(g=>g.po_id===p.id&&g.status==='posted')?`<button class="btn o sm" data-a="po-del" data-id="${p.id}">Delete</button>`:''}</td></tr>`}).join('');
+    <td style="white-space:nowrap">${ed&&op?`<button class="btn sm" data-a="po-recv" data-id="${p.id}">Receive (GRN)</button> <button class="btn o sm" data-a="sch-new" data-id="${p.id}">Release schedule</button> `:''}<button class="btn o sm" data-a="po-print" data-id="${p.id}">Print</button> ${ed&&p.status!=='cancelled'?`<button class="btn o sm" data-a="po-edit" data-id="${p.id}">Open / edit</button> `:''}${ed&&op?`<button class="btn o sm" data-a="po-close" data-id="${p.id}">Close</button> `:''}${ed&&!p.lines.some(l=>Number(l.received_qty)>0)&&p.status!=='cancelled'?`<button class="btn o sm" data-a="po-cancel" data-id="${p.id}">Cancel</button> `:''}${ed&&!S.d.grns.some(g=>g.po_id===p.id&&g.status==='posted')?`<button class="btn o sm" data-a="po-del" data-id="${p.id}">Delete</button>`:''}</td></tr>`}).join('');
   $('#po').innerHTML=`<div class="row noprint">${canEdit()?'<button class="btn" data-a="po-new">+ New purchase order</button>':''}${canEdit()&&QP.ctx.has_rmp&&S.d.rmp_open>0?`<button class="btn o" data-a="po-rmp">Bring in ${S.d.rmp_open} order(s) from Raw Material Planning</button>`:''}</div>
   <p class="note">For a <b>rate contract, yearly PO or bulk quantity PO</b> choose the type, enter the total quantity and the validity, then release a monthly schedule against it under <b>Delivery schedules</b>. Enter the purchase orders here (or bring in the orders placed in Raw Material Planning). Each GRN is made against a PO, and a receipt against an RMP order updates the raw material stock.</p>
   <div class="sc"><table class="lt"><thead><tr><th>PO no.</th><th>Date</th><th>Supplier</th><th>Type</th><th class="n">Items</th><th class="n">Ordered</th><th class="n">Received</th><th class="n">Value</th><th>Status</th><th class="noprint">Actions</th></tr></thead><tbody>${rows||'<tr><td colspan="10" class="mut">No purchase orders yet.</td></tr>'}</tbody></table></div>`;
 }
 function editPo(){
   const e=S.po,lines=e.lines.map((l,i)=>`<tr><td>${i+1}</td><td><input data-o="po" data-l="${i}" data-f="item_code" value="${esc(l.item_code)}"></td><td class="w"><input data-o="po" data-l="${i}" data-f="description" value="${esc(l.description)}"></td>
-   <td><input data-o="po" data-l="${i}" data-f="uom" value="${esc(l.uom)}" style="min-width:60px"></td><td><input data-o="po" data-l="${i}" data-f="qty" type="number" step="any" inputmode="decimal" value="${esc(l.qty)}"></td><td><input data-o="po" data-l="${i}" data-f="rate" type="number" step="any" inputmode="decimal" value="${esc(l.rate)}"></td>
+   <td><input data-o="po" data-l="${i}" data-f="x_make" value="${esc(l.x_make)}" style="min-width:90px"></td><td><input data-o="po" data-l="${i}" data-f="x_hsn" value="${esc(l.x_hsn)}" style="min-width:70px"></td><td><input data-o="po" data-l="${i}" data-f="uom" value="${esc(l.uom)}" style="min-width:60px"></td><td><input data-o="po" data-l="${i}" data-f="qty" type="number" step="any" inputmode="decimal" value="${esc(l.qty)}"></td><td><input data-o="po" data-l="${i}" data-f="rate" type="number" step="any" inputmode="decimal" value="${esc(l.rate)}"></td>
+   <td><input data-o="po" data-l="${i}" data-f="x_dis" type="number" step="any" value="${esc(l.x_dis)}" style="width:60px"></td><td><input data-o="po" data-l="${i}" data-f="x_cgst" type="number" step="any" value="${esc(l.x_cgst)}" style="width:60px"></td><td><input data-o="po" data-l="${i}" data-f="x_sgst" type="number" step="any" value="${esc(l.x_sgst)}" style="width:60px"></td><td><input data-o="po" data-l="${i}" data-f="x_igst" type="number" step="any" value="${esc(l.x_igst)}" style="width:60px"></td>
    <td class="num">${n3(l.received_qty)}</td><td>${Number(l.received_qty)>0?'':`<button class="btn o sm" data-a="po-rm" data-i="${i}">✕</button>`}</td></tr>`).join('');
   $('#po').innerHTML=`${partyOpts()}<h3 style="margin:0 0 6px">${e.id?'Purchase order '+esc(e.po_no):'New purchase order'}</h3>
-  <div class="dg"><div><label>PO type</label><select data-o="po" data-h="po_type">${Object.keys(POT).map(k=>`<option value="${k}" ${e.po_type===k?'selected':''}>${POT[k]}</option>`).join('')}</select></div>${fld('po','valid_from','Valid from','date')}${fld('po','valid_to','Valid to','date')}${fld('po','po_no','PO number')}${fld('po','po_date','PO date','date')}<div><label>Supplier</label><input data-o="po" data-h="supplier_name" list="parties" value="${esc(e.supplier_name)}"></div>${fld('po','supplier_gstin','Supplier GSTIN')}<div style="grid-column:span 2"><label>Supplier address</label><input data-o="po" data-h="supplier_addr" value="${esc(e.supplier_addr)}"></div><div style="grid-column:span 2"><label>Remarks</label><input data-o="po" data-h="remarks" value="${esc(e.remarks)}"></div></div>
+  <div class="dg"><div><label>PO type</label><select data-o="po" data-h="po_type">${Object.keys(POT).map(k=>`<option value="${k}" ${e.po_type===k?'selected':''}>${POT[k]}</option>`).join('')}</select></div>${fld('po','valid_from','Valid from','date')}${fld('po','valid_to','Valid to','date')}${fld('po','po_no','PO number')}${fld('po','po_date','PO date','date')}<div><label>Supplier</label><input data-o="po" data-h="supplier_name" list="parties" value="${esc(e.supplier_name)}"></div>${fld('po','supplier_gstin','Supplier GSTIN')}<div style="grid-column:span 2"><label>Supplier address</label><input data-o="po" data-h="supplier_addr" value="${esc(e.supplier_addr)}"></div><div style="grid-column:span 2"><label>Remarks</label><input data-o="po" data-h="remarks" value="${esc(e.remarks)}"></div>
+  ${fld('po','x_category','PO type shown on print (e.g. INVENTORY)')}${fld('po','x_ref','Ref')}${fld('po','x_req_no','PO request no.')}${fld('po','x_custodian','Item custodian')}${fld('po','x_custodian_ph','Custodian phone')}${fld('po','x_delivery','Delivery date','date')}${fld('po','x_packing','Packing / forwarding %')}${fld('po','x_install','Installation charges (Rs)')}${fld('po','x_advance','Advance')}${fld('po','x_cheque','Cheque no.')}${fld('po','x_cheque_dt','Cheque dated','date')}${fld('po','x_pay_terms','Payment terms (e.g. 60 DAYS FROM THE DATE OF DELIVERY)')}${fld('po','x_spl_disc','Special discount')}${fld('po','x_supply','Supply status')}</div>
   ${itemBox('po')}
-  <div class="sc"><table class="lt" data-nofilter><thead><tr><th>S.No</th><th>Item code</th><th>Description</th><th>Unit</th><th class="n">Qty</th><th class="n">Rate ₹</th><th class="n">Received</th><th></th></tr></thead><tbody>${lines}</tbody></table></div>
+  <div class="sc"><table class="lt" data-nofilter><thead><tr><th>S.No</th><th>Item code</th><th>Description</th><th>Make / material</th><th>HSN</th><th>Unit</th><th class="n">Qty</th><th class="n">Rate ₹</th><th class="n">Disc %</th><th class="n">CGST %</th><th class="n">SGST %</th><th class="n">IGST %</th><th class="n">Received</th><th></th></tr></thead><tbody>${lines}</tbody></table></div>
   <div class="row noprint"><button class="btn o sm" data-a="po-addl">+ Add item</button><span class="grow"></span><button class="btn o" data-a="po-closeed">Close</button><button class="btn" data-a="po-save">Save PO</button></div>`;
+}
+
+
+function docPo(id){
+  const p=poOf(id);if(!p){S.poView=null;return drawPo()}
+  const c=co(),x=p.extra||{},L=p.lines.map(l=>{const e=lx(l),q=Number(l.qty)||0,r=Number(l.rate)||0,dis=Number(e.dis)||0;return {l,e,q,r,dis,amt:Math.round(q*r*(1-dis/100)*100)/100}}),tot=L.reduce((s,z)=>s+z.amt,0),f2=(v)=>Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  $('#po').innerHTML=`<div class="row noprint"><button class="btn o" data-a="po-pback">← All purchase orders</button><span class="grow"></span><button class="btn" data-a="print">Print / save PDF</button></div>
+  <div class="docv" style="font-family:'Times New Roman',serif;font-size:13px">
+   <div style="display:flex;justify-content:space-between;gap:10px"><div><div style="border:2px solid #000;display:inline-block;padding:2px 10px;font-weight:700;font-size:18px">PURCHASE ORDER</div></div><div style="text-align:right;font-size:20px;font-weight:700">${esc(c.name)}</div></div>
+   <div style="display:flex;justify-content:space-between;margin-top:8px"><div>To,<br>M/s. <b>${esc(p.supplier_name)}</b><br>${esc(p.supplier_addr||'')}${p.supplier_gstin?'<br>GSTIN: '+esc(p.supplier_gstin):''}</div><div style="align-self:flex-end;border:2px solid #000;padding:2px 10px;font-weight:700">TYPE : ${esc(x.category||'INVENTORY')}</div></div>
+   <div style="display:flex;justify-content:space-between;margin:10px 0"><div><b>P.O.No. : ${esc(p.po_no)}</b> &nbsp;&nbsp; <b>Date ${dmy(p.po_date)}</b><br>Ref : ${esc(x.ref||'')}</div>${x.custodian?`<div style="border:1px solid #000;padding:3px 8px"><b>Item Custodian: ${esc(x.custodian)}</b><br>${esc(x.custodian_ph||'')}</div>`:''}</div>
+   <table><thead><tr><th>Sl. No.</th><th>Description</th><th>Make/ Material</th><th>HSN Code</th><th class="n">Qty</th><th>Units</th><th class="n">Rate ( Rs )</th><th class="n">Dis ( %)</th><th class="n">CG ST %</th><th class="n">SG ST %</th><th class="n">IG ST %</th><th class="n">Amount ( Rs )</th></tr></thead><tbody>${L.map((z,i)=>`<tr><td>${i+1}</td><td>${esc(z.l.description)}${z.l.item_code?' / '+esc(z.l.item_code):''}</td><td>${esc(z.e.make||'')}</td><td>${esc(z.e.hsn||'')}</td><td class="n">${f2(z.q)}</td><td>${esc(z.l.uom)}</td><td class="n">${f2(z.r)}</td><td class="n">${f2(z.dis)}</td><td class="n">${esc(z.e.cgst||'0')}</td><td class="n">${esc(z.e.sgst||'0')}</td><td class="n">${esc(z.e.igst||'0')}</td><td class="n">${f2(z.amt)}</td></tr>`).join('')}</tbody></table>
+   <div style="text-align:right"><span style="border:1px solid #000;padding:3px 10px"><b>Total Order Value &nbsp; ${f2(tot)}</b></span></div>
+   <div style="margin-top:10px"><b><u>Terms</u></b><br>Delivery : ${dmy(x.delivery)}<br>Packing/Forwarding : ${esc(x.packing||'0.00')} %<br>Installation Charges : ( Rs ) ${esc(x.install||'0.00')}<br>Advance : ${esc(x.advance||'0.00')} &nbsp;&nbsp; Cheque No : ${esc(x.cheque||'')} &nbsp;&nbsp; Dated : ${dmy(x.cheque_dt)}</div>
+   <div style="margin-top:8px"><b><u>Conditions</u></b><br>Payment Terms : ${esc(x.pay_terms||'')}<br>Special Discount : ${esc(x.spl_disc||'N/A')}<br>Supply Status : ${esc(x.supply||'N/A')}<br>Remarks : ${esc(p.remarks||'N/A')}</div>
+   <div class="sg" style="margin-top:40px"><div>(1) Item Custodian${x.req_no?'<br>PO REQ NO: '+esc(x.req_no):''}</div><div>(2) Purchase Department</div><div>(3) CEO/GM</div></div>
+   <div style="margin-top:6px"><b>${esc(c.fpo||'')}</b><br>OUR GSTIN : ${esc(c.gstin)}<br>PAN No. : ${esc(c.pan)}</div>
+   <div style="margin-top:6px"><u>SUPPLIER INSTRUCTIONS</u><br>${esc(c.fpoc||'1 .Please mention our PO No. in all your Invoices')}</div>
+   <div style="margin-top:14px;font-size:12px"><b>ADDRESS :</b> ${esc(c.reg||c.addr)}, INDIA<br>${c.phone?'Telephone No:'+esc(c.phone)+'<br>':''}${c.email?'E-Mail : '+esc(c.email):''}</div></div>`;
+  rep('Purchase Order',p.po_no,'05');
 }
 
 /* ===================== GRN ===================== */
@@ -403,7 +460,7 @@ document.addEventListener('click',(e)=>{
       case 'recent':S.months=3;await load();paint();break;
       case 'erp-go':await erpImport();break;
       case 'dc-new':S.edit=newDc();editDc();break;
-      case 'dc-edit':{const d=dcOf(id);S.edit={...d,expected_return:d.expected_return||'',po_id:d.po_id||'',lines:d.lines.map(l=>({instrument_id:l.instrument_id||'',item_code:l.item_code||'',description:l.description,hsn:l.hsn||'',uom:l.uom,qty:String(l.qty),value:l.value==null?'':String(l.value),remarks:l.remarks||''}))};editDc();break}
+      case 'dc-edit':{const d=dcOf(id);S.edit={...d,expected_return:d.expected_return||'',po_id:d.po_id||'',lines:d.lines.map(l=>({instrument_id:l.instrument_id||'',item_code:l.item_code||'',description:l.description,hsn:l.hsn||'',uom:l.uom,qty:String(l.qty),value:l.value==null?'':String(l.value),remarks:l.remarks||'',x_net_wt:(l.extra||{}).net_wt||'',x_rate:(l.extra||{}).rate||'',x_packages:(l.extra||{}).packages||''}))};xin(S.edit,d.extra);editDc();break}
       case 'dc-close':S.edit=null;drawDc();break;
       case 'dc-addl':S.edit.lines.push(blankLine());editDc();break;
       case 'dc-addi':{const it=pickItem();if(!it)return say('Choose an item from the list first.');S.edit.lines.push({...blankLine(),...it});editDc();break}
@@ -432,11 +489,13 @@ document.addEventListener('click',(e)=>{
       case 'sch-cancel':if(await yes('Cancel this schedule?')){await call('kmr_dcg_sched_status',{p_id:id,p_status:'cancelled'});await reload()}break;
       case 'sch-del':if(await yes('Delete this draft schedule?')){await call('kmr_dcg_sched_status',{p_id:id,p_status:'delete'});await reload()}break;
       case 'po-new':S.po=newPo();editPo();break;
-      case 'po-edit':{const p=poOf(id);S.po={...p,po_type:p.po_type||'regular',valid_from:p.valid_from||'',valid_to:p.valid_to||'',po_date:p.po_date||'',supplier_gstin:p.supplier_gstin||'',supplier_addr:p.supplier_addr||'',remarks:p.remarks||'',lines:p.lines.map(l=>({id:l.id,item_code:l.item_code||'',description:l.description,uom:l.uom,qty:String(l.qty),rate:l.rate==null?'':String(l.rate),received_qty:l.received_qty}))};editPo();break}
-      case 'po-addl':S.po.lines.push({item_code:'',description:'',uom:'Nos',qty:'',rate:'',received_qty:0});editPo();break;
+      case 'po-edit':{const p=poOf(id);S.po={...p,po_type:p.po_type||'regular',valid_from:p.valid_from||'',valid_to:p.valid_to||'',po_date:p.po_date||'',supplier_gstin:p.supplier_gstin||'',supplier_addr:p.supplier_addr||'',remarks:p.remarks||'',lines:p.lines.map(l=>({id:l.id,item_code:l.item_code||'',description:l.description,uom:l.uom,qty:String(l.qty),rate:l.rate==null?'':String(l.rate),received_qty:l.received_qty,x_make:(l.extra||{}).make||'',x_hsn:(l.extra||{}).hsn||'',x_dis:(l.extra||{}).dis||'0',x_cgst:(l.extra||{}).cgst||'9',x_sgst:(l.extra||{}).sgst||'9',x_igst:(l.extra||{}).igst||'0'}))};xin(S.po,p.extra);editPo();break}
+      case 'po-addl':S.po.lines.push(blankPl());editPo();break;
+      case 'po-print':S.poView=id;drawPo();break;
+      case 'po-pback':S.poView=null;drawPo();break;
       case 'po-rm':S.po.lines.splice(i,1);editPo();break;
       case 'po-closeed':S.po=null;drawPo();break;
-      case 'po-save':{const e=S.po;const pid=await call('kmr_dcg_po_save',{p:{id:e.id||null,po_no:e.po_no,po_date:e.po_date,supplier_name:e.supplier_name,supplier_gstin:e.supplier_gstin,supplier_addr:e.supplier_addr,remarks:e.remarks,lines:e.lines.map(l=>({id:l.id||null,item_code:l.item_code,description:l.description,uom:l.uom,qty:l.qty,rate:l.rate}))}});await call('kmr_dcg_po_type_save',{p_id:pid,p_type:e.po_type||'regular',p_from:e.valid_from||null,p_to:e.valid_to||null});await reload();say('Purchase order saved.',true);break}
+      case 'po-save':{const e=S.po;const pid=await call('kmr_dcg_po_save',{p:{id:e.id||null,po_no:e.po_no,po_date:e.po_date,supplier_name:e.supplier_name,supplier_gstin:e.supplier_gstin,supplier_addr:e.supplier_addr,remarks:e.remarks,lines:e.lines.map(l=>({id:l.id||null,item_code:l.item_code,description:l.description,uom:l.uom,qty:l.qty,rate:l.rate}))}});await call('kmr_dcg_po_type_save',{p_id:pid,p_type:e.po_type||'regular',p_from:e.valid_from||null,p_to:e.valid_to||null});await call('kmr_dcg_po_extra_save',{p_id:pid,p_extra:xout(e),p_lines:e.lines.filter(l=>l.description&&l.description.trim()).map(l=>({make:l.x_make||'',hsn:l.x_hsn||'',dis:l.x_dis||'0',cgst:l.x_cgst||'0',sgst:l.x_sgst||'0',igst:l.x_igst||'0'}))});await reload();say('Purchase order saved.',true);break}
       case 'po-recv':S.pg={t:'po_receipt',id};goTo('grn');break;
       case 'po-close':if(await yes('Close this PO? Nothing more can be received against it.')){await call('kmr_dcg_po_close',{p_id:id,p_status:'closed'});await reload()}break;
       case 'po-cancel':if(await yes('Cancel this PO?')){await call('kmr_dcg_po_close',{p_id:id,p_status:'cancelled'});await reload()}break;
@@ -451,6 +510,8 @@ document.addEventListener('click',(e)=>{
       case 'grn-cancel':{const r=await ask('Reason for cancelling this GRN? The challan / PO balance and the raw material stock will be put back.','');if(!r)return;const x=await call('kmr_dcg_grn_cancel',{p_id:id,p_reason:r});await reload();say('GRN cancelled.'+(x&&x.cal_records_kept?' The calibration record it made is still in Calibration Hub; delete it there if it is wrong.':''),true);break}
       case 'back':S.view=null;S.sview=null;paint();break;
       case 'print':window.print();break;
+      case 'dc-xsave':{const d=dcOf(S.view.id),ex={};document.querySelectorAll('[data-xd]').forEach(i=>{ex[i.dataset.xd]=i.value});const ls=d.lines.map(()=>({}));document.querySelectorAll('[data-xl]').forEach(i=>{ls[+i.dataset.xl][i.dataset.k]=i.value});await call('kmr_dcg_dc_extra_save',{p_id:d.id,p_extra:ex,p_lines:ls});await load();docDc(d.id);say('Details saved.',true);break}
+      case 'dc-ewbview':{S.view.mode=S.view.mode==='ewb'?'':'ewb';docDc(S.view.id);break}
       case 'print-list':rep('Goods receipt register','','04');window.print();break;
     }
   });
