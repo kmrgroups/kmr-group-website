@@ -32,7 +32,7 @@
   window.PPC_MASTER_SAVES = [];
   window.QP_DEMO.kmr_ppc_masters = () => ({ machines: [{ code: "MC-01", name: "Master Machine One" }, { code: "MC-02", name: "Master Machine Two" }], parts: [{ code: "Cust-001", name: "Master Part One", cust: "Customer -1", mat: "RM-001" }], customers: ["Customer -1"], rms: [{ code: "RM-001", name: "RM-001", spec: "RM-001", rate: 160 }], tools: [], pm: [] });
   window.PPC_TP_SAVES = [];
-  window.QP_DEMO.kmr_ppc_toolplan = () => ({ tools: [{ code: "T-101", name: "Boring bar", rate: 850, life: 1200 }, { code: "T-202", name: "Insert", rate: 120, life: 400 }], plan: [{ part: "Cust-001", op: "20", code: "T-101", qty: 1 }] });
+  window.QP_DEMO.kmr_ppc_toolplan = () => ({ tools: [{ code: "T-101", name: "Boring bar", rate: 850, life: 1200 }, { code: "T-202", name: "Insert", rate: 120, life: 400 }], plan: [{ part: "Cust-001", op: "20", code: "T-101", qty: 1 }], wi: [{ part: "Cust-001", op: "10", code: "W-1", name: "Drill 8 mm", life: 500, mc: "B-1" }] });
   window.QP_DEMO.kmr_ppc_toolplan_save = (a) => { window.PPC_TP_SAVES.push(a); return { ok: true }; };
   window.QP_DEMO.kmr_ppc_master_save = (a) => { window.PPC_MASTER_SAVES.push(a); return { ok: true }; };
   window.QP_DEMO.kmr_ppc_seed_b = () => ({ desp: [{ part: "Cust-001", day: "2026-12-02", qty: 200 }], rmstock: [] });
