@@ -95,13 +95,28 @@
     return saving;
   }
   /* ---------- link to the Operations Master (machines, parts, raw material, tools, customers) ---------- */
-  const MS = { machines: [], parts: [], rms: [], tools: [], customers: [], pm: [], at: 0 };
+  const MS = { machines: [], parts: [], rms: [], tools: [], customers: [], pm: [], tp: { tools: [], plan: [] }, at: 0 };
   const mfind = (arr, c) => (norm(c) ? arr.find((x) => norm(x.code) === norm(c)) : null);
   async function loadMasters(force) {
     if (MS.at && !force) return;
     try { const r = await call("kmr_ppc_masters", {}); ["machines", "parts", "rms", "tools", "customers", "pm"].forEach((k) => { MS[k] = r[k] || []; }); MS.at = Date.now(); } catch (e) { /* screens still work without the link */ }
+    try { const t = await call("kmr_ppc_toolplan", {}); MS.tp = { tools: t.tools || [], plan: t.plan || [] }; } catch (e) { /* Tool Plan app link is optional */ }
   }
   const rmOf = (t) => (norm(t) ? MS.rms.find((r) => norm(r.name) === norm(t) || norm(r.code) === norm(t) || norm(r.spec) === norm(t)) : null);
+  const opKey = (v) => String(Math.round(parseFloat(v)));
+  const tpLinks = (o) => MS.tp.plan.filter((x) => norm(x.part) === norm(o.part) && opKey(x.op) === opKey(o.opno));
+  const tpTool = (c) => MS.tp.tools.find((t) => norm(t.code) === norm(c));
+  function syncToolPlan() {   /* the Tool Plan app decides which tool is used at which part and process */
+    let n = 0; const set = (o, f, v) => { if (v != null && v !== "" && String(o[f] == null ? "" : o[f]) !== String(v)) { o[f] = v; dirty.add("tool"); n++; } };
+    M.proc.forEach((p) => {
+      const ls = tpLinks(p); if (!ls.length) return;
+      let o = M.tool.find((x) => x.id === p.id); if (!o) { o = { id: p.id }; M.tool.push(o); dirty.add("tool"); }
+      const t = tpTool(ls[0].code); set(o, "code", ls[0].code);
+      if (t) { set(o, "name", t.name || ls[0].code); if (t.rate != null) set(o, "cost", t.rate); const ed = num(o.edges) || 1; if (!o.edges) set(o, "edges", 1); if (t.life > 0) set(o, "life", Math.round(t.life / ed * 100) / 100); }
+      set(o, "rem", ls.length > 1 ? "Also: " + ls.slice(1).map((x) => x.code).join(", ") + " (see Tool Plan app)" : "");
+    });
+    return n;
+  }
   function syncMasters() {   /* master wins for linked fields; filled only where the master has a value */
     let n = 0; const set = (o, f, v, k) => { if (v != null && v !== "" && String(o[f] == null ? "" : o[f]) !== String(v)) { o[f] = v; dirty.add(k); n++; } };
     M.proc.forEach((o) => {
@@ -115,6 +130,7 @@
       const r = rmOf(o.rm); if (r && r.rate != null) set(o, "rmprice", r.rate, "part");
     });
     M.tool.forEach((o) => { const t = mfind(MS.tools, o.code); if (t) { set(o, "name", t.name, "tool"); if (t.rate != null) set(o, "cost", t.rate, "tool"); } });
+    n += syncToolPlan();
     if (n) markDirty([...dirty][0]);
     return n;
   }
@@ -144,11 +160,20 @@
       const r = rmOf(o.rm), code = r ? r.code : o.rm;
       if (await pushMaster("raw_materials", code, r ? r.name : o.rm, { rate_per_kg: +o.rmprice })) { if (r) r.rate = +o.rmprice; else MS.rms.push({ code: o.rm, name: o.rm, spec: o.rm, rate: +o.rmprice }); M.part.forEach((x) => { if (norm(x.rm) === norm(o.rm)) { x.rmprice = o.rmprice; } }); markDirty("part"); syncDom(R); }
     }
-    if (k === "tool" && o.code && ["code", "name", "cost"].includes(f)) {
-      const t = mfind(MS.tools, o.code);
-      if (f === "code" && t) { o.name = t.name; if (t.rate != null) o.cost = t.rate; markDirty("tool"); syncDom(R); }
-      else if (await pushMaster("tools", o.code, o.name || o.code, o.cost !== "" && o.cost != null ? { rate: +o.cost } : {})) { if (t) { if (o.name) t.name = o.name; if (o.cost !== "") t.rate = +o.cost; } else MS.tools.push({ code: o.code, name: o.name || o.code, rate: o.cost === "" ? null : +o.cost }); }
+    if (k === "tool" && ["code", "life", "edges"].includes(f)) {
+      const p = M.proc.find((x) => x.id === o.id); if (!p) return;
+      const old = (tpLinks(p)[0] || {}).code || "", t = tpTool(o.code);
+      if (!o.code && !old) return;
+      if (o.code && !t) { say("Tool " + o.code + " is not in the Tool Plan app tool list. Add it there first, then pick it here."); o.code = old; markDirty("tool"); const el = R.querySelector('[data-k="tool"][data-i="' + o.id + '"][data-f="code"]'); if (el) el.value = old; syncDom(R); return; }
+      const total = (num(o.edges) || 1) * num(o.life);
+      try {
+        await call("kmr_ppc_toolplan_save", { p_part: p.part, p_op: String(Math.round(parseFloat(p.opno))), p_old: old, p_code: o.code || "", p_qty: 1, p_life: total > 0 ? total : null });
+        MS.tp.plan = MS.tp.plan.filter((x) => !(norm(x.part) === norm(p.part) && opKey(x.op) === opKey(p.opno) && norm(x.code) === norm(old)));
+        if (o.code) { MS.tp.plan.push({ part: p.part, op: String(Math.round(parseFloat(p.opno))), code: o.code, qty: 1 }); if (f === "code" && t) { o.name = t.name || o.code; if (t.rate != null) o.cost = t.rate; if (t.life > 0 && !o.life) o.life = t.life / (num(o.edges) || 1); if (!o.edges) o.edges = 1; } if (total > 0 && t) t.life = total; }
+        markDirty("tool"); syncDom(R);
+      } catch (e) { say(e.message); }
     }
+    if (k === "tool" && o.code && f === "cost" && o.cost !== "") await pushMaster("tools", o.code, o.name || o.code, { rate: +o.cost });
     if ((k === "sales" || k === "proc") && f === "part" && o.part && !partOf(o.part)) {
       const m = mfind(MS.parts, o.part);
       if (m) { M.part.push({ id: uid(), cust: m.cust || o.cust || "", part: m.code, name: m.name, price: "", hsn: "", cgst: "", sgst: "", igst: "", rm: m.mat || "", rmper: m.wt || "", uom: m.mat ? "Kg" : "", rmprice: "" }); markDirty("part"); }
@@ -180,7 +205,7 @@
   const td_ = (h, cls) => '<td class="' + (cls || "") + '">' + h + "</td>";
   const th_ = (t, cls, span) => '<th class="' + (cls || "") + '"' + (span ? ' rowspan="' + span + '"' : "") + ">" + t + "</th>";
   const actCell = (k, id, plus) => '<td class="act">' + (plus ? '<button class="ib" data-add="' + k + '" data-i="' + esc(id) + '" title="Insert a new row just below this one" aria-label="Insert a new row just below this row">＋</button>' : "") + '<button class="ib d" data-del="' + k + '" data-i="' + esc(id) + '" title="Delete this row" aria-label="Delete this row">🗑</button></td>';
-  const dl = () => '<datalist id="dl-part">' + [...M.part.map((p) => [p.part, p.name]), ...MS.parts.filter((m) => !partOf(m.code)).map((m) => [m.code, m.name])].map((x) => '<option value="' + esc(x[0]) + '">' + esc(x[1] || "") + "</option>").join("") + '</datalist><datalist id="dl-cust">' + [...new Set([...MS.customers, ...M.part.map((p) => p.cust)].filter(Boolean))].map((c) => '<option value="' + esc(c) + '">').join("") + '</datalist><datalist id="dl-mc">' + MS.machines.map((m) => '<option value="' + esc(m.code) + '">' + esc(m.name || "") + "</option>").join("") + '</datalist><datalist id="dl-rm">' + MS.rms.map((r) => '<option value="' + esc(r.name) + '">' + esc(r.rate != null ? r.rate + " per Kg" : "") + "</option>").join("") + '</datalist><datalist id="dl-tool">' + MS.tools.slice(0, 3000).map((t) => '<option value="' + esc(t.code) + '">' + esc(t.name) + "</option>").join("") + "</datalist>";
+  const dl = () => '<datalist id="dl-part">' + [...M.part.map((p) => [p.part, p.name]), ...MS.parts.filter((m) => !partOf(m.code)).map((m) => [m.code, m.name])].map((x) => '<option value="' + esc(x[0]) + '">' + esc(x[1] || "") + "</option>").join("") + '</datalist><datalist id="dl-cust">' + [...new Set([...MS.customers, ...M.part.map((p) => p.cust)].filter(Boolean))].map((c) => '<option value="' + esc(c) + '">').join("") + '</datalist><datalist id="dl-mc">' + MS.machines.map((m) => '<option value="' + esc(m.code) + '">' + esc(m.name || "") + "</option>").join("") + '</datalist><datalist id="dl-rm">' + MS.rms.map((r) => '<option value="' + esc(r.name) + '">' + esc(r.rate != null ? r.rate + " per Kg" : "") + "</option>").join("") + '</datalist><datalist id="dl-tool">' + MS.tp.tools.map((t) => '<option value="' + esc(t.code) + '">' + esc(t.name || "") + "</option>").join("") + "</datalist>";
   function table(widths, head, body, cls) {
     if (/Actions/.test(head)) { widths = widths.slice(); widths[widths.length - 1] = Math.max(widths[widths.length - 1], 78); }
     if (/Customer Name/.test(head)) { widths = widths.slice(); widths[1] = Math.max(widths[1], 190); widths[2] = Math.max(widths[2], 112); widths[3] = Math.max(widths[3], 150); }
