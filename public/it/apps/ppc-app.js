@@ -94,12 +94,20 @@
     });
     return saving;
   }
+  const bykey = (f) => (a, b) => { const x = f(a), y = f(b); return x < y ? -1 : x > y ? 1 : 0; };
+  const ck = (x) => norm(x.cust) || "~";
+  function sortM() {
+    M.part.sort(bykey((x) => ck(x) + "|" + norm(x.part)));
+    M.sales.sort(bykey((x) => ck(x) + "|" + norm(x.part)));
+    M.proc.sort(bykey((x) => ck(x) + "|" + norm(x.part) + "|" + String(1e6 + (parseFloat(x.opno) || 0))));
+  }
+  const same = (arr, i) => i > 0 && ck(arr[i - 1]) === ck(arr[i]);
   async function loadAll() {
     await flush();
     const r = await call("kmr_ppc_load", { p_month: S.month });
     Object.keys(M).forEach((k) => (M[k] = []));
     (r.recs || []).forEach((x) => { if (M[x.kind]) M[x.kind].push(x.data); });
-    S.loaded = S.month;
+    S.loaded = S.month; sortM();
   }
 
   /* ---------- cells ---------- */
@@ -114,6 +122,7 @@
   const actCell = (k, id, plus) => '<td class="act">' + (plus ? '<button class="ib" data-add="' + k + '" data-i="' + esc(id) + '" title="Add a process to this part" aria-label="Add a process to this part">＋</button>' : "") + '<button class="ib d" data-del="' + k + '" data-i="' + esc(id) + '" title="Delete this row" aria-label="Delete this row">🗑</button></td>';
   const dl = () => '<datalist id="dl-part">' + M.part.map((p) => '<option value="' + esc(p.part) + '">' + esc(p.name || "") + "</option>").join("") + '</datalist><datalist id="dl-cust">' + [...new Set(M.part.map((p) => p.cust).filter(Boolean))].map((c) => '<option value="' + esc(c) + '">').join("") + '</datalist><datalist id="dl-mc">' + [...new Set(M.proc.map((p) => p.mc).filter((x) => x && x !== "-"))].map((c) => '<option value="' + esc(c) + '">').join("") + "</datalist>";
   function table(widths, head, body, cls) {
+    if (/Customer Name/.test(head)) { widths = widths.slice(); widths[1] = Math.max(widths[1], 190); widths[2] = Math.max(widths[2], 112); widths[3] = Math.max(widths[3], 150); }
     return '<div class="pp"><table class="pt ' + (cls || "") + '" data-nofilter data-nosno><colgroup>' + widths.map((w) => '<col style="width:' + w + 'px">').join("") + "</colgroup><thead>" + head + "</thead><tbody>" + body + "</tbody></table></div>";
   }
   const hdr = (labels, extra) => "<tr>" + labels.map((l, i) => th_(l, i === 0 ? "sl" : /Nos|INR|Sec|%|hours|Hours|Days|Shift|Stock|Quantity|Balance|Total/.test(l) && i > 3 ? "n" : "")).join("") + (extra || "") + "</tr>";
@@ -127,8 +136,8 @@
     o = o || {};
     return '<div class="row pbar"><b style="font-size:15px">' + title + "</b>" + (o.month ? '<label>Month <input type="month" data-a="m" value="' + S.month + '" style="width:auto"></label>' : "") +
       '<input type="search" data-a="q" placeholder="Search this table…" aria-label="Search this table" style="width:200px">' +
-      (o.add ? '<button class="btn sm" data-a="add">＋ ' + o.add + "</button>" : "") + (o.imp ? '<button class="btn o sm" data-a="imp">Fill from Operations Master and Sales Flow</button>' : "") +
-      '<span class="grow"></span><span class="pstat mut" style="font-size:12px"></span><button class="btn o sm" data-a="xl">Excel</button><button class="btn o sm" data-a="pdf">PDF</button></div>' + (o.note ? '<p class="note">' + o.note + "</p>" : "");
+      (o.add ? '<button class="btn sm" data-a="add">＋ ' + o.add + "</button>" : "") + (o.nodb ? "" : '<button class="btn o sm" data-a="imp" title="Fill blank cells again from the database. Your own entries are kept.">Refresh from database</button>') +
+      '<span class="grow"></span><span class="pstat mut" style="font-size:12px"></span><button class="btn o sm" data-a="xl">Excel</button><button class="btn o sm" data-a="pdf">PDF</button></div>' + (o.note ? '<p class="note">' + String(o.note).split(/\. /)[0].replace(/\.$/, "") + ".</p>" : "");
   };
 
   /* ---------- editing ---------- */
@@ -190,25 +199,62 @@
     else { M.proc = M.proc.filter((x) => x.id !== id); M.tool = M.tool.filter((x) => x.id !== id); M.pact = M.pact.filter((x) => x.id !== id); M.ext = M.ext.filter((x) => x.id.split("|")[1] !== id); ["tool", "pact", "ext"].forEach(markDirty); k = "proc"; }
     markDirty(k); draw();
   }
-  async function importOps() {
-    if (!confirm("Add the parts, processes and this month's schedule found in the Operations Master and Sales Flow? Rows you already have are kept.")) return;
-    try {
-      const d = await call("kmr_ppc_data", { p_month: S.month });
-      (d.parts || []).forEach((p) => {
-        if (!partOf(p.part)) M.part.push({ id: uid(), cust: p.buyers || "", part: p.part, name: p.name || "", price: "", hsn: "", cgst: "", sgst: "", igst: "", rm: "", rmper: "", uom: "", rmprice: "" });
-        if (!procsOf(p.part).length) (p.stages || []).forEach((s) => M.proc.push({ id: uid(), cust: p.buyers || "", part: p.part, opno: String(s.op_no || ""), pname: (s.name || "") + (s.type === "supplier" && !/supplier/i.test(s.name || "") ? " (Supplier Process)" : ""), mc: s.machine || (s.type === "supplier" ? "-" : ""), mcname: "", set: "", prog: "", ct: s.ct || "", rem: "" }));
-        if (+p.sched > 0 && !M.sales.some((x) => norm(x.part) === norm(p.part))) M.sales.push({ id: uid(), cust: p.buyers || "", part: p.part, price: "", qty: p.sched, deliv: "", t1: "", t2: "" });
+  /* fills only the blanks from the database (Operations Master, Sales Flow, stock, raw material); what you typed is never overwritten */
+  async function autoFill(quiet) {
+    const [d, sd, sb] = await Promise.all([call("kmr_ppc_data", { p_month: S.month }), call("kmr_ppc_seed", { p_month: S.month }).catch(() => ({})), call("kmr_ppc_seed_b", { p_month: S.month }).catch(() => ({}))]);
+    const mach = sd.machines || {}, put = (o, f, v) => { if (v != null && v !== "" && (o[f] == null || o[f] === "")) { o[f] = v; return 1; } return 0; };
+    const idx = (a, k) => { const m = {}; (a || []).forEach((x) => { const n = norm(x[k]); if (n && !m[n]) m[n] = x; }); return m; };
+    const sale = idx(sd.sales, "part"), inv = idx(sd.inv, "part"), pm = idx(sd.pm, "part"), bom = idx(sd.bom, "part"), rm = idx(sd.rm, "part");
+    const rate = {}; (sd.rmrate || []).forEach((x) => { if (!rate[norm(x.key)]) rate[norm(x.key)] = x.rate; });
+    const stk = {}; (sb.rmstock || []).forEach((x) => { stk[norm(x.code)] = x.onhand; });
+    const desp = {}; (sb.desp || []).forEach((x) => { const k = norm(x.part), dn = +String(x.day).slice(8); (desp[k] = desp[k] || {})["d" + dn] = x.qty; });
+    const hist = {}; (d.hist || []).forEach((x) => { const k = norm(x.part) + "|" + norm(x.proc), dn = +String(x.day).slice(8); (hist[k] = hist[k] || {})["d" + dn] = Math.round(x.qty); });
+    let n = 0;
+    const px = (id) => { let x = M.ext.find((e) => e.id === id); if (!x) { x = { id }; M.ext.push(x); } return x; };
+    (d.parts || []).forEach((p) => {
+      const k = norm(p.part), sl = sale[k] || {}, iv = inv[k] || {}, pq = pm[k] || {}, bq = bom[k], rr = rm[k];
+      let pt = partOf(p.part);
+      if (!pt) { pt = { id: uid(), cust: "", part: p.part, name: "", price: "", hsn: "", cgst: "", sgst: "", igst: "", rm: "", rmper: "", uom: "", rmprice: "" }; M.part.push(pt); n++; }
+      const cust = p.buyers || sl.buyer || iv.buyer || pq.cust;
+      n += put(pt, "cust", cust) + put(pt, "name", p.name || sl.name || pq.name) + put(pt, "price", iv.rate != null ? iv.rate : sl.price) + put(pt, "hsn", iv.hsn);
+      if (iv.gst != null) { const h = iv.igst ? 0 : iv.gst / 2; n += put(pt, "cgst", h) + put(pt, "sgst", h) + put(pt, "igst", iv.igst ? iv.gst : 0); }
+      const rmName = (bq && bq.mat) || (rr && rr.mat) || pq.mat, perKg = bq && bq.kg != null ? Math.round(bq.kg * (1 + (bq.loss || 0) / 100) * 10000) / 10000 : rr ? rr.per : pq.wt;
+      n += put(pt, "rm", rmName) + put(pt, "rmper", perKg);
+      if (rmName || perKg) n += put(pt, "uom", "Kg");
+      const rt = (rr && rr.rate) || rate[norm(rmName)] || rate[norm((rr || {}).code)];
+      n += put(pt, "rmprice", rt);
+      let pr = procsOf(p.part);
+      if (!pr.length) (p.stages || []).forEach((st, q) => { M.proc.push({ id: uid(), cust: cust || "", part: p.part, opno: String(st.op_no || (q + 1) * 10), pname: (st.name || "") + (st.type === "supplier" && !/supplier/i.test(st.name || "") ? " (Supplier Process)" : ""), mc: st.machine || (st.type === "supplier" ? "-" : ""), mcname: "", set: "", prog: "", ct: st.ct || "", rem: "" }); n++; });
+      pr = procsOf(p.part);
+      pr.forEach((o, q) => { const st = (p.stages || [])[q] || {}; n += put(o, "cust", cust) + put(o, "opno", (q + 1) * 10) + put(o, "mcname", mach[String(o.mc || "").toUpperCase().trim()]) + put(o, "ct", st.ct); });
+      let s0 = M.sales.find((x) => norm(x.part) === k);
+      if (!s0 && +p.sched > 0) { s0 = { id: uid(), cust: cust || "", part: p.part, price: "", qty: p.sched, deliv: "", t1: "", t2: "" }; M.sales.push(s0); n++; }
+      if (s0) {
+        n += put(s0, "cust", cust) + put(s0, "price", iv.rate != null ? iv.rate : sl.price) + put(s0, "deliv", sl.deliv);
+        const av = (rr && rr.onhand != null ? rr.onhand : null) != null ? rr.onhand : stk[norm(rmName)];
+        if (av != null) n += put(px("rm|" + s0.id), "avail", av);
+        const dd = desp[k]; if (dd) { let a = M.sact.find((e) => e.id === s0.id); if (!a) { a = { id: s0.id }; M.sact.push(a); } Object.keys(dd).forEach((f) => { n += put(a, f, dd[f]); }); }
+      }
+      pr.forEach((o, q) => {
+        const st = (p.stages || [])[q];
+        if (st && st.book != null) n += put(px("plan|" + o.id), "stock", Math.round(st.book));
+        const h = hist[k + "|" + norm(String(o.pname || "").replace(/\(supplier process\)/i, ""))];
+        if (h) { let a = M.pact.find((e) => e.id === o.id); if (!a) { a = { id: o.id }; M.pact.push(a); } Object.keys(h).forEach((f) => { n += put(a, f, h[f]); }); }
       });
-      ["part", "proc", "sales"].forEach(markDirty); say("Filled from the Operations Master and Sales Flow. Check the rows, then add price, machines and stock."); draw();
-    } catch (e) { say(e.message); }
+    });
+    ["part", "proc", "sales", "ext", "pact", "sact"].forEach(markDirty); sortM();
+    return n;
+  }
+  async function importOps() {
+    try { const n = await autoFill(); say(n ? "Updated from the database: " + n + " blank cells filled. Your own entries are kept." : "Everything is already filled from the database."); draw(); } catch (e) { say(e.message); }
   }
 
   /* ---------- Part Master ---------- */
   const H_PART = ["Sl no", "Customer Name", "Customer Part #", "Customer Part Name", "Customer Part Price in INR", "HSN #", "CGST", "SGST", "IGST", "Raw Material Specification", "RM Required per part", "UOM", "RM Unit Price in INR"];
   function drawPart() {
-    const body = M.part.map((p, i) => '<tr data-r="' + p.id + '">' + td_(i + 1, "sl") + td_(I("part", p.id, "cust", p.cust, { list: "dl-cust" })) + td_(I("part", p.id, "part", p.part)) + td_(I("part", p.id, "name", p.name)) + td_(I("part", p.id, "price", p.price, { t: "number", n: 1 })) + td_(I("part", p.id, "hsn", p.hsn)) +
+    const body = M.part.map((p, i) => '<tr data-r="' + p.id + '"' + (same(M.part, i) ? "" : ' class="blk"') + ">" + td_(i + 1, "sl") + td_(I("part", p.id, "cust", p.cust, { list: "dl-cust" }), same(M.part, i) ? "rep" : "") + td_(I("part", p.id, "part", p.part)) + td_(I("part", p.id, "name", p.name)) + td_(I("part", p.id, "price", p.price, { t: "number", n: 1 })) + td_(I("part", p.id, "hsn", p.hsn)) +
       td_(I("part", p.id, "cgst", p.cgst, { t: "number", n: 1 })) + td_(I("part", p.id, "sgst", p.sgst, { t: "number", n: 1 })) + td_(I("part", p.id, "igst", p.igst, { t: "number", n: 1 })) + td_(I("part", p.id, "rm", p.rm)) + td_(I("part", p.id, "rmper", p.rmper, { t: "number", n: 1 })) + td_(I("part", p.id, "uom", p.uom)) + td_(I("part", p.id, "rmprice", p.rmprice, { t: "number", n: 1 })) + actCell("part", p.id) + "</tr>").join("");
-    $("#part").innerHTML = mtop("Part Master", { add: "Add part", imp: 1, note: "Type each part once. Everything else in this app picks the part, customer, price and raw material from here. Changes save by themselves." }) + dl() +
+    $("#part").innerHTML = mtop("Part Master", { add: "Add part", note: "Type each part once. Everything else in this app picks the part, customer, price and raw material from here. Changes save by themselves." }) + dl() +
       table([36, 120, 100, 150, 80, 76, 52, 52, 52, 150, 76, 52, 80, 64], hdr(H_PART, th_("Actions", "act")), body || '<tr><td colspan="14" class="mut">No parts yet. Press Add part, or fill from the Operations Master.</td></tr>');
   }
 
@@ -216,8 +262,8 @@
   const H_PROC = ["Sl no", "Customer Name", "Customer Part #", "Customer Part Name", "Process #", "Process Name", "Machine Code", "Machine Name", "Setting Time in Sec", "Program Time in Sec", "Cycle Time in Sec", "Remarks"];
   function drawProc() {
     const rows = M.proc.slice().sort((a, b) => norm(a.part).localeCompare(norm(b.part)) || (parseFloat(a.opno) || 0) - (parseFloat(b.opno) || 0));
-    const body = rows.map((p, i) => '<tr data-r="' + p.id + '">' + td_(i + 1, "sl") + td_(I("proc", p.id, "cust", p.cust, { list: "dl-cust" })) + td_(I("proc", p.id, "part", p.part, { list: "dl-part" })) + calc(() => nameOf(p.part), "l") + td_(I("proc", p.id, "opno", p.opno, { n: 1 })) + td_(I("proc", p.id, "pname", p.pname)) + td_(I("proc", p.id, "mc", p.mc, { list: "dl-mc" })) + td_(I("proc", p.id, "mcname", p.mcname)) +
-      td_(I("proc", p.id, "set", p.set, { t: "number", n: 1 })) + td_(I("proc", p.id, "prog", p.prog, { t: "number", n: 1 })) + td_(I("proc", p.id, "ct", p.ct, { t: "number", n: 1 })) + td_(I("proc", p.id, "rem", p.rem)) + actCell("proc", p.id, 1) + "</tr>").join("");
+    const body = rows.map((p, i) => { const g = i > 0 && norm(rows[i - 1].part) === norm(p.part), c = g ? "rep" : ""; return '<tr data-r="' + p.id + '"' + (g ? "" : ' class="blk"') + ">" + td_(i + 1, "sl") + td_(I("proc", p.id, "cust", p.cust, { list: "dl-cust" }), c) + td_(I("proc", p.id, "part", p.part, { list: "dl-part" }), c) + calc(() => nameOf(p.part), "l " + c) + td_(I("proc", p.id, "opno", p.opno, { n: 1 })) + td_(I("proc", p.id, "pname", p.pname)) + td_(I("proc", p.id, "mc", p.mc, { list: "dl-mc" })) + td_(I("proc", p.id, "mcname", p.mcname)) +
+      td_(I("proc", p.id, "set", p.set, { t: "number", n: 1 })) + td_(I("proc", p.id, "prog", p.prog, { t: "number", n: 1 })) + td_(I("proc", p.id, "ct", p.ct, { t: "number", n: 1 })) + td_(I("proc", p.id, "rem", p.rem)) + actCell("proc", p.id, 1) + "</tr>"; }).join("");
     $("#proc").innerHTML = mtop("Process Master", { add: "Add process", note: "One row for each process of each part. A supplier process is written with (Supplier Process) in its name and - as machine code. Cycle time is in seconds." }) + dl() +
       table([36, 120, 100, 150, 56, 180, 80, 130, 76, 76, 76, 150, 64], hdr(H_PROC, th_("Actions", "act")), body || '<tr><td colspan="13" class="mut">No processes yet.</td></tr>');
   }
@@ -225,7 +271,7 @@
   /* ---------- Sales Plan ---------- */
   const H_SALES = ["Sl no", "Customer Name", "Customer Part #", "Customer Part Name", "Customer Part Price in INR", "Customer Schedule Quantity in Nos", "Delivery Date", "Tentative 1 - Schedule Quantity in Nos", "Tentative 2 - Schedule Quantity in Nos", "Customer Schedule Quantity Values in INR", "Tentative 1 - Schedule Quantity Values in INR", "Tentative 2 - Schedule Quantity Values in INR"];
   function drawSales() {
-    const body = M.sales.map((s, i) => '<tr data-r="' + s.id + '">' + td_(i + 1, "sl") + td_(I("sales", s.id, "cust", s.cust, { list: "dl-cust" })) + td_(I("sales", s.id, "part", s.part, { list: "dl-part" })) + calc(() => nameOf(s.part), "l") + td_(I("sales", s.id, "price", s.price, { t: "number", n: 1 })) + td_(I("sales", s.id, "qty", s.qty, { t: "number", n: 1 })) + td_(I("sales", s.id, "deliv", s.deliv, { t: "date" })) +
+    const body = M.sales.map((s, i) => '<tr data-r="' + s.id + '"' + (same(M.sales, i) ? "" : ' class="blk"') + ">" + td_(i + 1, "sl") + td_(I("sales", s.id, "cust", s.cust, { list: "dl-cust" }), same(M.sales, i) ? "rep" : "") + td_(I("sales", s.id, "part", s.part, { list: "dl-part" })) + calc(() => nameOf(s.part), "l") + td_(I("sales", s.id, "price", s.price, { t: "number", n: 1 })) + td_(I("sales", s.id, "qty", s.qty, { t: "number", n: 1 })) + td_(I("sales", s.id, "deliv", s.deliv, { t: "date" })) +
       td_(I("sales", s.id, "t1", s.t1, { t: "number", n: 1 })) + td_(I("sales", s.id, "t2", s.t2, { t: "number", n: 1 })) + calc(() => n0(num(s.price) * num(s.qty))) + calc(() => n0(num(s.price) * num(s.t1))) + calc(() => n0(num(s.price) * num(s.t2))) + actCell("sales", s.id) + "</tr>").join("");
     const tot = '<tr class="tot"><td></td><td colspan="4"><b>Total</b></td>' + calc(() => n0(M.sales.reduce((a, s) => a + num(s.qty), 0))) + "<td></td>" + calc(() => n0(M.sales.reduce((a, s) => a + num(s.t1), 0))) + calc(() => n0(M.sales.reduce((a, s) => a + num(s.t2), 0))) + calc(() => n0(M.sales.reduce((a, s) => a + num(s.price) * num(s.qty), 0))) + calc(() => n0(M.sales.reduce((a, s) => a + num(s.price) * num(s.t1), 0))) + calc(() => n0(M.sales.reduce((a, s) => a + num(s.price) * num(s.t2), 0))) + "<td></td></tr>";
     $("#sales").innerHTML = mtop("Sales Plan", { month: 1, add: "Add part", note: "The customer schedule for " + mlong(S.month) + ". Choose the part number from the Part Master and its customer, name and price come with it. Values = price × quantity." }) + dl() +
@@ -235,7 +281,7 @@
   /* ---------- Sales Tracker ---------- */
   function drawSalesT() {
     const fixed = ["Sl no", "Customer Name", "Customer Part #", "Customer Part Name", "Customer Part Price in INR", "Customer Schedule Quantity in Nos", "Delivery Date", "Actual Quantity in Nos", "Pending Quantity in Nos", "Actual Quantity Value in INR", "Pending Quantity Value in INR"];
-    const body = M.sales.map((s, i) => { const a = M.sact.find((x) => x.id === s.id) || { id: s.id }; return '<tr data-r="' + s.id + '">' + td_(i + 1, "sl") + ro(s.cust) + ro(s.part) + calc(() => nameOf(s.part), "l") + td_(I("sales", s.id, "price", s.price, { t: "number", n: 1 })) + td_(I("sales", s.id, "qty", s.qty, { t: "number", n: 1 })) + td_(I("sales", s.id, "deliv", s.deliv, { t: "date" })) +
+    const body = M.sales.map((s, i) => { const a = M.sact.find((x) => x.id === s.id) || { id: s.id }; return '<tr data-r="' + s.id + '"' + (same(M.sales, i) ? "" : ' class="blk"') + ">" + td_(i + 1, "sl") + ro(same(M.sales, i) ? "" : s.cust) + ro(s.part) + calc(() => nameOf(s.part), "l") + td_(I("sales", s.id, "price", s.price, { t: "number", n: 1 })) + td_(I("sales", s.id, "qty", s.qty, { t: "number", n: 1 })) + td_(I("sales", s.id, "deliv", s.deliv, { t: "date" })) +
       calc(() => n0(dsum(M.sact.find((x) => x.id === s.id)))) + calc(() => n0(num(s.qty) - dsum(M.sact.find((x) => x.id === s.id)))) + calc(() => n0(num(s.price) * dsum(M.sact.find((x) => x.id === s.id)))) + calc(() => n0(num(s.price) * (num(s.qty) - dsum(M.sact.find((x) => x.id === s.id))))) + dayCells("sact", s.id, a) + actCell("sales", s.id) + "</tr>"; }).join("");
     const nd = monthDays().dim;
     $("#salest").innerHTML = mtop("Sales Tracker", { month: 1, add: "Add part", note: "Type the quantity despatched on each day. Actual = total of the days; Pending = schedule − actual. Sundays are shaded." }) + dl() +
@@ -245,9 +291,11 @@
   /* ---------- the process rows used by Production Plan, Production Tracker, Capacity Plan, RM Plan and Tools Plan ---------- */
   function spineRows(fn, ncols) {
     let out = "", i = 0;
-    spine().forEach((b) => {
-      if (!b.pr.length) { out += '<tr class="blk" data-r="' + b.s.id + '">' + td_(++i, "sl") + ro(b.s.cust) + ro(b.s.part) + calc(() => nameOf(b.s.part), "l") + td_(I("sales", b.s.id, "qty", b.s.qty, { t: "number", n: 1 })) + '<td colspan="' + (ncols - 5) + '" class="mut">' + (b.s.part ? "No process for this part yet. Press ＋ to add one." : "Choose the part in the Sales Plan.") + "</td>" + (b.s.part && M.part.length ? '<td class="act"><button class="ib" data-addpart="' + esc(b.s.part) + '" title="Add a process" aria-label="Add a process">＋</button></td>' : "<td></td>") + "</tr>"; return; }
-      b.pr.forEach((p, k) => { out += '<tr data-r="' + p.id + '"' + (k === 0 ? ' class="blk"' : "") + ">" + td_(++i, "sl") + (k === 0 ? ro(b.s.cust) + ro(b.s.part) + calc(() => nameOf(b.s.part), "l") + td_(I("sales", b.s.id, "qty", b.s.qty, { t: "number", n: 1 })) : ro("") + ro("") + ro("") + ro("")) + fn(b, p, k) + "</tr>"; });
+    const sp = spine();
+    sp.forEach((b, bi) => {
+      const cu = bi > 0 && ck(sp[bi - 1].s) === ck(b.s) ? "" : b.s.cust;
+      if (!b.pr.length) { out += '<tr class="blk" data-r="' + b.s.id + '">' + td_(++i, "sl") + ro(cu) + ro(b.s.part) + calc(() => nameOf(b.s.part), "l") + td_(I("sales", b.s.id, "qty", b.s.qty, { t: "number", n: 1 })) + '<td colspan="' + (ncols - 5) + '" class="mut">' + (b.s.part ? "No process for this part yet. Press ＋ to add one." : "Choose the part in the Sales Plan.") + "</td>" + (b.s.part && M.part.length ? '<td class="act"><button class="ib" data-addpart="' + esc(b.s.part) + '" title="Add a process" aria-label="Add a process">＋</button></td>' : "<td></td>") + "</tr>"; return; }
+      b.pr.forEach((p, k) => { out += '<tr data-r="' + p.id + '"' + (k === 0 ? ' class="blk"' : "") + ">" + td_(++i, "sl") + (k === 0 ? ro(cu) + ro(b.s.part) + calc(() => nameOf(b.s.part), "l") + td_(I("sales", b.s.id, "qty", b.s.qty, { t: "number", n: 1 })) : ro("") + ro("") + ro("") + ro("")) + fn(b, p, k) + "</tr>"; });
     });
     return out;
   }
@@ -311,7 +359,7 @@
     const r = await call("kmr_ppc_log", {}), nm_ = (d) => (d && (d.part || d.pname || d.id)) || "";
     const what = (x) => { const o = (x.detail || {}).old, n = (x.detail || {}).new; if (x.action === "edit") return Object.keys(Object.assign({}, o, n)).filter((k) => k !== "id" && String((o || {})[k] == null ? "" : o[k]) !== String((n || {})[k] == null ? "" : n[k])).map((k) => k + ": " + ((o || {})[k] == null ? "" : o[k]) + " → " + ((n || {})[k] == null ? "" : n[k])).join("; "); return Object.entries(x.action === "add" ? n || {} : o || {}).filter(([k, v]) => k !== "id" && v !== "" && v != null).map(([k, v]) => k + ": " + v).join("; "); };
     const body = (r || []).map((x, i) => "<tr>" + td_(i + 1, "sl") + ro(new Date(x.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })) + ro(x.by) + ro(KIND[x.kind] || x.kind) + ro(x.month) + td_(chip(x.action === "add" ? "Added" : x.action === "edit" ? "Edited" : "Deleted", x.action === "add" ? "g" : x.action === "edit" ? "a" : "r")) + ro(nm_((x.detail || {}).new || (x.detail || {}).old)) + ro(what(x), "l") + "</tr>").join("");
-    $("#log").innerHTML = mtop("Change log", { note: "Every add, edit and delete in these screens, with date, time and user. It cannot be changed or deleted." }) +
+    $("#log").innerHTML = mtop("Change log", { nodb: 1, note: "Every add, edit and delete in these screens, with date, time and user. It cannot be changed or deleted." }) +
       table([40, 130, 170, 130, 70, 80, 130, 520], hdr(["Sl no", "Date and time", "User", "Screen", "Month", "Action", "Record", "What changed"]), body || '<tr><td colspan="8" class="mut">Nothing changed yet.</td></tr>');
   }
 
@@ -487,6 +535,7 @@
     if (S.go === "std") { KMRStd.draw($("#std"), "ppc"); return; }
     try {
       if (fresh || S.loaded !== S.month) await loadAll();
+      if (S.filled !== S.month && S.go !== "log") { S.filled = S.month; try { await autoFill(true); await flush(); } catch (e) { /* the screens still work without it */ } }
       if (S.go === "lm" || S.go === "lp") { S.d = adapt(); S.w = work(S.d); (S.go === "lm" ? drawLM : drawLP)(); return; }
       if (S.go === "log") { CX.length = 0; await drawLog(); live($("#log")); fixSticky(); return; }
       draw();
