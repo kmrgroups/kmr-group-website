@@ -95,21 +95,30 @@
     return saving;
   }
   /* ---------- link to the Operations Master (machines, parts, raw material, tools, customers) ---------- */
-  const MS = { machines: [], parts: [], rms: [], tools: [], customers: [], pm: [], tp: { tools: [], plan: [] }, at: 0 };
+  const MS = { machines: [], parts: [], rms: [], tools: [], customers: [], pm: [], tp: { tools: [], plan: [], wi: [] }, at: 0 };
   const mfind = (arr, c) => (norm(c) ? arr.find((x) => norm(x.code) === norm(c)) : null);
   async function loadMasters(force) {
     if (MS.at && !force) return;
     try { const r = await call("kmr_ppc_masters", {}); ["machines", "parts", "rms", "tools", "customers", "pm"].forEach((k) => { MS[k] = r[k] || []; }); MS.at = Date.now(); } catch (e) { /* screens still work without the link */ }
-    try { const t = await call("kmr_ppc_toolplan", {}); MS.tp = { tools: t.tools || [], plan: t.plan || [] }; } catch (e) { /* Tool Plan app link is optional */ }
+    try { const t = await call("kmr_ppc_toolplan", {}); MS.tp = { tools: t.tools || [], plan: t.plan || [], wi: t.wi || [] }; } catch (e) { /* Tool Plan app link is optional */ }
   }
   const rmOf = (t) => (norm(t) ? MS.rms.find((r) => norm(r.name) === norm(t) || norm(r.code) === norm(t) || norm(r.spec) === norm(t)) : null);
   const opKey = (v) => String(Math.round(parseFloat(v)));
   const tpLinks = (o) => MS.tp.plan.filter((x) => norm(x.part) === norm(o.part) && opKey(x.op) === opKey(o.opno));
+  const wiLinks = (o) => (MS.tp.wi || []).filter((x) => norm(x.part) === norm(o.part) && x.op != null && opKey(x.op) === opKey(o.opno));
   const tpTool = (c) => MS.tp.tools.find((t) => norm(t.code) === norm(c));
   function syncToolPlan() {   /* the Tool Plan app decides which tool is used at which part and process */
     let n = 0; const set = (o, f, v) => { if (v != null && v !== "" && String(o[f] == null ? "" : o[f]) !== String(v)) { o[f] = v; dirty.add("tool"); n++; } };
     M.proc.forEach((p) => {
-      const ls = tpLinks(p); if (!ls.length) return;
+      const ls = tpLinks(p);
+      if (!ls.length) {   /* no Tool Plan app link yet: take the tools from the tool set-up work instruction of this part and process (only blanks) */
+        const w = wiLinks(p); if (!w.length) return;
+        let o = M.tool.find((x) => x.id === p.id); if (!o) { o = { id: p.id }; M.tool.push(o); dirty.add("tool"); }
+        const fill = (f, v) => { if (v != null && v !== "" && (o[f] == null || o[f] === "")) { o[f] = v; dirty.add("tool"); n++; } };
+        fill("name", w[0].name || w[0].code); if (w[0].life > 0) { fill("edges", 1); fill("life", w[0].life); }
+        fill("rem", w.length > 1 ? "Also: " + w.slice(1).map((x) => x.name || x.code).join(", ") + " (tool set-up work instruction)" : "From tool set-up work instruction");
+        return;
+      }
       let o = M.tool.find((x) => x.id === p.id); if (!o) { o = { id: p.id }; M.tool.push(o); dirty.add("tool"); }
       const t = tpTool(ls[0].code); set(o, "code", ls[0].code);
       if (t) { set(o, "name", t.name || ls[0].code); if (t.rate != null) set(o, "cost", t.rate); const ed = num(o.edges) || 1; if (!o.edges) set(o, "edges", 1); if (t.life > 0) set(o, "life", Math.round(t.life / ed * 100) / 100); }
