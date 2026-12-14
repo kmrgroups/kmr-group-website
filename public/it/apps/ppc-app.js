@@ -61,9 +61,12 @@
 
   const partOf = (code) => M.part.find((p) => norm(p.part) === norm(code) && norm(code));
   const nameOf = (code) => (partOf(code) || {}).name || "";
-  const procsOf = (code) => M.proc.filter((p) => norm(p.part) === norm(code) && norm(code)).sort((a, b) => (parseFloat(a.opno) || 0) - (parseFloat(b.opno) || 0));
+  /* the figures are worked out once for each change, not once for each cell */
+  let VER = 1; const C = { v: 0, sp: null, bm: null, ex: null, pr: null };
+  const fresh_ = () => { if (C.v !== VER) { C.v = VER; C.sp = C.bm = C.ex = C.pr = null; } };
+  const procsOf = (code) => { fresh_(); const k = norm(code); if (!k) return []; if (!C.pr) { C.pr = {}; M.proc.forEach((p) => { const n = norm(p.part); if (n) (C.pr[n] = C.pr[n] || []).push(p); }); Object.keys(C.pr).forEach((n) => C.pr[n].sort((a, b) => (parseFloat(a.opno) || 0) - (parseFloat(b.opno) || 0))); } return (C.pr[k] || []).slice(); };
   const isSup = (p) => /supplier/i.test(p.pname || "") || String(p.mc || "").trim() === "-";
-  const getX = (id) => M.ext.find((x) => x.id === id) || {};
+  const getX = (id) => { fresh_(); if (!C.ex) { C.ex = new Map(); M.ext.forEach((x) => { if (!C.ex.has(x.id)) C.ex.set(x.id, x); }); } return C.ex.get(id) || {}; };
   const cfg = () => Object.assign({ eff: 85, hrs: 7.5, shifts: 3, wd: "" }, M.cfg[0] || {});
   const monthDays = () => { const [y, m] = S.month.split("-").map(Number); return { y, m, dim: new Date(y, m, 0).getDate() }; };
   const workDays = () => { const { y, m, dim } = monthDays(); let k = 0; for (let n = 1; n <= dim; n++) if (new Date(y, m - 1, n).getDay() !== 0) k++; return k; };
@@ -72,17 +75,18 @@
 
   /* one block per sales row: its processes, the stock at each, and the balance to produce (stock netted back, as in the workbook) */
   function spine() {
-    return M.sales.map((s) => {
+    fresh_(); if (C.sp) return C.sp;
+    return (C.sp = M.sales.map((s) => {
       const pr = procsOf(s.part), st = pr.map((p) => num(getX("plan|" + p.id).stock)), tot = st.reduce((a, b) => a + b, 0), bal = [];
       pr.forEach((p, i) => bal.push(i === 0 ? num(s.qty) - tot : st[i - 1] + bal[i - 1]));
       return { s, part: partOf(s.part), pr, st, tot, bal };
-    });
+    }));
   }
-  const blockOf = (sid) => spine().find((b) => b.s.id === sid) || { s: {}, pr: [], st: [], bal: [], tot: 0 };
+  const blockOf = (sid) => { spine(); if (!C.bm) { C.bm = new Map(); C.sp.forEach((b) => { if (!C.bm.has(b.s.id)) C.bm.set(b.s.id, b); }); } return C.bm.get(sid) || { s: {}, pr: [], st: [], bal: [], tot: 0 }; };
 
   /* ---------- saving ---------- */
   const stat = (t, bad) => { const e = $("#" + S.go + " .pstat"); if (e) { e.textContent = t; e.style.color = bad ? "var(--r)" : "var(--mut)"; } };
-  function markDirty(k) { dirty.add(k); stat("Saving…"); clearTimeout(saveT); saveT = setTimeout(flush, 600); }
+  function markDirty(k) { VER++; dirty.add(k); stat("Saving…"); clearTimeout(saveT); saveT = setTimeout(flush, 600); }
   function flush() {
     clearTimeout(saveT);
     const ks = [...dirty], mon = S.month; dirty.clear(); if (!ks.length) return saving;
@@ -199,7 +203,7 @@
   async function loadAll() {
     await flush();
     const r = await call("kmr_ppc_load", { p_month: S.month });
-    Object.keys(M).forEach((k) => (M[k] = []));
+    VER++; Object.keys(M).forEach((k) => (M[k] = []));
     (r.recs || []).forEach((x) => { if (M[x.kind]) M[x.kind].push(x.data); });
     S.loaded = S.month; sortM();
   }
@@ -247,7 +251,7 @@
     const set = (f, v) => { if (v == null || v === "" || o[f]) return; o[f] = v; const el = root.querySelector('[data-k="' + k + '"][data-i="' + o.id + '"][data-f="' + f + '"]'); if (el) el.value = v; };
     if ((k === "proc" || k === "sales") && partOf(o.part)) { const p = partOf(o.part); set("cust", p.cust); if (k === "sales") set("price", p.price); }
   }
-  function refresh() { const R = $("#" + S.go); R.querySelectorAll("[data-cx]").forEach((c) => { c.textContent = CX[c.dataset.cx](); }); }
+  function refresh() { VER++; const R = $("#" + S.go); R.querySelectorAll("[data-cx]").forEach((c) => { c.textContent = CX[c.dataset.cx](); }); }
   const live = (R) => {
     R.oninput = (e) => {
       const t = e.target; if (t.dataset.a === "q") { const q = t.value.toLowerCase(); R.querySelectorAll(".pt tbody tr").forEach((r) => { r.style.display = !q || r.textContent.toLowerCase().includes(q) || [...r.querySelectorAll("input")].some((i) => i.value.toLowerCase().includes(q)) ? "" : "none"; }); return; }
@@ -632,7 +636,7 @@
       [...hr.cells].forEach((th, i) => { const c = br.cells[i]; if (c && !th.classList.contains("dy") && !th.classList.contains("sl") && !th.classList.contains("act") && (c.classList.contains("n") || c.querySelector("input.cx.n"))) th.classList.add("n"); });
     });
   }
-  function draw() { CX.length = 0; DRAW()[S.go](); const R = $("#" + S.go); alignHdr(R); live(R); fixSticky(); }
+  function draw() { VER++; CX.length = 0; DRAW()[S.go](); const R = $("#" + S.go); alignHdr(R); live(R); fixSticky(); }
   async function route(fresh) {
     const go = hashGo(); S.go = SEC.includes(go) ? go : "std";
     if (!S.month) S.month = td().slice(0, 7);
@@ -642,12 +646,23 @@
     if (S.go === "std") { KMRStd.draw($("#std"), "ppc"); return; }
     try {
       if (fresh || S.loaded !== S.month) await loadAll();
-      await loadMasters();
-      if (S.synced !== S.month) { S.synced = S.month; if (syncMasters()) await flush(); }
-      if (S.filled !== S.month && S.go !== "log") { S.filled = S.month; try { await autoFill(true); await flush(); } catch (e) { /* the screens still work without it */ } }
-      if (S.go === "lm" || S.go === "lp") { S.d = adapt(); S.w = work(S.d); (S.go === "lm" ? drawLM : drawLP)(); return; }
-      if (S.go === "log") { CX.length = 0; await drawLog(); live($("#log")); fixSticky(); return; }
-      draw();
+      const show = async () => {
+        if (S.go === "lm" || S.go === "lp") { S.d = adapt(); S.w = work(S.d); (S.go === "lm" ? drawLM : drawLP)(); return; }
+        if (S.go === "log") { CX.length = 0; await drawLog(); live($("#log")); fixSticky(); return; }
+        draw();
+      };
+      const mon = S.month, needSync = !MS.at || S.synced !== mon, needFill = S.filled !== mon && S.go !== "log";
+      await show();   /* the screen appears at once from the saved data */
+      if (needSync || needFill) {   /* the masters and the database are read afterwards, in parallel */
+        S.synced = mon; if (needFill) S.filled = mon;
+        const [, fl] = await Promise.all([loadMasters(), needFill ? autoFill(true).then(() => 1).catch(() => 0) : 0]);
+        if (S.month !== mon) return;
+        const ch = syncMasters() || fl;
+        if (dirty.size) await flush();
+        if (S.month !== mon || !ch) return;
+        const ae = document.activeElement, R = $("#" + S.go);
+        if (ae && R.contains(ae) && ae.tagName === "INPUT") { syncDom(R); refresh(); } else await show();
+      }
     } catch (e) { say(e.message); }
   }
   /* ---------- pick-list for linked fields: opens on click, closes on pick, Esc, second click or click elsewhere ---------- */
