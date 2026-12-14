@@ -80,11 +80,38 @@ body.ah #top.show~#pill{display:none}
 .sc{max-height:calc(100vh - 340px)!important;min-height:160px}
 </style>
 <style>/* menu is fixed: always visible, content starts below it (no hide-and-seek) */body.ah #top{position:sticky!important;top:0;left:auto!important;right:auto!important;transform:none!important;box-shadow:none!important}#rev,#pill{display:none!important}label:has(#ahc){display:none!important}</style>
+<style>
+/* PPC editable tables: fixed column widths, wrapped headings, nothing overlaps */
+.pbar{gap:10px}.pbar b{margin-right:4px}
+.pp{overflow:auto;max-height:calc(100vh - 290px);min-height:140px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin:6px 0}
+.pt{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;min-width:0;font-size:12px}
+.pt th{position:sticky;top:0;z-index:3;background:#e8eef7;color:#1e293b;font-size:10.5px;font-weight:700;text-transform:none;white-space:normal;vertical-align:bottom;line-height:1.25;padding:6px 4px;border-bottom:1px solid #c9d3e3;border-right:1px solid #d6deea;overflow-wrap:normal;word-break:normal;hyphens:none;text-align:left}
+.pt th.n,.pt td.n{text-align:right}.pt th.act,.pt td.act{text-align:center;white-space:nowrap}
+.pt td{padding:2px 3px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere;word-break:break-word;line-height:1.3}
+.pt td.l{text-align:left}.pt td.ro{background:#f7f9fc;color:#334155;padding:4px 6px}.pt td.sl,.pt th.sl{text-align:center;position:sticky;left:0;z-index:2;background:#f1f5f9}.pt th.sl{z-index:5}
+.pt tr.blk td{border-top:2px solid #cbd5e1}
+.pt input.cx{width:100%;min-width:0;padding:4px 5px;border:1px solid transparent;background:transparent;font-size:12px;border-radius:5px;box-sizing:border-box}
+.pt input.cx.n{text-align:right}.pt input.cx:hover{border-color:#cbd5e1}.pt input.cx:focus{background:#fff;border-color:var(--b1);outline:0;box-shadow:0 0 0 2px #0891b233}
+.pt input[type=number]::-webkit-inner-spin-button{display:none}.pt input[type=number]{-moz-appearance:textfield}
+.pt th.dy{text-align:center;padding:4px 1px}.pt th.dy.w{font-weight:600;color:#475569}.pt td.dc{padding:1px}.pt td.dc input.cx{padding:3px 2px;font-size:11px}
+.pt .sun{background:#fee2e2!important}.pt tr.tot td{background:#eef2f7;font-weight:700}
+.pt .ib{border:1px solid var(--line);background:var(--card);border-radius:6px;cursor:pointer;padding:2px 6px;font-size:12px;margin:0 1px}.pt .ib:hover{border-color:var(--b1)}.pt .ib.d:hover{border-color:var(--r)}
+.pt.wide th.sl,.pt.wide td.sl{left:0}
+.cfgbar{gap:14px}.cfgbar label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:2px;font-weight:600}.cfgbar input{width:130px}
+#ppp{display:none}
+@media print{
+ body.pp-pr>*:not(#ppp){display:none!important}body.pp-pr #ppp{display:block!important}body.pp-pr{padding:0!important;background:#fff!important}
+ #ppp table{width:100%;border-collapse:collapse;table-layout:fixed;color:#000}
+ #ppp th,#ppp td{border:.5pt solid #555;padding:2px 3px;vertical-align:top;overflow-wrap:anywhere;word-break:break-word;white-space:normal!important;text-transform:none!important;font:400 8.5px/1.25 Arial,Helvetica,sans-serif!important;letter-spacing:0!important;color:#000!important;position:static!important;min-width:0!important}
+ #ppp th{background:#e5e7eb!important;font-weight:700!important;text-align:left}
+ #ppp.wide th,#ppp.wide td{font-size:6px!important;padding:1px!important}
+ #ppp thead{display:table-header-group}#ppp tr{break-inside:avoid}
+}
+</style>
 </head><body>
-<div id="rev"></div><button id="pill" title="Show the menu">☰ Menu</button>
-<div id="top"><header><span class="clogo" id="clogo" hidden></span><div><h1>PPC · Production Planning &amp; Control</h1><small id="co">Loading…</small></div><div style="flex:1"></div><label style="display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer"><input type="checkbox" id="ahc" style="width:auto"> Auto-hide menu</label><span class="chip x" id="role"></span></header>
-<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard &amp; Run</a><a class="tab" data-t="part" href="#go=part">Part master</a><a class="tab" data-t="proc" href="#go=proc">Process master</a><a class="tab" data-t="sales" href="#go=sales">Sales plan</a><a class="tab" data-t="plan" href="#go=plan">Production plan</a><a class="tab" data-t="load" href="#go=load">Capacity plan</a><a class="tab" data-t="lm" href="#go=lm">Loading by machine</a><a class="tab" data-t="lp" href="#go=lp">Loading by part</a><a class="tab" data-t="rm" href="#go=rm">Raw material plan</a><a class="tab" data-t="tool" href="#go=tool">Tools plan</a><a class="tab" data-t="st" href="#go=st">Sales tracker</a><a class="tab" data-t="pt" href="#go=pt">Production tracker</a></div></div>
-<main><div class="panel"><div id="msg"></div><section id="std"></section><section id="dash" class="hide"></section><section id="part" class="hide"></section><section id="proc" class="hide"></section><section id="sales" class="hide"></section><section id="plan" class="hide"></section><section id="load" class="hide"></section><section id="lm" class="hide"></section><section id="lp" class="hide"></section><section id="rm" class="hide"></section><section id="tool" class="hide"></section><section id="st" class="hide"></section><section id="pt" class="hide"></section></div></main>
+<div id="top"><header><span class="clogo" id="clogo" hidden></span><div><h1>PPC · Production Planning &amp; Control</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span class="chip x" id="role"></span></header>
+<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="part" href="#go=part">Part Master</a><a class="tab" data-t="proc" href="#go=proc">Process Master</a><a class="tab" data-t="sales" href="#go=sales">Sales Plan</a><a class="tab" data-t="salest" href="#go=salest">Sales Tracker</a><a class="tab" data-t="plan" href="#go=plan">Production Plan</a><a class="tab" data-t="plant" href="#go=plant">Production Tracker</a><a class="tab" data-t="cap" href="#go=cap">Capacity Plan</a><a class="tab" data-t="rm" href="#go=rm">RM Plan</a><a class="tab" data-t="tool" href="#go=tool">Tools Plan</a><a class="tab" data-t="lm" href="#go=lm">Loading by machine</a><a class="tab" data-t="lp" href="#go=lp">Loading by part</a><a class="tab" data-t="log" href="#go=log">Change log</a></div></div>
+<main><div class="panel"><div id="msg"></div><section id="std"></section><section id="part" class="hide"></section><section id="proc" class="hide"></section><section id="sales" class="hide"></section><section id="salest" class="hide"></section><section id="plan" class="hide"></section><section id="plant" class="hide"></section><section id="cap" class="hide"></section><section id="rm" class="hide"></section><section id="tool" class="hide"></section><section id="lm" class="hide"></section><section id="lp" class="hide"></section><section id="log" class="hide"></section></div></main>
 <script src="/it/apps/qp-core.js"></script><script src="/it/apps/kmr-mobile.js"></script><script src="/it/apps/kmr-select.js"></script>
 <script>if(new URLSearchParams(location.search).has("demo")){document.write('<script src="/it/apps/ppc-demo.js"><\/script>')}</script>
 <script src="/it/apps/ppc-app.js"></script>
