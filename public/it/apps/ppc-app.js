@@ -127,8 +127,8 @@
     o = o || {};
     return '<div class="row pbar"><b style="font-size:15px">' + title + "</b>" + (o.month ? '<label>Month <input type="month" data-a="m" value="' + S.month + '" style="width:auto"></label>' : "") +
       '<input type="search" data-a="q" placeholder="Search this table…" aria-label="Search this table" style="width:200px">' +
-      (o.add ? '<button class="btn sm" data-a="add">＋ ' + o.add + "</button>" : "") + (o.imp ? '<button class="btn o sm" data-a="imp">Fill from Operations Master and Sales Flow</button>' : "") +
-      '<span class="grow"></span><span class="pstat mut" style="font-size:12px"></span><button class="btn o sm" data-a="xl">Excel</button><button class="btn o sm" data-a="pdf">PDF</button></div>' + (o.note ? '<p class="note">' + o.note + "</p>" : "");
+      (o.add ? '<button class="btn sm" data-a="add">＋ ' + o.add + "</button>" : "") + (o.nodb ? "" : '<button class="btn o sm" data-a="imp" title="Fill blank cells again from the database. Your own entries are kept.">Refresh from database</button>') +
+      '<span class="grow"></span><span class="pstat mut" style="font-size:12px"></span><button class="btn o sm" data-a="xl">Excel</button><button class="btn o sm" data-a="pdf">PDF</button></div>' + (o.note ? '<p class="note">' + String(o.note).split(/\. /)[0].replace(/\.$/, "") + ".</p>" : "");
   };
 
   /* ---------- editing ---------- */
@@ -190,17 +190,34 @@
     else { M.proc = M.proc.filter((x) => x.id !== id); M.tool = M.tool.filter((x) => x.id !== id); M.pact = M.pact.filter((x) => x.id !== id); M.ext = M.ext.filter((x) => x.id.split("|")[1] !== id); ["tool", "pact", "ext"].forEach(markDirty); k = "proc"; }
     markDirty(k); draw();
   }
+  /* fills only the blanks from the database (Operations Master, Sales Flow, stock, raw material); what you typed is never overwritten */
+  async function autoFill(quiet) {
+    const [d, sd] = await Promise.all([call("kmr_ppc_data", { p_month: S.month }), call("kmr_ppc_seed", { p_month: S.month }).catch(() => ({}))]);
+    const mach = sd.machines || {}, put = (o, f, v) => { if (v != null && v !== "" && (o[f] == null || o[f] === "")) { o[f] = v; return 1; } return 0; };
+    let n = 0; const sale = {}, rm = {};
+    (sd.sales || []).forEach((x) => { sale[norm(x.part)] = x; });
+    (sd.rm || []).forEach((x) => { if (!rm[norm(x.part)]) rm[norm(x.part)] = x; });
+    (d.parts || []).forEach((p) => {
+      const sl = sale[norm(p.part)] || {}, rr = rm[norm(p.part)];
+      let pt = partOf(p.part);
+      if (!pt) { pt = { id: uid(), cust: p.buyers || "", part: p.part, name: p.name || "", price: "", hsn: "", cgst: "", sgst: "", igst: "", rm: "", rmper: "", uom: "", rmprice: "" }; M.part.push(pt); n++; }
+      n += put(pt, "cust", p.buyers || sl.buyer) + put(pt, "name", p.name || sl.name) + put(pt, "price", sl.price);
+      if (rr) n += put(pt, "rm", rr.mat) + put(pt, "rmper", rr.per) + put(pt, "uom", "Kg") + put(pt, "rmprice", rr.rate);
+      let pr = procsOf(p.part);
+      if (!pr.length) (p.stages || []).forEach((st) => { const o = { id: uid(), cust: p.buyers || "", part: p.part, opno: String(st.op_no || ""), pname: (st.name || "") + (st.type === "supplier" && !/supplier/i.test(st.name || "") ? " (Supplier Process)" : ""), mc: st.machine || (st.type === "supplier" ? "-" : ""), mcname: "", set: "", prog: "", ct: st.ct || "", rem: "" }; M.proc.push(o); n++; });
+      pr = procsOf(p.part);
+      pr.forEach((o, k) => { const st = (p.stages || [])[k] || {}; n += put(o, "mcname", mach[String(o.mc || "").toUpperCase().trim()]) + put(o, "ct", st.ct); });
+      let s0 = M.sales.find((x) => norm(x.part) === norm(p.part));
+      if (!s0 && +p.sched > 0) { s0 = { id: uid(), cust: p.buyers || "", part: p.part, price: "", qty: p.sched, deliv: "", t1: "", t2: "" }; M.sales.push(s0); n++; }
+      if (s0) { n += put(s0, "cust", p.buyers) + put(s0, "price", sl.price) + put(s0, "deliv", sl.deliv);
+        if (rr && rr.onhand != null) { let x = M.ext.find((e) => e.id === "rm|" + s0.id); if (!x) { x = { id: "rm|" + s0.id }; M.ext.push(x); } n += put(x, "avail", rr.onhand); } }
+      pr.forEach((o, k) => { const st = (p.stages || [])[k]; if (!st || st.book == null) return; let x = M.ext.find((e) => e.id === "plan|" + o.id); if (!x) { x = { id: "plan|" + o.id }; M.ext.push(x); } n += put(x, "stock", Math.round(st.book)); });
+    });
+    ["part", "proc", "sales", "ext"].forEach(markDirty);
+    return n;
+  }
   async function importOps() {
-    if (!confirm("Add the parts, processes and this month's schedule found in the Operations Master and Sales Flow? Rows you already have are kept.")) return;
-    try {
-      const d = await call("kmr_ppc_data", { p_month: S.month });
-      (d.parts || []).forEach((p) => {
-        if (!partOf(p.part)) M.part.push({ id: uid(), cust: p.buyers || "", part: p.part, name: p.name || "", price: "", hsn: "", cgst: "", sgst: "", igst: "", rm: "", rmper: "", uom: "", rmprice: "" });
-        if (!procsOf(p.part).length) (p.stages || []).forEach((s) => M.proc.push({ id: uid(), cust: p.buyers || "", part: p.part, opno: String(s.op_no || ""), pname: (s.name || "") + (s.type === "supplier" && !/supplier/i.test(s.name || "") ? " (Supplier Process)" : ""), mc: s.machine || (s.type === "supplier" ? "-" : ""), mcname: "", set: "", prog: "", ct: s.ct || "", rem: "" }));
-        if (+p.sched > 0 && !M.sales.some((x) => norm(x.part) === norm(p.part))) M.sales.push({ id: uid(), cust: p.buyers || "", part: p.part, price: "", qty: p.sched, deliv: "", t1: "", t2: "" });
-      });
-      ["part", "proc", "sales"].forEach(markDirty); say("Filled from the Operations Master and Sales Flow. Check the rows, then add price, machines and stock."); draw();
-    } catch (e) { say(e.message); }
+    try { const n = await autoFill(); say(n ? "Updated from the database: " + n + " blank cells filled. Your own entries are kept." : "Everything is already filled from the database."); draw(); } catch (e) { say(e.message); }
   }
 
   /* ---------- Part Master ---------- */
@@ -208,7 +225,7 @@
   function drawPart() {
     const body = M.part.map((p, i) => '<tr data-r="' + p.id + '">' + td_(i + 1, "sl") + td_(I("part", p.id, "cust", p.cust, { list: "dl-cust" })) + td_(I("part", p.id, "part", p.part)) + td_(I("part", p.id, "name", p.name)) + td_(I("part", p.id, "price", p.price, { t: "number", n: 1 })) + td_(I("part", p.id, "hsn", p.hsn)) +
       td_(I("part", p.id, "cgst", p.cgst, { t: "number", n: 1 })) + td_(I("part", p.id, "sgst", p.sgst, { t: "number", n: 1 })) + td_(I("part", p.id, "igst", p.igst, { t: "number", n: 1 })) + td_(I("part", p.id, "rm", p.rm)) + td_(I("part", p.id, "rmper", p.rmper, { t: "number", n: 1 })) + td_(I("part", p.id, "uom", p.uom)) + td_(I("part", p.id, "rmprice", p.rmprice, { t: "number", n: 1 })) + actCell("part", p.id) + "</tr>").join("");
-    $("#part").innerHTML = mtop("Part Master", { add: "Add part", imp: 1, note: "Type each part once. Everything else in this app picks the part, customer, price and raw material from here. Changes save by themselves." }) + dl() +
+    $("#part").innerHTML = mtop("Part Master", { add: "Add part", note: "Type each part once. Everything else in this app picks the part, customer, price and raw material from here. Changes save by themselves." }) + dl() +
       table([36, 120, 100, 150, 80, 76, 52, 52, 52, 150, 76, 52, 80, 64], hdr(H_PART, th_("Actions", "act")), body || '<tr><td colspan="14" class="mut">No parts yet. Press Add part, or fill from the Operations Master.</td></tr>');
   }
 
@@ -311,7 +328,7 @@
     const r = await call("kmr_ppc_log", {}), nm_ = (d) => (d && (d.part || d.pname || d.id)) || "";
     const what = (x) => { const o = (x.detail || {}).old, n = (x.detail || {}).new; if (x.action === "edit") return Object.keys(Object.assign({}, o, n)).filter((k) => k !== "id" && String((o || {})[k] == null ? "" : o[k]) !== String((n || {})[k] == null ? "" : n[k])).map((k) => k + ": " + ((o || {})[k] == null ? "" : o[k]) + " → " + ((n || {})[k] == null ? "" : n[k])).join("; "); return Object.entries(x.action === "add" ? n || {} : o || {}).filter(([k, v]) => k !== "id" && v !== "" && v != null).map(([k, v]) => k + ": " + v).join("; "); };
     const body = (r || []).map((x, i) => "<tr>" + td_(i + 1, "sl") + ro(new Date(x.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })) + ro(x.by) + ro(KIND[x.kind] || x.kind) + ro(x.month) + td_(chip(x.action === "add" ? "Added" : x.action === "edit" ? "Edited" : "Deleted", x.action === "add" ? "g" : x.action === "edit" ? "a" : "r")) + ro(nm_((x.detail || {}).new || (x.detail || {}).old)) + ro(what(x), "l") + "</tr>").join("");
-    $("#log").innerHTML = mtop("Change log", { note: "Every add, edit and delete in these screens, with date, time and user. It cannot be changed or deleted." }) +
+    $("#log").innerHTML = mtop("Change log", { nodb: 1, note: "Every add, edit and delete in these screens, with date, time and user. It cannot be changed or deleted." }) +
       table([40, 130, 170, 130, 70, 80, 130, 520], hdr(["Sl no", "Date and time", "User", "Screen", "Month", "Action", "Record", "What changed"]), body || '<tr><td colspan="8" class="mut">Nothing changed yet.</td></tr>');
   }
 
@@ -487,6 +504,7 @@
     if (S.go === "std") { KMRStd.draw($("#std"), "ppc"); return; }
     try {
       if (fresh || S.loaded !== S.month) await loadAll();
+      if (S.filled !== S.month && S.go !== "log") { S.filled = S.month; try { await autoFill(true); await flush(); } catch (e) { /* the screens still work without it */ } }
       if (S.go === "lm" || S.go === "lp") { S.d = adapt(); S.w = work(S.d); (S.go === "lm" ? drawLM : drawLP)(); return; }
       if (S.go === "log") { CX.length = 0; await drawLog(); live($("#log")); fixSticky(); return; }
       draw();
