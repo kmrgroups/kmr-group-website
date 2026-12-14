@@ -29,6 +29,9 @@
   const diff = (k, old, nw, who) => { const o = {}; old.forEach((x) => (o[x.id] = x)); const n = {}; nw.forEach((x) => (n[x.id] = x)); nw.forEach((x) => { if (!o[x.id]) log.unshift({ at: new Date().toISOString(), by: who, kind: k, month: "", action: "add", ref: x.id, detail: { new: x } }); else if (JSON.stringify(o[x.id]) !== JSON.stringify(x)) log.unshift({ at: new Date().toISOString(), by: who, kind: k, month: "", action: "edit", ref: x.id, detail: { old: o[x.id], new: x } }); }); old.forEach((x) => { if (!n[x.id]) log.unshift({ at: new Date().toISOString(), by: who, kind: k, month: "", action: "delete", ref: x.id, detail: { old: x } }); }); };
   const mon = { sales: 1, ext: 1, sact: 1, pact: 1 };
   window.PPC_DEMO_SAVES = [];
+  window.PPC_MASTER_SAVES = [];
+  window.QP_DEMO.kmr_ppc_masters = () => ({ machines: [{ code: "MC-01", name: "Master Machine One" }, { code: "MC-02", name: "Master Machine Two" }], parts: [{ code: "Cust-001", name: "Master Part One", cust: "Customer -1", mat: "RM-001" }], customers: ["Customer -1"], rms: [{ code: "RM-001", name: "RM-001", spec: "RM-001", rate: 160 }], tools: [], pm: [] });
+  window.QP_DEMO.kmr_ppc_master_save = (a) => { window.PPC_MASTER_SAVES.push(a); return { ok: true }; };
   window.QP_DEMO.kmr_ppc_seed_b = () => ({ desp: [{ part: "Cust-001", day: "2026-12-02", qty: 200 }], rmstock: [] });
   window.QP_DEMO.kmr_ppc_seed = () => ({ sales: [{ part: "Cust-001", price: 99, qty: 10000, deliv: "2026-12-30" }], rm: [{ part: "Cust-001", mat: "EN8 bar", per: 0.52, rate: 78, onhand: 5.2 }], machines: { "MC-01": "Machine-1" } });
   window.QP_DEMO.kmr_ppc_load = (a) => { const recs = []; ["part", "proc", "tool", "cfg"].forEach((k) => store[k].forEach((x) => recs.push({ kind: k, month: "", data: x }))); Object.keys(mon).forEach((k) => (mstore[k + "|" + a.p_month] || []).forEach((x) => recs.push({ kind: k, month: a.p_month, data: x }))); return { recs }; };

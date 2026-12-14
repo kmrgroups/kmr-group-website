@@ -94,6 +94,66 @@
     });
     return saving;
   }
+  /* ---------- link to the Operations Master (machines, parts, raw material, tools, customers) ---------- */
+  const MS = { machines: [], parts: [], rms: [], tools: [], customers: [], pm: [], at: 0 };
+  const mfind = (arr, c) => (norm(c) ? arr.find((x) => norm(x.code) === norm(c)) : null);
+  async function loadMasters(force) {
+    if (MS.at && !force) return;
+    try { const r = await call("kmr_ppc_masters", {}); ["machines", "parts", "rms", "tools", "customers", "pm"].forEach((k) => { MS[k] = r[k] || []; }); MS.at = Date.now(); } catch (e) { /* screens still work without the link */ }
+  }
+  const rmOf = (t) => (norm(t) ? MS.rms.find((r) => norm(r.name) === norm(t) || norm(r.code) === norm(t) || norm(r.spec) === norm(t)) : null);
+  function syncMasters() {   /* master wins for linked fields; filled only where the master has a value */
+    let n = 0; const set = (o, f, v, k) => { if (v != null && v !== "" && String(o[f] == null ? "" : o[f]) !== String(v)) { o[f] = v; dirty.add(k); n++; } };
+    M.proc.forEach((o) => {
+      if (!o.mc || o.mc === "") { const x = MS.pm.find((q) => norm(q.part) === norm(o.part) && String(Math.round(parseFloat(q.op))) === String(Math.round(parseFloat(o.opno))) && q.mc); if (x) set(o, "mc", x.mc, "proc"); }
+      if ((o.ct == null || o.ct === "")) { const x = MS.pm.find((q) => norm(q.part) === norm(o.part) && String(Math.round(parseFloat(q.op))) === String(Math.round(parseFloat(o.opno))) && q.ct); if (x) set(o, "ct", x.ct, "proc"); }
+      const m = mfind(MS.machines, o.mc); if (m) set(o, "mcname", m.name, "proc");
+    });
+    M.part.forEach((o) => {
+      const m = mfind(MS.parts, o.part);
+      if (m) { set(o, "name", m.name, "part"); if (!o.cust) set(o, "cust", m.cust, "part"); if (!o.rm) set(o, "rm", m.mat, "part"); }
+      const r = rmOf(o.rm); if (r && r.rate != null) set(o, "rmprice", r.rate, "part");
+    });
+    M.tool.forEach((o) => { const t = mfind(MS.tools, o.code); if (t) { set(o, "name", t.name, "tool"); if (t.rate != null) set(o, "cost", t.rate, "tool"); } });
+    if (n) markDirty([...dirty][0]);
+    return n;
+  }
+  async function pushMaster(kind, code, name, patch) {
+    try { await call("kmr_ppc_master_save", { p_kind: kind, p_code: code, p_name: name || "", p_patch: patch || {} }); return true; }
+    catch (e) { say(e.message); return false; }
+  }
+  function syncDom(R) {
+    R.querySelectorAll("input[data-k]").forEach((el) => { if (document.activeElement === el) return; const o = M[el.dataset.k].find((x) => x.id === el.dataset.i); if (o && o[el.dataset.f] != null && String(o[el.dataset.f]) !== el.value) { el.value = o[el.dataset.f]; el.title = el.value; } });
+  }
+  async function afterChange(k, o, f, R) {
+    if (k === "proc" && f === "mc") {
+      const m = mfind(MS.machines, o.mc);
+      if (m) { o.mcname = m.name; markDirty("proc"); } else if (o.mc && o.mc !== "-") say("Machine " + o.mc + " is not in the Machine master. Pick a machine code from the list.");
+      syncDom(R);
+    }
+    if (k === "proc" && f === "mcname" && mfind(MS.machines, o.mc)) {
+      const m = mfind(MS.machines, o.mc); m.name = o.mcname;
+      if (await pushMaster("machines", m.code, o.mcname, {})) { M.proc.forEach((x) => { if (norm(x.mc) === norm(o.mc)) x.mcname = o.mcname; }); markDirty("proc"); syncDom(R); }
+    }
+    if (k === "part" && o.part && ["name", "cust", "rm"].includes(f) && o.name) {
+      const patch = f === "cust" ? { customer: o.cust } : f === "rm" ? { material: o.rm } : {};
+      if (await pushMaster("parts", o.part, o.name, patch)) { const m = mfind(MS.parts, o.part); if (m) { m.name = o.name; if (f === "cust") m.cust = o.cust; if (f === "rm") m.mat = o.rm; } else MS.parts.push({ code: o.part, name: o.name, cust: o.cust, mat: o.rm }); }
+    }
+    if (k === "part" && f === "rm") { const r = rmOf(o.rm); if (r && r.rate != null) { o.rmprice = r.rate; markDirty("part"); syncDom(R); } }
+    if (k === "part" && f === "rmprice" && o.rm && o.rmprice !== "") {
+      const r = rmOf(o.rm), code = r ? r.code : o.rm;
+      if (await pushMaster("raw_materials", code, r ? r.name : o.rm, { rate_per_kg: +o.rmprice })) { if (r) r.rate = +o.rmprice; else MS.rms.push({ code: o.rm, name: o.rm, spec: o.rm, rate: +o.rmprice }); M.part.forEach((x) => { if (norm(x.rm) === norm(o.rm)) { x.rmprice = o.rmprice; } }); markDirty("part"); syncDom(R); }
+    }
+    if (k === "tool" && o.code && ["code", "name", "cost"].includes(f)) {
+      const t = mfind(MS.tools, o.code);
+      if (f === "code" && t) { o.name = t.name; if (t.rate != null) o.cost = t.rate; markDirty("tool"); syncDom(R); }
+      else if (await pushMaster("tools", o.code, o.name || o.code, o.cost !== "" && o.cost != null ? { rate: +o.cost } : {})) { if (t) { if (o.name) t.name = o.name; if (o.cost !== "") t.rate = +o.cost; } else MS.tools.push({ code: o.code, name: o.name || o.code, rate: o.cost === "" ? null : +o.cost }); }
+    }
+    if ((k === "sales" || k === "proc") && f === "part" && o.part && !partOf(o.part)) {
+      const m = mfind(MS.parts, o.part);
+      if (m) { M.part.push({ id: uid(), cust: m.cust || o.cust || "", part: m.code, name: m.name, price: "", hsn: "", cgst: "", sgst: "", igst: "", rm: m.mat || "", rmper: m.wt || "", uom: m.mat ? "Kg" : "", rmprice: "" }); markDirty("part"); }
+    }
+  }
   const bykey = (f) => (a, b) => { const x = f(a), y = f(b); return x < y ? -1 : x > y ? 1 : 0; };
   const ck = (x) => norm(x.cust) || "~";
   function sortM() {
@@ -120,7 +180,7 @@
   const td_ = (h, cls) => '<td class="' + (cls || "") + '">' + h + "</td>";
   const th_ = (t, cls, span) => '<th class="' + (cls || "") + '"' + (span ? ' rowspan="' + span + '"' : "") + ">" + t + "</th>";
   const actCell = (k, id, plus) => '<td class="act">' + (plus ? '<button class="ib" data-add="' + k + '" data-i="' + esc(id) + '" title="Insert a new row just below this one" aria-label="Insert a new row just below this row">＋</button>' : "") + '<button class="ib d" data-del="' + k + '" data-i="' + esc(id) + '" title="Delete this row" aria-label="Delete this row">🗑</button></td>';
-  const dl = () => '<datalist id="dl-part">' + M.part.map((p) => '<option value="' + esc(p.part) + '">' + esc(p.name || "") + "</option>").join("") + '</datalist><datalist id="dl-cust">' + [...new Set(M.part.map((p) => p.cust).filter(Boolean))].map((c) => '<option value="' + esc(c) + '">').join("") + '</datalist><datalist id="dl-mc">' + [...new Set(M.proc.map((p) => p.mc).filter((x) => x && x !== "-"))].map((c) => '<option value="' + esc(c) + '">').join("") + "</datalist>";
+  const dl = () => '<datalist id="dl-part">' + [...M.part.map((p) => [p.part, p.name]), ...MS.parts.filter((m) => !partOf(m.code)).map((m) => [m.code, m.name])].map((x) => '<option value="' + esc(x[0]) + '">' + esc(x[1] || "") + "</option>").join("") + '</datalist><datalist id="dl-cust">' + [...new Set([...MS.customers, ...M.part.map((p) => p.cust)].filter(Boolean))].map((c) => '<option value="' + esc(c) + '">').join("") + '</datalist><datalist id="dl-mc">' + MS.machines.map((m) => '<option value="' + esc(m.code) + '">' + esc(m.name || "") + "</option>").join("") + '</datalist><datalist id="dl-rm">' + MS.rms.map((r) => '<option value="' + esc(r.name) + '">' + esc(r.rate != null ? r.rate + " per Kg" : "") + "</option>").join("") + '</datalist><datalist id="dl-tool">' + MS.tools.slice(0, 3000).map((t) => '<option value="' + esc(t.code) + '">' + esc(t.name) + "</option>").join("") + "</datalist>";
   function table(widths, head, body, cls) {
     if (/Actions/.test(head)) { widths = widths.slice(); widths[widths.length - 1] = Math.max(widths[widths.length - 1], 78); }
     if (/Customer Name/.test(head)) { widths = widths.slice(); widths[1] = Math.max(widths[1], 190); widths[2] = Math.max(widths[2], 112); widths[3] = Math.max(widths[3], 150); }
@@ -152,7 +212,6 @@
   function autofill(k, o, root) {
     const set = (f, v) => { if (v == null || v === "" || o[f]) return; o[f] = v; const el = root.querySelector('[data-k="' + k + '"][data-i="' + o.id + '"][data-f="' + f + '"]'); if (el) el.value = v; };
     if ((k === "proc" || k === "sales") && partOf(o.part)) { const p = partOf(o.part); set("cust", p.cust); if (k === "sales") set("price", p.price); }
-    if (k === "proc" && o.mc) { const t = M.proc.find((x) => x.id !== o.id && x.mc === o.mc && x.mcname); if (t) set("mcname", t.mcname); }
   }
   function refresh() { const R = $("#" + S.go); R.querySelectorAll("[data-cx]").forEach((c) => { c.textContent = CX[c.dataset.cx](); }); }
   const live = (R) => {
@@ -161,7 +220,7 @@
       if (!t.dataset.k) return;
       const o = setField(t.dataset.k, t.dataset.i, t.dataset.f, t.value); autofill(t.dataset.k, o, R); refresh();
     };
-    R.onchange = (e) => { const t = e.target; if (t.dataset.a === "m") { if (t.value) flush().then(() => { S.month = t.value; route(true); }); return; } if (t.dataset && t.dataset.k) { const o = M[t.dataset.k].find((x) => x.id === t.dataset.i); if (o) autofill(t.dataset.k, o, R); refresh(); } };
+    R.onchange = (e) => { const t = e.target; if (t.dataset.a === "m") { if (t.value) flush().then(() => { S.month = t.value; route(true); }); return; } if (t.dataset && t.dataset.k) { const o = M[t.dataset.k].find((x) => x.id === t.dataset.i); if (o) { autofill(t.dataset.k, o, R); refresh(); afterChange(t.dataset.k, o, t.dataset.f, R).then(refresh); } } };
     R.onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.a === "add") return addRow(S.go);
@@ -253,14 +312,14 @@
     return n;
   }
   async function importOps() {
-    try { const n = await autoFill(); say(n ? "Updated from the database: " + n + " blank cells filled. Your own entries are kept." : "Everything is already filled from the database."); draw(); } catch (e) { say(e.message); }
+    try { await loadMasters(true); const n = (await autoFill()) + syncMasters(); say(n ? "Updated from the database: " + n + " blank cells filled. Your own entries are kept." : "Everything is already filled from the database."); draw(); } catch (e) { say(e.message); }
   }
 
   /* ---------- Part Master ---------- */
   const H_PART = ["Sl no", "Customer Name", "Customer Part #", "Customer Part Name", "Customer Part Price in INR", "HSN #", "CGST", "SGST", "IGST", "Raw Material Specification", "RM Required per part", "UOM", "RM Unit Price in INR"];
   function drawPart() {
     const body = M.part.map((p, i) => '<tr data-r="' + p.id + '"' + (same(M.part, i) ? "" : ' class="blk"') + ">" + td_(i + 1, "sl") + td_(I("part", p.id, "cust", p.cust, { list: "dl-cust" }), same(M.part, i) ? "rep" : "") + td_(I("part", p.id, "part", p.part)) + td_(I("part", p.id, "name", p.name)) + td_(I("part", p.id, "price", p.price, { t: "number", n: 1 })) + td_(I("part", p.id, "hsn", p.hsn)) +
-      td_(I("part", p.id, "cgst", p.cgst, { t: "number", n: 1 })) + td_(I("part", p.id, "sgst", p.sgst, { t: "number", n: 1 })) + td_(I("part", p.id, "igst", p.igst, { t: "number", n: 1 })) + td_(I("part", p.id, "rm", p.rm)) + td_(I("part", p.id, "rmper", p.rmper, { t: "number", n: 1 })) + td_(I("part", p.id, "uom", p.uom)) + td_(I("part", p.id, "rmprice", p.rmprice, { t: "number", n: 1 })) + actCell("part", p.id, 1) + "</tr>").join("");
+      td_(I("part", p.id, "cgst", p.cgst, { t: "number", n: 1 })) + td_(I("part", p.id, "sgst", p.sgst, { t: "number", n: 1 })) + td_(I("part", p.id, "igst", p.igst, { t: "number", n: 1 })) + td_(I("part", p.id, "rm", p.rm, { list: "dl-rm" })) + td_(I("part", p.id, "rmper", p.rmper, { t: "number", n: 1 })) + td_(I("part", p.id, "uom", p.uom)) + td_(I("part", p.id, "rmprice", p.rmprice, { t: "number", n: 1 })) + actCell("part", p.id, 1) + "</tr>").join("");
     $("#part").innerHTML = mtop("Part Master", { add: "Add part", note: "Type each part once. Everything else in this app picks the part, customer, price and raw material from here. Changes save by themselves." }) + dl() +
       table([36, 120, 100, 150, 80, 76, 52, 52, 52, 150, 76, 52, 80, 64], hdr(H_PART, th_("Actions", "act")), body || '<tr><td colspan="14" class="mut">No parts yet. Press Add part, or fill from the Operations Master.</td></tr>');
   }
@@ -343,7 +402,7 @@
   function drawRM() {
     const body = spineRows((b, p, k) => {
       const first = k === 0, x = "rm|" + b.s.id, pt = () => partOf(b.s.part) || {}, req = () => (num(b.s.qty) - blockOf(b.s.id).tot) * num(pt().rmper), avail = () => num(getX(x).avail);
-      return procCells(p) + calc(() => n0(num(getX("plan|" + p.id).stock))) + (first ? calc(() => n0(blockOf(b.s.id).tot)) + calc(() => n0(num(b.s.qty) - blockOf(b.s.id).tot)) + td_(b.part ? I("part", b.part.id, "rm", b.part.rm) : "") + td_(b.part ? I("part", b.part.id, "rmper", b.part.rmper, { t: "number", n: 1 }) : "") + td_(b.part ? I("part", b.part.id, "uom", b.part.uom) : "") + td_(b.part ? I("part", b.part.id, "rmprice", b.part.rmprice, { t: "number", n: 1 }) : "") +
+      return procCells(p) + calc(() => n0(num(getX("plan|" + p.id).stock))) + (first ? calc(() => n0(blockOf(b.s.id).tot)) + calc(() => n0(num(b.s.qty) - blockOf(b.s.id).tot)) + td_(b.part ? I("part", b.part.id, "rm", b.part.rm, { list: "dl-rm" }) : "") + td_(b.part ? I("part", b.part.id, "rmper", b.part.rmper, { t: "number", n: 1 }) : "") + td_(b.part ? I("part", b.part.id, "uom", b.part.uom) : "") + td_(b.part ? I("part", b.part.id, "rmprice", b.part.rmprice, { t: "number", n: 1 }) : "") +
         calc(() => n2(req())) + td_(I("ext", x, "avail", getX(x).avail, { t: "number", n: 1 })) + calc(() => n2(req() - avail())) + calc(() => n0(num(pt().rmprice) * (req() - avail()))) + td_(I("ext", x, "rem", getX(x).rem)) : '<td class="ro"></td>'.repeat(11)) + actCell("proc", p.id, 1);
     }, 19);
     $("#rm").innerHTML = mtop("RM Plan", { month: 1, add: "Add part", note: "Raw material needed = balance to start the 1st process × raw material per part. To be purchased = needed − available stock. Budget = unit price × quantity to purchase. The raw material specification, quantity and price are kept in the Part Master." }) + dl() +
@@ -354,7 +413,7 @@
   function drawTool() {
     const body = spineRows((b, p) => {
       const t = M.tool.find((x) => x.id === p.id) || { id: p.id }, life = () => { const q = M.tool.find((x) => x.id === p.id) || {}; return num(q.edges) * num(q.life); }, need = () => (life() > 0 ? bal(b.s.id, p.id) / life() : 0), unit = () => num((M.tool.find((x) => x.id === p.id) || {}).cost);
-      return procCells(p) + calc(() => n0(num(getX("plan|" + p.id).stock))) + calc(() => n0(bal(b.s.id, p.id))) + td_(I("tool", p.id, "code", t.code)) + td_(I("tool", p.id, "name", t.name)) + td_(I("tool", p.id, "cost", t.cost, { t: "number", n: 1 })) + td_(I("tool", p.id, "edges", t.edges, { t: "number", n: 1 })) + td_(I("tool", p.id, "life", t.life, { t: "number", n: 1 })) +
+      return procCells(p) + calc(() => n0(num(getX("plan|" + p.id).stock))) + calc(() => n0(bal(b.s.id, p.id))) + td_(I("tool", p.id, "code", t.code, { list: "dl-tool" })) + td_(I("tool", p.id, "name", t.name)) + td_(I("tool", p.id, "cost", t.cost, { t: "number", n: 1 })) + td_(I("tool", p.id, "edges", t.edges, { t: "number", n: 1 })) + td_(I("tool", p.id, "life", t.life, { t: "number", n: 1 })) +
         calc(() => n0(life())) + calc(() => (life() > 0 ? n2(need()) : "–")) + calc(() => (life() > 0 ? n0(unit() * need()) : "–")) + td_(I("tool", p.id, "rem", t.rem)) + actCell("proc", p.id, 1);
     }, 18);
     $("#tool").innerHTML = mtop("Tools Plan", { month: 1, add: "Add part", note: "Total tool life = cutting edges × life per edge. Tools required = balance to produce ÷ total tool life. Budget = unit cost × tools required. Tool details are kept against the process and stay for every month." }) + dl() +
@@ -549,6 +608,8 @@
     if (S.go === "std") { KMRStd.draw($("#std"), "ppc"); return; }
     try {
       if (fresh || S.loaded !== S.month) await loadAll();
+      await loadMasters();
+      if (S.synced !== S.month) { S.synced = S.month; if (syncMasters()) await flush(); }
       if (S.filled !== S.month && S.go !== "log") { S.filled = S.month; try { await autoFill(true); await flush(); } catch (e) { /* the screens still work without it */ } }
       if (S.go === "lm" || S.go === "lp") { S.d = adapt(); S.w = work(S.d); (S.go === "lm" ? drawLM : drawLP)(); return; }
       if (S.go === "log") { CX.length = 0; await drawLog(); live($("#log")); fixSticky(); return; }
