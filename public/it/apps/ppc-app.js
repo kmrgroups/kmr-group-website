@@ -666,11 +666,19 @@
     } catch (e) { say(e.message); }
   }
   /* ---------- pick-list for linked fields: opens on click, closes on pick, Esc, second click or click elsewhere ---------- */
+  function ddOptions(id) {   /* always read from the masters as they are now, even if they arrived after the screen was drawn */
+    const o = (v, l) => ({ v: String(v == null ? "" : v), l: l == null ? "" : String(l) });
+    if (id === "dl-mc") return MS.machines.map((m) => o(m.code, m.name));
+    if (id === "dl-part") return [...M.part.map((p) => o(p.part, p.name)), ...MS.parts.filter((m) => !partOf(m.code)).map((m) => o(m.code, m.name))];
+    if (id === "dl-cust") return [...new Set([...MS.customers, ...M.part.map((p) => p.cust)].filter(Boolean))].map((c) => o(c, ""));
+    if (id === "dl-rm") return MS.rms.map((r) => o(r.name, r.rate != null ? r.rate + " per Kg" : ""));
+    if (id === "dl-tool") return MS.tp.tools.map((t) => o(t.code, t.name));
+    return [];
+  }
   const DD = { el: null, box: null };
   function ddClose() { if (DD.box) { DD.box.remove(); DD.box = null; DD.el = null; } }
   function ddOpen(inp, all) {
-    const src = document.getElementById(inp.dataset.dl); if (!src) return;
-    const q = norm(inp.value), opts = [...src.options].map((o) => ({ v: o.value, l: o.textContent || "" }));
+    const q = norm(inp.value), opts = ddOptions(inp.dataset.dl);
     const list = (all || !q ? opts : opts.filter((o) => norm(o.v).includes(q) || norm(o.l).includes(q))).slice(0, 200);
     ddClose(); if (!list.length) return;
     const b = document.createElement("div"); b.className = "ppdd";
