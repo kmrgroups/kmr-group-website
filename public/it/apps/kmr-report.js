@@ -71,7 +71,7 @@
   }
 
   function css() {
-    const i = info(), L = st.logo || i.logo, o = st.over;
+    const i = info(), L = st.logo, o = st.over;   // only the logo made to the fixed 13 mm size; a raw picture would print at full size over the page (then the company name is printed instead)
     if (o.inForm) return `@page{${o.land ? "size:A4 landscape;" : ""}margin:10mm 10mm 14mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:500 8px Arial,sans-serif;color:#333;vertical-align:bottom;text-align:right}}`;   // header and footer are printed inside the form itself
     const box = (n, body) => `@${n}{${body}}`;
     const txt = "font:600 9px 'Segoe UI',Arial,sans-serif;color:#111;white-space:normal;line-height:1.3;";
