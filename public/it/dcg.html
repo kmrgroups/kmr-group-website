@@ -221,7 +221,10 @@ function docEwbDc(d){const c=co(),x=d.extra||{},tv=d.lines.reduce((s,l)=>s+lineV
    <div style="font-size:11px">Note: this copy carries the numbers that the e-way bill portal gave. It is not a new e-way bill. Make the e-way bill on the portal.</div></div>`}
 /* plant heading by document number: C35 / RNR documents belong to Unit - I (Rajajinagar), as printed by the ERP */
 const UNIT1={n:'Esbee Precision Industries (Unit - I)',a:'C-35, III MAIN ROAD,INDUSTRIAL ESTATE, RAJAJINAGAR,<br>BANGALORE - 560 044, KARNATAKA',a1:'C-35,III Main Road , Industrial Estate , Rajajinagar , Bangalore - 560 044',p:'91-80-23155913, 23388659',p1:'91-80-23155913'};
-const unitOf=(no)=>{const s=String(no||'').toUpperCase();return (/^C35\//.test(s)||/\/RNR\//.test(s))?UNIT1:null};
+const UNIT2={n:'Esbee Precision Industries (Unit - II)',a:'PLOT NO.51, 4TH PHASE, BOMMASANDRA INDUSTRIAL AREA,<br>BANGALORE - 560 099, KARNATAKA',a1:'Plot No.51, 4th Phase , Bommasandra Industrial Area , Bangalore - 560 099',p:'080-27839280',p1:'080-27839280'};
+const UNIT3={n:'Esbee Precision Industries (Unit - III)',a:'C-21, III MAIN ROAD,INDUSTRIAL ESTATE, RAJAJINAGAR,<br>BANGALORE - 560 044, KARNATAKA',a1:'C-21,III Main Road , Industrial Estate , Rajajinagar , Bangalore - 560 044',p:'',p1:''};
+/* the unit a document belongs to, from its number series (an ERP keeps some series of other units: EPI/BOM/... Bommasandra POs sit in the Unit-1 ERP) */
+const unitOf=(no)=>{const s=String(no||'').toUpperCase();if(/^EPI-III\//.test(s)||/^C21\//.test(s))return UNIT3;if(/\/BOM\//.test(s))return UNIT2;if(/^C35\//.test(s)||/\/RNR\//.test(s))return UNIT1;return null};
 function docDc(id){
   const d=dcOf(id);if(!d){S.view=null;return drawDc()}
   const copy=S.view.copy||'all',c=co(),x=d.extra||{},po=d.po_id?poOf(d.po_id):null;
