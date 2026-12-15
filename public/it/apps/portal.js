@@ -227,7 +227,7 @@
         ${plants.length > 1 ? `<label style="display:block;padding:6px 10px"><small style="display:block;opacity:.7;margin-bottom:3px">Plant</small><select id="plantSel" style="width:100%;padding:6px;border-radius:8px">${plants.map((x) => `<option value="${esc(x.slug)}"${x.slug === SLUG ? " selected" : ""}>${esc(x.is_main ? "Main · " + x.name : x.plant_code + " · " + x.name.split(" – ").pop())}</option>`).join("")}${plants[0].is_all ? `<option value="__all"${view === "plants" ? " selected" : ""}>★ All plants · dashboard</option>` : ""}</select></label>` : ""}
         <h4>Your apps</h4>${mine.map((r) => `<a href="${appHref(r.product_code)}" data-open="${r.product_code}"><i style="background:${META[r.product_code]?.color || "#999"}"></i>${esc(r.product_name)}${r.ok ? "" : '<span class="lock">Paused</span>'}</a>`).join("") || `<small style="padding:0 10px;opacity:.6">No apps yet</small>`}
         ${ops || isAdmin ? `<h4>Masters</h4>` : ""}${ops ? `<a href="${viewHref("ops")}" data-ops="1"><i style="background:#0EA5E9"></i>Operations Master</a>` : ""}${isAdmin ? `<a href="${viewHref("data")}" data-datam="1"><i style="background:#0EA5E9"></i>Data Master</a><a href="${viewHref("grand")}" data-grand="1"><i style="background:#B45309"></i>Grand Master</a>` : ""}
-        ${isAdmin ? `<h4>Administration</h4><a href="${viewHref("company")}" data-admin="company"><i style="background:#F3C55A"></i>Company details &amp; logo</a><a href="${viewHref("users")}" data-admin="users"><i style="background:#F3C55A"></i>Users &amp; access</a><a href="${viewHref("notif")}" data-admin="notif"><i style="background:#F3C55A"></i>Notification settings</a><a href="${viewHref("digest")}" data-admin="digest" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Management mail: content</a><a href="${viewHref("wa")}" data-admin="wa" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Evening report: people &amp; sheets</a><a href="${viewHref("wagroups")}" data-admin="wagroups" style="padding-left:34px;font-size:.93em"><i style="background:#25D366"></i>WhatsApp groups</a><a href="${viewHref("finance")}" data-admin="finance" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Finance mail: content</a><a href="${viewHref("backup")}" data-admin="backup"><i style="background:#F3C55A"></i>Daily backup mail</a><a href="${viewHref("invoices")}" data-admin="invoices"><i style="background:#F3C55A"></i>Invoices &amp; payments</a>` : ""}
+        ${isAdmin ? `<h4>Administration</h4><a href="${viewHref("company")}" data-admin="company"><i style="background:#F3C55A"></i>Company details &amp; logo</a><a href="${viewHref("users")}" data-admin="users"><i style="background:#F3C55A"></i>Users &amp; access</a><a href="${viewHref("notif")}" data-admin="notif"><i style="background:#F3C55A"></i>Notification settings</a><a href="${viewHref("digest")}" data-admin="digest" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Management mail: content</a><a href="${viewHref("wa")}" data-admin="wa" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Evening report: people &amp; sheets</a><a href="${viewHref("wagroups")}" data-admin="wagroups" style="padding-left:34px;font-size:.93em"><i style="background:#25D366"></i>WhatsApp groups</a><a href="${viewHref("finance")}" data-admin="finance" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Finance mail: content</a><a href="${viewHref("backup")}" data-admin="backup"><i style="background:#F3C55A"></i>Daily backup mail</a><a href="${viewHref("signs")}" data-admin="signs"><i style="background:#F3C55A"></i>Document signatures</a><a href="${viewHref("invoices")}" data-admin="invoices"><i style="background:#F3C55A"></i>Invoices &amp; payments</a>` : ""}
         <h4>More KMR apps</h4>${others.map((r) => `<a href="${appHref(r.product_code)}" data-open="${r.product_code}"><i style="background:${META[r.product_code]?.color || "#999"}"></i>${esc(r.product_name)}<span class="lock">Try</span></a>`).join("")}
         ${SOON.map(([k, n]) => `<button data-soon="${k}" data-name="${esc(n)}"><i style="background:#64748b"></i>${esc(n)}<span class="lock">Soon</span></button>`).join("")}
         <a href="/it/digital-records.html" id="drn" target="_blank" rel="noopener"><i style="background:#14B8A6"></i>Digital records notice</a>
@@ -253,7 +253,7 @@
       mn.querySelectorAll("[data-name]").forEach((t) => { if (t.closest(".tb")) return; t.style.display = !q || (t.dataset.name + " " + t.textContent.toLowerCase()).includes(q) ? "" : "none"; });
       mn.querySelectorAll(".grp:not(.pane)").forEach((g) => { g.style.display = [...g.querySelectorAll("[data-name]")].some((t) => t.style.display !== "none") ? "" : "none"; }); }; }
     onLink("[data-open]", (b) => open(b.dataset.open));
-    onLink("[data-admin]", (b) => (b.dataset.admin === "company" ? companyView() : b.dataset.admin === "invoices" ? invoicesView() : b.dataset.admin === "notif" ? notifView() : b.dataset.admin === "digest" ? digestView() : b.dataset.admin === "wa" ? waView() : b.dataset.admin === "wagroups" ? wagView() : b.dataset.admin === "backup" ? backupView() : b.dataset.admin === "finance" ? financeView() : usersView()));
+    onLink("[data-admin]", (b) => (b.dataset.admin === "company" ? companyView() : b.dataset.admin === "invoices" ? invoicesView() : b.dataset.admin === "notif" ? notifView() : b.dataset.admin === "digest" ? digestView() : b.dataset.admin === "wa" ? waView() : b.dataset.admin === "wagroups" ? wagView() : b.dataset.admin === "backup" ? backupView() : b.dataset.admin === "signs" ? signsView() : b.dataset.admin === "finance" ? financeView() : usersView()));
     onLink("[data-datam]", () => dataView());
     onLink("[data-grand]", () => grandView());
     onLink("[data-ops]", () => opsView());
@@ -409,6 +409,68 @@
       if (r.error) { msg.textContent = r.error.message; return; }
       msg.className = "msg ok"; msg.textContent = "Saved.";
     };
+  }
+
+  /* Document signatures: the three signature places of the purchase order print — (1) Item Custodian (2) Purchase Department (3) CEO/GM, as in the ERP.
+     The administrator names the person for each place and uploads or draws that person's signature once. The person then presses "Sign" on a PO in the
+     Delivery Challan & GRN app and the signature prints in its place with date and time (permanent sign log; withdrawing is logged too). */
+  const SIG_PLACES = [[1, "(1) Item Custodian"], [2, "(2) Purchase Department"], [3, "(3) CEO / GM"]];
+  async function signsView(note) {
+    setView("signs");
+    const m = mainEl(), T0 = "Document signatures", S0 = "Purchase orders have three signature places, the same as the ERP print. Choose who signs each place and give that person's signature once. When the person presses Sign on a purchase order, the signature prints there with the date and time.";
+    m.innerHTML = adminHead(T0, S0) + `<p class="msg">Loading…</p>`; bindBack();
+    const { data: g, error } = await sb.rpc("kmr_sig_get", { p_slug: SLUG });
+    if (error) { m.querySelector(".msg").textContent = /does not exist|Could not find/i.test(error.message) ? "This needs the latest KMR database update (0282). Please contact KMR support." : error.message; return; }
+    const cur = {}; (g.slots || []).forEach((x) => { cur[x.slot] = x; });
+    m.innerHTML = adminHead(T0, S0) + (note ? `<div class="card" style="border-color:#1E7B4A;background:#E7F8EF;margin-bottom:14px;max-width:980px">${note}</div>` : "") +
+      SIG_PLACES.map(([k, lbl]) => { const x = cur[k] || {}; return `<div class="card" style="max-width:980px;margin-bottom:14px" data-slot="${k}">
+        <h3 style="margin:0 0 10px">${esc(lbl)}</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">
+          <label class="f">Signer's login e-mail<div class="in"><input class="sgE" type="email" value="${esc(x.email || "")}" placeholder="name@company.com"></div></label>
+          <label class="f">Name printed under the signature<div class="in"><input class="sgN" value="${esc(x.name || "")}" placeholder="e.g. Praveen"></div></label>
+        </div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin-top:10px">
+          <div><div style="font-size:13px;color:var(--muted);margin-bottom:4px">Signature now on file</div>
+            <div class="sgCur" style="width:240px;height:80px;border:1px dashed #94a3b8;border-radius:8px;display:grid;place-items:center;background:#fff">${x.png ? `<img src="${x.png}" style="max-width:230px;max-height:74px">` : `<span style="color:#94a3b8;font-size:13px">none yet</span>`}</div></div>
+          <div><div style="font-size:13px;color:var(--muted);margin-bottom:4px">Draw a new signature here with the mouse or finger, or upload a picture</div>
+            <canvas class="sgPad" width="480" height="160" style="width:240px;height:80px;border:1px solid #94a3b8;border-radius:8px;background:#fff;touch-action:none;cursor:crosshair"></canvas>
+            <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn ghost sgClr" style="height:32px">Clear drawing</button><label class="btn ghost" style="height:32px;display:inline-flex;align-items:center;cursor:pointer">Upload picture<input class="sgUp" type="file" accept="image/*" hidden></label></div></div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px"><button class="btn sgSave">Save</button><button class="btn ghost sgDel" ${x.email ? "" : "hidden"}>Remove this signer</button><span class="msg sgMsg"></span></div>
+        ${x.updated_at ? `<p style="font-size:12px;color:var(--muted);margin:8px 0 0">Last changed ${esc(new Date(x.updated_at).toLocaleString("en-IN"))}${x.updated_by ? " by " + esc(x.updated_by) : ""}.</p>` : ""}
+      </div>`; }).join("") +
+      `<p style="font-size:13px;color:var(--muted);max-width:980px">Only the named person can sign their place, from their own login. Every signing and withdrawal is kept in a permanent log with date, time and login. A signature already printed on a signed PO does not change when the picture here is changed later.</p>`;
+    bindBack();
+    m.querySelectorAll("[data-slot]").forEach((card) => {
+      const slot = Number(card.dataset.slot), pad = card.querySelector(".sgPad"), cx = pad.getContext("2d"), msg = card.querySelector(".sgMsg");
+      let drawn = false, up = null, down = false;
+      cx.lineWidth = 3; cx.lineCap = "round"; cx.lineJoin = "round"; cx.strokeStyle = "#0b2a6f";
+      const pt = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+      pad.onpointerdown = (e) => { down = true; pad.setPointerCapture(e.pointerId); const [x, y] = pt(e); cx.beginPath(); cx.moveTo(x, y); };
+      pad.onpointermove = (e) => { if (!down) return; const [x, y] = pt(e); cx.lineTo(x, y); cx.stroke(); drawn = true; up = null; };
+      pad.onpointerup = () => { down = false; };
+      card.querySelector(".sgClr").onclick = () => { cx.clearRect(0, 0, pad.width, pad.height); drawn = false; up = null; };
+      card.querySelector(".sgUp").onchange = (e) => { const f = e.target.files[0]; if (!f) return; const img = new Image(); img.onload = () => {
+        cx.clearRect(0, 0, pad.width, pad.height); const k = Math.min(pad.width / img.width, pad.height / img.height); const w = img.width * k, h = img.height * k;
+        cx.drawImage(img, (pad.width - w) / 2, (pad.height - h) / 2, w, h);
+        /* make a white paper background transparent so the signature sits cleanly on the print */
+        const d = cx.getImageData(0, 0, pad.width, pad.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (a[i] > 215 && a[i + 1] > 215 && a[i + 2] > 215) a[i + 3] = 0; } cx.putImageData(d, 0, 0);
+        up = true; drawn = true; URL.revokeObjectURL(img.src); }; img.src = URL.createObjectURL(f); };
+      card.querySelector(".sgSave").onclick = async () => {
+        msg.className = "msg sgMsg"; msg.textContent = "Saving…";
+        const png = drawn ? pad.toDataURL("image/png") : "";
+        const r = await sb.rpc("kmr_sig_save", { p_slug: SLUG, p_slot: slot, p_email: card.querySelector(".sgE").value, p_name: card.querySelector(".sgN").value, p_png: png });
+        if (r.error) { msg.textContent = r.error.message; return; }
+        signsView("Saved: " + esc(SIG_PLACES[slot - 1][1]) + ".");
+      };
+      card.querySelector(".sgDel").onclick = async () => {
+        if (!confirm("Remove the signer of " + SIG_PLACES[slot - 1][1] + "? Purchase orders already signed keep their signature.")) return;
+        if (!confirm("Please confirm again: remove this signer?")) return;
+        const r = await sb.rpc("kmr_sig_save", { p_slug: SLUG, p_slot: slot, p_email: "", p_name: "", p_png: "" });
+        if (r.error) { msg.textContent = r.error.message; return; }
+        signsView("Signer removed.");
+      };
+    });
   }
 
   /* Notification settings: one screen for every report that is sent by mail, Telegram or WhatsApp: on / off, who gets it, how often, which days, what time (India time). */
@@ -945,6 +1007,7 @@
     else if (HASH === "wa" && isAdmin) waView();
     else if (HASH === "wagroups" && isAdmin) wagView();
     else if (HASH === "backup" && isAdmin) backupView();
+    else if (HASH === "signs" && isAdmin) signsView();
     else if (HASH === "finance" && isAdmin) financeView();
     else if (HASH === "plants" && plants.length > 1 && plants[0].is_all) plantsView();
     else if (HASH === "grand" && isAdmin) grandView();

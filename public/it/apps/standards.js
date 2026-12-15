@@ -135,6 +135,7 @@ inv:[
 ['IATF','9.1.1.1','Monitoring and measurement of manufacturing processes','Despatch value invoiced is traceable back to the delivery challan and customer PO, so shipped quantity and billed quantity can be compared.']
 ],
 dcg:[
+['ISO','8.4.3 / 7.5.3.2','Approval of purchase orders; control of documented information','The three signature places of the purchase order (Item Custodian, Purchase Department, CEO/GM) can be signed digitally by the person named under Administration › Document signatures; the signature prints with name, date and time, only the named login can sign, and every signing and withdrawal is kept in a permanent log. Unsigned places stay blank for signing by hand, as in the ERP.'],
 ['GST','Rule 55 CGST Rules 2017','Delivery challan for transport of goods','The challan prints in the company format with receiver, PO reference, e-way bill number, vehicle, net weight, rate, packages, taxable value, nature of processing and the block for the processor to fill; an e-way bill print is also available.'],
 ['ISO','8.4.3 / 8.4.2','Purchase order - information for external providers','The purchase order prints in the company format (make, HSN, discount, taxes, delivery, payment terms, custodian, three signatories) so the supplier gets complete requirements.'],
 ['ISO','7.1.5.1','Monitoring and measuring resources - general','A gauge sent out for calibration goes on a returnable delivery challan, shows as Out for calibration in Calibration Hub, and is not available for use until it is received back on a GRN.'],
