@@ -383,7 +383,7 @@
     ["maintenance", "mnt", "Maintenance (breakdowns, preventive maintenance)"], ["hrm", "hrms", "People and attendance"], ["actions", "tsk", "Actions (ActionTrack)"], ["meetings", "mom", "Meeting actions"], ["audit", "aud", "Internal audit findings"], ["invoicing", "inv", "Invoicing"], ["rmp", "rmp", "Raw material planning (plan vs received, delays, low stock, overdue orders)"]];
   async function backupView(note) {
     setView("backup");
-    const m = mainEl(), T0 = "Daily backup mail", S0 = "Every night all the data of this plant (every app, settings, users and masters) is backed up. A mail with the download links goes to the people chosen here. Backups are kept for the number of days you set.";
+    const m = mainEl(), T0 = "Daily backup mail", S0 = "Three times a day (9 PM, 3 AM and 8:45 AM) all the data of this plant (every app, settings, users and masters) is backed up. A mail with the download links goes to the people chosen here. Backups are kept for the number of days you set.";
     m.innerHTML = adminHead(T0, S0) + `<p class="msg">Loading…</p>`; bindBack();
     const { data: g, error } = await sb.rpc("kmr_bk_get", { p_slug: SLUG });
     if (error) { m.querySelector(".msg").textContent = /does not exist|Could not find/i.test(error.message) ? "This needs the latest KMR database update (0134). Please contact KMR support." : error.message; return; }
@@ -399,7 +399,7 @@
         <label class="f" style="display:block;max-width:260px">Keep backups for (days)
           <div class="in"><input type="number" id="bkKeep" min="7" max="365" step="1" value="${esc(g.keep_days)}"></div></label>
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px"><button class="btn" id="bkSave">Save</button><span class="msg" id="bkMsg"></span></div>
-        <p style="font-size:13px;color:var(--muted);margin:14px 0 0">${last ? `Last backup: ${esc(last)} — ${esc(g.last_status || "")}${d.records ? `, ${Number(d.records).toLocaleString("en-IN")} records in ${esc(d.groups)} groups` : ""}.` : "No backup has run yet."} The backup runs after midnight (India time). Each mail carries a unique reference number and the report format revision in its footer.</p>
+        <p style="font-size:13px;color:var(--muted);margin:14px 0 0">${last ? `Last backup: ${esc(last)} — ${esc(g.last_status || "")}${d.records ? `, ${Number(d.records).toLocaleString("en-IN")} records in ${esc(d.groups)} groups` : ""}.` : "No backup has run yet."} The backup runs three times a day, each time after the ERP data is read in full: 9:00 PM, 3:00 AM and 8:45 AM (India time), finished before 10 AM. The mail goes once a day after the morning backup. Each mail carries a unique reference number and the report format revision in its footer.</p>
       </div>`;
     bindBack();
     $("#bkMe").onclick = () => { const t = $("#bkTo"), cur = t.value.split(/[,;\s]+/).filter(Boolean); if (!cur.includes(g.me)) { cur.push(g.me); t.value = cur.join(", "); } };
