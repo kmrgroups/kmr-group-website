@@ -309,7 +309,7 @@ async function poSigns(id){
   document.querySelectorAll('#po .sgx').forEach(el=>{const k=Number(el.dataset.k),z=done[k];
     el.style.cssText='height:17mm;width:52mm;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start';
     el.innerHTML=z?`<img src="${z.png}" style="max-height:11mm;max-width:50mm"><span style="font-size:8px;line-height:1.1">${esc(z.name)} · ${new Date(z.at).toLocaleString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}</span>${mine.includes(k)?`<button class="btn o sm noprint" data-a="po-unsign" data-k="${k}" style="margin-top:2px">Withdraw my signature</button>`:''}`
-      :(mine.includes(k)?`<button class="btn sm noprint" data-a="po-sign" data-k="${k}">✍ Sign here</button>`:'');});
+      :(mine.includes(k)?`<button class="btn sm noprint" data-a="po-sign" data-k="${k}">✍ Sign here</button>`:((g.named||[]).includes(k)?`<button class="btn o sm noprint" data-a="po-mysig" data-k="${k}">✍ Add my signature</button>`:''));});
   const bar=document.querySelector('#po .sgnote');if(bar)bar.remove();
   if(!g.set){const r=document.querySelector('#po .row.noprint');if(r)r.insertAdjacentHTML('afterend','<p class="sgnote noprint" style="font-size:12px;color:#64748b;margin:4px 0">Digital signatures: a company administrator can name the signers under Administration › Document signatures. Until then the three places stay blank for signing by hand.</p>')}
 }
@@ -540,6 +540,13 @@ document.addEventListener('click',(e)=>{
       case 'po-print':S.poView=id;drawPo();break;
       case 'po-pback':S.poView=null;drawPo();break;
       case 'po-sign':{const k=Number(b.dataset.k);if(!(await yes('Sign this purchase order as '+['','(1) Item Custodian','(2) Purchase Department','(3) CEO/GM'][k]+'? Your signature, the date and the time will print on it.')))break;await call('kmr_dcg_po_sign',{p_po:S.poView,p_slot:k,p_withdraw:false});await poSigns(S.poView);say('Signed.',true);break}
+      case 'po-mysig':{const box=document.querySelector('#po .sgpad');if(box){box.remove();break}
+        b.closest('.r').insertAdjacentHTML('beforebegin',`<div class="sgpad noprint" style="border:1px solid #94a3b8;border-radius:8px;padding:8px;margin:6px 0;background:#f8fafc"><div style="font-size:12px;margin-bottom:4px">Draw your signature once with the mouse or finger. It is saved for every purchase order where you are named as a signer.</div><canvas width="480" height="160" style="width:240px;height:80px;border:1px solid #94a3b8;border-radius:6px;background:#fff;touch-action:none;cursor:crosshair"></canvas><div class="row" style="margin-top:6px"><button class="btn o sm" data-a="po-mysig-clr">Clear</button><button class="btn sm" data-a="po-mysig-save">Save my signature</button></div></div>`);
+        const cv=document.querySelector('#po .sgpad canvas'),cx=cv.getContext('2d');cx.lineWidth=3;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#0b2a6f';let dn=false;cv.dataset.ink='';
+        const pt=(e)=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+        cv.onpointerdown=(e)=>{dn=true;cv.setPointerCapture(e.pointerId);const[x,y]=pt(e);cx.beginPath();cx.moveTo(x,y)};cv.onpointermove=(e)=>{if(!dn)return;const[x,y]=pt(e);cx.lineTo(x,y);cx.stroke();cv.dataset.ink='1'};cv.onpointerup=()=>{dn=false};break}
+      case 'po-mysig-clr':{const cv=document.querySelector('#po .sgpad canvas');cv.getContext('2d').clearRect(0,0,cv.width,cv.height);cv.dataset.ink='';break}
+      case 'po-mysig-save':{const cv=document.querySelector('#po .sgpad canvas');if(!cv.dataset.ink){say('Draw your signature first.');break}await call('kmr_sig_self',{p_png:cv.toDataURL('image/png')});document.querySelector('#po .sgpad').remove();await poSigns(S.poView);say('Signature saved. Press ✍ Sign here to sign this purchase order.',true);break}
       case 'po-unsign':{const k=Number(b.dataset.k);if(!(await yes('Withdraw your signature from this purchase order?')))break;if(!(await yes('Please confirm again: withdraw the signature? This is recorded in the sign log.')))break;await call('kmr_dcg_po_sign',{p_po:S.poView,p_slot:k,p_withdraw:true});await poSigns(S.poView);say('Signature withdrawn.',true);break}
       case 'po-rm':S.po.lines.splice(i,1);editPo();break;
       case 'po-closeed':S.po=null;drawPo();break;
