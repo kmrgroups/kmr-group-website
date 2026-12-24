@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { $, esc, iso, today, fmt, say, call } = QP, LG = window.MOMLang;
-  const S = { load: null, det: null, cur: "", act: null, rec: null, q: [], interim: "", state: "stopped", saved: 0, lastSpeaker: "", tgt: "" };
+  const S = { load: null, det: null, cur: "", act: null, rec: null, q: [], interim: "", state: "stopped", saved: 0, lastSpeaker: "", tgt: "", issue: null, local: false };
   const ed = () => QP.canEdit, hasF = (k) => !window.KMRLock || KMRLock.has(k);
   const TYPES = ["Management review", "CFT / APQP team", "Customer review", "Quality review", "Production review", "Daily production", "Supplier review", "Maintenance review", "Safety / EHS", "FMEA / Control Plan review", "Internal audit closing", "Other"];
   const PT = ["Discussion", "Decision", "Action", "Information", "Risk / concern", "Query"], ST = ["Open", "In progress", "Done", "Dropped"];
@@ -143,12 +143,14 @@ ${bar}
         <div><label>Who is speaking (optional)</label><select id="vspk"><option value="">Not specified</option>${(m.attendees || []).map((a) => `<option${a.name === S.lastSpeaker ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div></div>
       <div class="row" style="margin-top:10px"><button class="btn" id="vgo"${S.state === "listening" ? " disabled" : ""}>${S.state === "paused" ? "▶ Resume" : "● Start recording"}</button><button class="btn o" id="vpause"${S.state === "listening" ? "" : " disabled"}>⏸ Pause</button><button class="btn o" id="vstop"${S.state === "stopped" ? " disabled" : ""}>■ Stop</button><span class="mut" id="vstat">${vstat()}</span></div>
       <div class="live" id="live">${S.interim ? esc(S.interim) : '<i>Press “Start recording” and speak. Your words appear in the text below, in the language you spoke, and are saved automatically.</i>'}</div>
-      <p class="note">Allow the microphone when the browser asks. Keep this page open while recording. (Chrome sends the audio to Google to convert it to text.)</p>`}
+      <div id="vissue" role="alert">${issueBox()}</div>
+      <p class="note">Allow the microphone when the browser asks. Keep this page open while recording. (Chrome sends the audio to Google and Edge sends it to Microsoft to convert it to text, unless offline voice is on.)</p>`}
       <h3 style="margin:12px 0 4px">Discussion text <span class="mut" id="segcount">${segs.length ? "(" + segs.length + " line" + (segs.length > 1 ? "s" : "") + ")" : ""}</span></h3>
       <textarea id="tx" rows="12" placeholder="The spoken words appear here as plain text. You can also type or correct anything here. Say “point number 2”, “point number 3” … to separate the points.">${esc(txt)}</textarea>
       <div class="row" style="margin-top:10px">${hasF("mom.translation") ? `<label class="lbl" style="margin:0">Write the points in</label><select id="pl_to" style="max-width:260px"><option value="">Same language as spoken</option>${langOpts("")}</select>` : ""}<button class="btn" id="mkpts">✨ Understand and make points</button><span class="mut" id="mkst"></span></div>
       <p class="note">One click: the app reads the text above, separates the points, tidies the wording and picks the owner and target date if they are spoken. The points appear on the next screen (Points). This works by rules, not by a full AI, so please check the points.</p></div>`;
   }
+  const issueBox = () => (S.issue ? `<div class="msg" style="margin:8px 0"><b>${esc(S.issue.message)}</b>${S.issue.offline ? `<div class="row" style="margin-top:8px"><button class="btn" id="voff">Use offline voice (${esc(S.issue.offline.map(lname).join(", "))})</button><span id="voffst">Downloads a voice pack once, then works on this computer without the online speech service.</span></div>` : ""}</div>` : S.local && S.state !== "stopped" ? '<p class="note">Offline voice is on: the sound stays on this computer. <a href="#" id="von">Use online voice</a></p>' : "");
   const vstat = () => `${S.state === "listening" ? "Listening in " + esc(lname(S.rec ? S.rec.lang : "")) : S.state === "paused" ? "Paused" : "Not recording"} · saved ${S.saved}${S.q.length ? " · waiting to save " + S.q.length : ""}`;
   function pointsTable() {
     const P = S.det.points, w = canWrite(), ed2 = ed(); if (!P.length) { const ns = S.det.segments.filter((g) => g.id).length; return `<div class="empty"><b>No points yet.</b><br>${ns ? `The discussion text has <b>${ns}</b> line${ns > 1 ? "s" : ""} that are not points yet. ${w ? '<br><button class="btn s" id="segAll" style="margin-top:8px">Understand and make points</button>' : "<br>To turn them into points press <b>Edit minutes</b> (top right), then <b>Understand and make points</b>."}` : 'Go to <a href="#" data-step="2">step 2 · Discuss</a> to speak or type the discussion, or press <b>+ Add point</b>.'}</div>`; }
@@ -294,6 +296,21 @@ ${bar}
   }
 
   /* ================= voice ================= */
+  function drawIssue() { const b = $("#vissue"); if (!b) return; b.innerHTML = issueBox(); bindIssue(); }
+  function bindIssue() {
+    if ($("#voff")) $("#voff").onclick = async () => {
+      const want = S.issue.offline; stopRec(); S.issue = { code: "getting", message: "Getting the offline voice pack. Please wait, this can take a few minutes. Recording starts by itself when it is ready." }; drawIssue(); $("#vgo").disabled = true;
+      const ok = await LG.installOffline(want);
+      if (!ok.length) { S.issue = { code: "offline", message: "The offline voice pack could not be downloaded. Open this page in Microsoft Edge, or type the discussion." }; drawIssue(); drawVoiceBtns(); return; }
+      S.issue = null; S.local = true; begin(ok);
+    };
+    if ($("#von")) $("#von").onclick = (e) => { e.preventDefault(); stopRec(); S.local = false; begin(pickedLangs()); };
+  }
+  async function onIssue(v) {   // the capture runs but no words come: say so next to the button, and offer the offline voice where the browser has it
+    S.issue = v; drawIssue(); if (!v || v.code !== "network" || S.local) return;
+    const a = await LG.offline(pickedLangs()), l = a.ready.concat(a.get); if (l.length && S.issue === v) { S.issue = Object.assign({}, v, { offline: l }); drawIssue(); }
+  }
+  const pickedLangs = () => (V("vlang") || S.vl || "en-IN").split(", ").filter(Boolean).slice(0, 3);
   function setStat() { const e = $("#vstat"); if (e) e.textContent = vstat(); const v = $("#vp"); if (v) v.classList.toggle("rec", S.state === "listening"); }
   function bindVoice() {
     if (!$("#vgo")) return;
@@ -301,11 +318,14 @@ ${bar}
     $("#vspk").addEventListener("change", () => { S.lastSpeaker = V("vspk"); });
     $("#vgo").onclick = () => {
       if (S.rec && S.state === "paused") { S.rec.resume(); return; }
-      const langs = (V("vlang") || "en-IN").split(", ").filter(Boolean).slice(0, 3);
-      S.rec = LG.Recorder({ langs, onfinal: onFinal, oninterim: (r) => { S.interim = r.text; const l = $("#live"); if (l) l.innerHTML = r.text ? esc(r.text) : '<i>Listening…</i>'; }, onstate: (s) => { S.state = s; if (s === "stopped") S.interim = ""; const keep = $("#live") && $("#live").innerHTML; drawVoiceBtns(); setStat(); }, onlang: () => setStat(), onerror: (e) => say(e.message) });
-      S.rec.start(); wake();
+      S.issue = null; begin(pickedLangs());
     };
+    bindIssue();
     $("#vpause").onclick = () => S.rec && S.rec.pause(); $("#vstop").onclick = stopRec;
+  }
+  function begin(langs) {
+    S.rec = LG.Recorder({ langs, local: S.local, onissue: onIssue, onfinal: onFinal, oninterim: (r) => { S.interim = r.text; const l = $("#live"); if (l) l.innerHTML = r.text ? esc(r.text) : '<i>Listening…</i>'; }, onstate: (s) => { S.state = s; if (s === "stopped") S.interim = ""; drawIssue(); const keep = $("#live") && $("#live").innerHTML; drawVoiceBtns(); setStat(); }, onlang: () => setStat(), onerror: (e) => { S.issue = e; drawIssue(); } });
+    S.rec.start(); wake();
   }
   function drawVoiceBtns() { const g = $("#vgo"); if (!g) return; g.disabled = S.state === "listening"; g.textContent = S.state === "paused" ? "▶ Resume" : "● Start recording"; $("#vpause").disabled = S.state !== "listening"; $("#vstop").disabled = S.state === "stopped"; const l = $("#live"); if (l && S.state === "stopped") l.innerHTML = "<i>Recording stopped.</i>"; }
   function stopRec() { if (S.rec) S.rec.stop(); S.state = "stopped"; unwake(); if (S.q.length) flush(); }

@@ -576,6 +576,7 @@ mom:[
 ['IATF','9.3.3.1','Management review outputs - supplemental','Decisions and actions from the review are recorded as points with an owner and target date and tracked in the Action tracker.'],
 ['ISO','5.3','Organizational roles, responsibilities and authorities','Every action names who is responsible and the target date.'],
 ['ISO','7.4','Communication','Minutes are distributed to the listed people, in the meeting language or translated.'],
+['ISO','7.1.3','Infrastructure - information and communication technology','While a meeting is being recorded the app checks that words are really coming in. If the microphone is silent or the speech service cannot be reached, it says so beside the Record button and what to do, so a discussion is not lost unnoticed.'],
 ['ISO','7.5.3','Control of documented information','Finalised minutes are locked; changes need an authorised re-open and are recorded; printable copy available.'],
 ['IATF','7.5.3.2.1','Record retention','Minutes and their points are stored with the meeting number and date, with JSON export and daily backup.'],
 ['ISO','10.2','Nonconformity and corrective action','Corrective actions raised in meetings carry owner, due date and status until Done.'],
