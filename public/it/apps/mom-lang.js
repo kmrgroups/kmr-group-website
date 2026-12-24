@@ -75,13 +75,37 @@
   /* ---------- voice (Web Speech API) ---------- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const supported = !!SR;
-  /** Recorder: langs = up to 3 speech tags; the first is used to start. If the engine hears nothing it can match, it moves to the next language. */
+  const API = SR && typeof SR.available === "function" && typeof SR.install === "function" ? SR : null;
+  const isEdge = /\bEdg\//.test(navigator.userAgent);
+  /** offline voice = the browser's own voice pack, nothing is sent out. Returns {ready:[tags], get:[tags that must be downloaded once]} */
+  async function offline(langs) {
+    const out = { ready: [], get: [] }; if (!API) return out;
+    for (const l of langs) { try { const a = await API.available({ langs: [l], processLocally: true }); if (a === "available") out.ready.push(l); else if (a === "downloadable" || a === "downloading") out.get.push(l); } catch (e) { /* this browser has no offline voice */ } }
+    return out;
+  }
+  async function installOffline(langs) { const ok = []; for (const l of langs) { try { if (await API.install({ langs: [l], processLocally: true })) ok.push(l); } catch (e) { /* not installed */ } } return ok; }
+  const ISSUE = {
+    network: isEdge ? "The words are not being typed: this computer cannot reach the browser's speech service. Check the internet connection."
+      : "The words are not being typed: this computer cannot reach Google's speech service (www.google.com). The microphone is not the problem. Open this page in Microsoft Edge, which uses a different speech service, or ask your network person to allow www.google.com.",
+    busy: "The words are not being typed: another tab or window is also using voice typing. Only one can use it at a time. Stop or close the other one.",
+    silent: "No sound is coming from the microphone. Check that it is not muted in Windows (Settings, System, Sound, Input) or by the mute key on the keyboard.",
+    notext: "The microphone hears sound, but no words are coming back. Speak closer to the microphone and check the language chosen above. If it continues, open this page in Microsoft Edge."
+  };
+  /** Recorder: o.local = use the offline voice pack. o.onissue({code,message}) reports a capture that is running but not producing words, o.onissue(null) clears it.
+      langs = up to 3 speech tags; the first is used to start. If the engine hears nothing it can match, it moves to the next language. */
   function Recorder(o) {
     let rec = null, on = false, paused = false, li = 0, langs = (o.langs && o.langs.length ? o.langs : ["en-IN"]).slice(0, 3), miss = 0, lastEnd = 0, stopping = false;
+    let local = !!o.local, own = false, fails = 0, aborts = 0, issue = "", got = false, t0 = 0, heardAt = 0, dog = null;
+    function raise(code) { if (issue === code) return; if (issue && (code === "silent" || code === "notext")) return; issue = code; const v = { code, message: ISSUE[code] }; if (o.onissue) emit("onissue", v); else emit("onerror", v); }
+    function clear() { fails = 0; aborts = 0; if (issue) { issue = ""; if (o.onissue) emit("onissue", null); } }
+    function watch() { clearInterval(dog); t0 = Date.now(); heardAt = 0; got = false; dog = setInterval(() => { if (!on || paused || got) return; const n = Date.now(); if (heardAt && n - heardAt > 25000) raise("notext"); else if (!heardAt && n - t0 > 15000) raise("silent"); }, 3000); }
+    const heard = () => { if (!heardAt) heardAt = Date.now(); if (issue === "silent") clear(); };
     const emit = (k, v) => { try { o[k] && o[k](v); } catch (e) { /* the caller's handler failed; keep listening */ } };
     function build() {
-      rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1; rec.lang = langs[li];
+      rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1; rec.lang = langs[li]; if (local) { try { rec.processLocally = true; } catch (e) { /* not known here */ } }
+      own = false; rec.onsoundstart = heard; rec.onspeechstart = heard;
       rec.onresult = (e) => {
+        got = true; clear();
         let interim = "";
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i], t = r[0].transcript;
@@ -92,23 +116,25 @@
       rec.onnomatch = () => { miss++; if (langs.length > 1 && miss >= 2) next(); };
       rec.onerror = (e) => {
         if (e.error === "no-speech") { miss++; if (langs.length > 1 && miss >= 3) next(); return; }
-        if (e.error === "aborted") return;
+        if (e.error === "aborted") { if (!own && on && !paused && ++aborts >= 3) raise("busy"); return; }   // another page took the speech service
+        if (e.error === "network") { if (++fails >= 2) raise("network"); return; }   // tried again through onend; reported once, not on every try
         if (e.error === "language-not-supported") { emit("onerror", { code: e.error, message: "This browser cannot listen in " + langs[li] + ". Choose another language, or type the points." }); if (langs.length > 1) next(); else stop(); return; }
-        if (e.error === "not-allowed" || e.error === "service-not-allowed") { emit("onerror", { code: e.error, message: "The microphone is blocked. Allow it for this site in the browser address bar, then press Start again." }); on = false; emit("onstate", "stopped"); return; }
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") { emit("onerror", { code: e.error, message: "The microphone is blocked. Allow it for this site in the browser address bar, then press Start again." }); on = false; clearInterval(dog); emit("onstate", "stopped"); return; }
         emit("onerror", { code: e.error, message: "Voice capture problem: " + e.error });
       };
       rec.onend = () => {   // the engine stops by itself after silence: start it again while the meeting is still being recorded
-        if (!on || paused || stopping) { emit("onstate", paused ? "paused" : "stopped"); return; }
+        if (stopping) return;   // stop() has already reported it; a new recording may be running by now
+        if (!on || paused) { emit("onstate", paused ? "paused" : "stopped"); return; }
         const gap = Date.now() - lastEnd; lastEnd = Date.now();
-        setTimeout(() => { if (on && !paused) { try { build(); rec.start(); } catch (x) { /* already started */ } } }, gap < 800 ? 600 : 50);
+        setTimeout(() => { if (on && !paused) { try { build(); rec.start(); } catch (x) { /* already started */ } } }, fails || aborts ? Math.min(600 * Math.pow(2, Math.min(fails + aborts, 4)), 8000) : gap < 800 ? 600 : 50);
       };
     }
-    function next() { li = (li + 1) % langs.length; miss = 0; emit("onlang", langs[li]); try { rec.abort(); } catch (e) { /* ignore */ } }
-    function start() { if (!supported) { emit("onerror", { code: "unsupported", message: "Voice capture needs Chrome, Edge or Safari. You can still type the points." }); return; } on = true; paused = false; stopping = false; miss = 0; build(); try { rec.start(); emit("onstate", "listening"); emit("onlang", langs[li]); } catch (e) { emit("onerror", { code: "start", message: "Could not start the microphone: " + e.message }); } }
+    function next() { li = (li + 1) % langs.length; miss = 0; emit("onlang", langs[li]); own = true; try { rec.abort(); } catch (e) { /* ignore */ } }
+    function start() { if (!supported) { emit("onerror", { code: "unsupported", message: "Voice capture needs Chrome, Edge or Safari. You can still type the points." }); return; } on = true; paused = false; stopping = false; miss = 0; issue = ""; fails = aborts = 0; watch(); build(); try { rec.start(); emit("onstate", "listening"); emit("onlang", langs[li]); } catch (e) { emit("onerror", { code: "start", message: "Could not start the microphone: " + e.message }); } }
     function pause() { paused = true; try { rec.stop(); } catch (e) { /* ignore */ } emit("onstate", "paused"); }
-    function resume() { paused = false; on = true; build(); try { rec.start(); emit("onstate", "listening"); } catch (e) { /* ignore */ } }
-    function stop() { stopping = true; on = false; paused = false; try { rec.stop(); } catch (e) { /* ignore */ } emit("onstate", "stopped"); }
-    function setLang(tag) { const i = langs.indexOf(tag); if (i >= 0) li = i; else { langs[li] = tag; } try { rec.abort(); } catch (e) { /* restarts through onend */ } emit("onlang", langs[li]); }
+    function resume() { paused = false; on = true; watch(); build(); try { rec.start(); emit("onstate", "listening"); } catch (e) { /* ignore */ } }
+    function stop() { stopping = true; on = false; paused = false; clearInterval(dog); clear(); try { rec.stop(); } catch (e) { /* ignore */ } emit("onstate", "stopped"); }
+    function setLang(tag) { const i = langs.indexOf(tag); if (i >= 0) li = i; else { langs[li] = tag; } own = true; try { rec.abort(); } catch (e) { /* restarts through onend */ } emit("onlang", langs[li]); }
     return { start, pause, resume, stop, setLang, setLangs(a) { langs = a.slice(0, 3); li = 0; }, get lang() { return langs[li]; }, get active() { return on && !paused; } };
   }
 
@@ -167,5 +193,5 @@
     const points = chunks.map((c) => tidy(c)).filter((c) => c.length > 2).map((w) => ({ what: w, ptype: kind(w), who: guessWho(w, names), when_on: guessWhen(w, base) || null }));
     return { topic, points };
   }
-  window.MOMLang = { list: L, byTag, label, detect, translate, Recorder, supported, guessWhen, guessWho, frame };
+  window.MOMLang = { list: L, byTag, label, detect, translate, Recorder, supported, offline, installOffline, guessWhen, guessWho, frame };
 })();
