@@ -7,8 +7,8 @@ import EsbeeGallery, { type GalleryItem } from "./EsbeeGallery";
 const RED = "#C8102E";
 const NAVY = "#0A1F44";
 
-const PHONE = "+91 99942 69441";
-const PHONE_LINK = "tel:+919994269441";
+const PHONE = "+91 90353 85048";
+const PHONE_LINK = "tel:+919035385048";
 const EMAIL = "rajavelu@nerigroup.in";
 
 const NAV = [["About", "#about"], ["Leadership", "#leadership"], ["Parts", "#parts"], ["Products", "#products"], ["Machines", "#machines"], ["Inspection", "#inspection"], ["Quality", "#quality"], ["Capabilities", "#capabilities"], ["Tolerances", "#tolerances"], ["How we work", "#process"], ["Digital", "#digital"], ["Awards", "#awards"], ["Plants", "#plants"], ["Customers", "#customers"], ["Contact", "#rfq"]];
