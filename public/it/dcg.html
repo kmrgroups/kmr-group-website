@@ -56,8 +56,8 @@ tr.done td:nth-child(3) b{color:var(--mut);text-decoration:line-through}tr.na{op
 @media print{@page{size:A4;margin:6mm}.a4{margin:0;width:100%;min-height:250mm;page-break-after:always}.a4:last-child{page-break-after:auto}}
 </style></head><body>
 <header><span class="clogo" id="clogo" hidden></span><div><h1>Delivery Challan &amp; GRN</h1><small id="co">Loading…</small></div><div style="flex:1"></div><span class="chip x" id="role"></span></header>
-<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="dc" href="#go=dc">Delivery challans</a><a class="tab" data-t="grn" href="#go=grn">GRN</a><a class="tab" data-t="po" href="#go=po">Purchase orders</a><a class="tab" data-t="sched" href="#go=sched">Delivery schedules</a><a class="tab" data-t="pend" href="#go=pend">Pending returns</a></div>
-<main><div class="panel"><div id="msg"></div><section id="std"></section><section id="dash" class="hide"></section><section id="dc" class="hide"></section><section id="grn" class="hide"></section><section id="po" class="hide"></section><section id="sched" class="hide"></section><section id="pend" class="hide"></section></div></main>
+<div class="tabs"><a class="tab on" data-t="std" href="#go=std">Standards alignment</a><a class="tab" data-t="dash" href="#go=dash">Dashboard</a><a class="tab" data-t="dc" href="#go=dc">Delivery challans</a><a class="tab" data-t="grn" href="#go=grn">GRN</a><a class="tab" data-t="po" href="#go=po">Purchase orders</a><a class="tab" data-t="sched" href="#go=sched">Delivery schedules</a><a class="tab" data-t="pend" href="#go=pend">Pending returns</a><a class="tab" data-t="rate" href="#go=rate">Part weight &amp; rate</a></div>
+<main><div class="panel"><div id="msg"></div><section id="std"></section><section id="dash" class="hide"></section><section id="dc" class="hide"></section><section id="grn" class="hide"></section><section id="po" class="hide"></section><section id="sched" class="hide"></section><section id="pend" class="hide"></section><section id="rate" class="hide"></section></div></main>
 <script src="/it/apps/qp-core.js"></script><script src="/it/apps/kmr-mobile.js"></script>
 <script>
 const {$,esc,fmt,say,call}=QP;
@@ -102,17 +102,16 @@ async function pickParty(){
     e._why=p.noreturn==='own'?'Goods to your own unit do not come back, so this challan is set to Non-returnable.':'Test samples do not come back, so this challan is set to Non-returnable.'}
   await fillParts();
 }
-/* Net weight, rate, HSN and unit of the parts, from the earlier challans (same supplier first), as the ERP does. What a person typed is never changed. */
+/* As in the ERP: each part has one weight and one rate (Part weight & rate list). Net weight = quantity x weight, taxable value = quantity x rate. What a person typed is never changed. */
 async function fillParts(){
   const e=S.edit,codes=[...new Set(e.lines.filter(l=>l.item_code&&!l.instrument_id).map(l=>l.item_code))];
-  if(codes.length){const inf=await call('kmr_dcg_part_info',{p_party:e.party_name||'',p_codes:codes});if(S.edit!==e)return;
-    e.lines.forEach(l=>{const i=inf[l.item_code];if(!l.item_code||l.instrument_id)return;
-      if(!i){l._src='No earlier challan for this part. Type the weight and rate.';return}
+  if(codes.length){const inf=await call('kmr_dcg_part_info',{p_codes:codes});if(S.edit!==e)return;
+    e.lines.forEach(l=>{if(!l.item_code||l.instrument_id)return;const i=inf[l.item_code]||{};
       if(i.wt&&(l.x_net_wt===''||l.x_net_wt==null||l._wa)){l._w1=i.wt;l._wa=true}
       if(i.rate&&(l.x_rate===''||l.x_rate==null||l._ra)){l.x_rate=String(i.rate);l._ra=true}
       if(!l.hsn&&i.hsn){l.hsn=i.hsn;l._ha=true}
-      const src=[];if(i.wt)src.push('Weight '+(+(+i.wt).toFixed(5))+' kg each, from '+(i.wt_from==='challans'?'earlier challans':'the part master'));else src.push('No weight on record: type it');
-      if(i.rate)src.push('rate from '+i.rate_dc+' ('+fmt(i.rate_date)+')'+(i.rate_other?', sent to '+i.rate_other:''));else src.push('no earlier rate: type it');l._src=src.join(' · ')});}
+      l._nr=!i.rate;l._nw=!i.wt;l._chk=i.src==='check';
+      l._src=(i.wt?'One piece '+(+(+i.wt).toFixed(5))+' kg':'Weight not known: type it')+' · '+(i.rate?'rate ₹'+i.rate+(l._chk?' is the most used, but the ERP rate keeps changing. Please check':''):'rate not known: type it once, it is remembered')})}
   e.lines.forEach(calcLine);
 }
 function calcLine(l){const q=+l.qty||0;if(l._wa&&l._w1)l.x_net_wt=q?String(r3(q*l._w1)):'';if(l.x_rate!==''&&l.x_rate!=null)l.value=q?String(r2(q*(+l.x_rate||0))):''}
@@ -122,7 +121,7 @@ async function route(){
   const go=hashGo();
   if(go!==S.go){S.view=null;S.edit=null;S.grn=null;S.gi=false;S.pc=false;S.po=null;S.sch=null;S.sview=null;S.go=go}
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===go));
-  ['std','dash','dc','grn','po','sched','pend'].forEach(s=>$('#'+s).classList.toggle('hide',s!==go));
+  ['std','dash','dc','grn','po','sched','pend','rate'].forEach(s=>$('#'+s).classList.toggle('hide',s!==go));
   if(go==='std'){KMRStd.draw($('#std'),'dcg');return}
   try{await load();S.stale=false;paint()}catch(e){say(e.message)}
 }
@@ -133,7 +132,7 @@ function olderBar(){let el=$('#older');if(!el){el=document.createElement('div');
 function paint(){
   olderBar();
   const go=hashGo();
-  ({dash:drawDash,dc:drawDc,grn:drawGrn,po:drawPo,sched:drawSched,pend:drawPend}[go]||(()=>{}))();
+  ({dash:drawDash,dc:drawDc,grn:drawGrn,po:drawPo,sched:drawSched,pend:drawPend,rate:drawRate}[go]||(()=>{}))();
   const tabs={dc:document.querySelector('[data-t=dc]'),pend:document.querySelector('[data-t=pend]')};
   const od=S.d.dcs.filter(overdue).length;
   if(tabs.pend)tabs.pend.innerHTML='Pending returns'+(od?` <span class="cp cr">${od}</span>`:'');
@@ -194,7 +193,7 @@ const itemOpts=(k)=>k==='gauges'&&hubG()?gaugeList().map(g=>`<option value="${es
 const itemBox=(o)=>{const k=S.ik||(o==='dc'&&S.edit.purpose==='calibration'?'gauges':'parts'),n=((S.items||{}).items||[]).length,hub=o==='dc'&&QP.ctx.has_calib;
   const lim=new Date(Date.now()+19800000+30*864e5).toISOString().slice(0,10),have=new Set(((S.edit||{}).lines||[]).map(l=>l.instrument_id)),soon=hub&&S.edit.purpose==='calibration'?(S.d.instruments||[]).filter(i=>i.status==='In use'&&i.next_due&&i.next_due<=lim&&!have.has(i.id)).length:0;
   return `<div class="box noprint"><h3>Add items</h3><div class="row"><select id="ibt" aria-label="Kind of item" style="max-width:170px">${Object.entries(KIND).map(([v,l])=>`<option value="${v}" ${v===k?'selected':''}>${l}</option>`).join('')}</select><input id="ibi" list="ibl" placeholder="Type a code or name to search…" style="max-width:380px"><datalist id="ibl">${itemOpts(k)}</datalist><button class="btn o sm" data-a="${o}-addi">Add item</button>${soon?`<button class="btn o sm" data-a="dc-adddue">Add all ${soon} gauges due in 30 days or overdue</button>`:''}</div>
-  <p class="note">${o==='dc'?'Parts: net weight, rate and taxable value fill in by themselves. ':''}${hub?'Gauges: the gauge shows as <b>Out for calibration</b> in Calibration Hub until it is received back on a GRN (Goods Receipt Note). ':''}${n||hub?'For anything not in the list use “+ Add item” below and type it.':'The Operations Master has no items yet. Type the items in the lines below.'}</p></div>`};
+  <p class="note">${o==='dc'?'Parts: net weight, rate and taxable value come from the <a href="#go=rate">Part weight &amp; rate</a> list. ':''}${hub?'Gauges: the gauge shows as <b>Out for calibration</b> in Calibration Hub until it is received back on a GRN (Goods Receipt Note). ':''}${n||hub?'For anything not in the list use “+ Add item” below and type it.':'The Operations Master has no items yet. Type the items in the lines below.'}</p></div>`};
 const pickItem=()=>{const v=($('#ibi')||{}).value||'',k=($('#ibt')||{}).value||'parts';if(k==='gauges'&&hubG()){const g=gaugeList().find(x=>x.v===v||nk(x.v.split(' — ')[0])===nk(v));if(g&&g.id){const i=instOf(g.id);return {instrument_id:i.id,item_code:i.tag,description:i.name+' ('+i.tag+')'}}}
   const c=v.split(' — ')[0].trim(),it=itemList(k).find(i=>i.code===c||(i.code+' — '+i.name)===v)||itemList(k).find(i=>c&&nk(i.code)===nk(c));return it?{item_code:it.code,description:it.name+(it.info?' ('+it.info+')':''),uom:it.uom||'Nos',hsn:it.hsn||''}:null};
 document.addEventListener('change',(e)=>{if(e.target.id==='ibt'){S.ik=e.target.value;const dl=$('#ibl');if(dl)dl.innerHTML=itemOpts(S.ik);const i=$('#ibi');if(i)i.value=''}});
@@ -205,7 +204,7 @@ function editDc(){
   const e=S.edit,pur=e.kind==='returnable'?PUR_R:PUR_N;
   if(!pur.includes(e.purpose))e.purpose=pur[0];
   const lines=e.lines.map((l,i)=>{const g=l.instrument_id?instOf(l.instrument_id):null;return `<tr><td>${i+1}</td><td>${g?`<span class="cp cb">${esc(g.tag)}</span>`:''}</td>
-   <td><input data-o="edit" data-l="${i}" data-f="item_code" value="${esc(l.item_code)}"></td><td class="w"><input data-o="edit" data-l="${i}" data-f="description" value="${esc(l.description)}">${l._src?`<div class="note noprint" style="margin:2px 0 0;white-space:normal">${esc(l._src)}</div>`:''}</td>
+   <td><input data-o="edit" data-l="${i}" data-f="item_code" value="${esc(l.item_code)}"></td><td class="w"><input data-o="edit" data-l="${i}" data-f="description" value="${esc(l.description)}">${l._src?`<div class="note noprint" style="margin:2px 0 0;white-space:normal;${l._chk||l._nr?'color:#b45309;font-weight:600':''}">${esc(l._src)}</div>`:''}</td>
    <td><input data-o="edit" data-l="${i}" data-f="hsn" value="${esc(l.hsn)}" style="min-width:80px"></td><td><input data-o="edit" data-l="${i}" data-f="uom" value="${esc(l.uom)}" style="min-width:60px"></td>
    <td><input data-o="edit" data-l="${i}" data-f="qty" type="number" step="any" inputmode="decimal" value="${esc(l.qty)}"></td><td><input data-o="edit" data-l="${i}" data-f="x_net_wt" type="number" step="any" inputmode="decimal" value="${esc(l.x_net_wt)}"></td><td><input data-o="edit" data-l="${i}" data-f="x_rate" type="number" step="any" inputmode="decimal" value="${esc(l.x_rate)}"></td><td><input data-o="edit" data-l="${i}" data-f="value" type="number" step="any" inputmode="decimal" value="${esc(l.value)}"></td><td><input data-o="edit" data-l="${i}" data-f="x_packages" value="${esc(l.x_packages)}" placeholder="(12) Plastic tray" style="min-width:130px"></td>
    <td><button class="btn o sm" data-a="dc-rm" data-i="${i}" title="Remove">✕</button></td></tr>`}).join('');
@@ -231,6 +230,8 @@ const dcPayload=()=>{const e=S.edit;return {id:e.id||null,dc_date:e.dc_date,kind
 async function saveDc(issue){
   const pl=dcPayload(),id=await call('kmr_dcg_dc_save',{p:pl});
   await call('kmr_dcg_dc_extra_save',{p_id:id,p_extra:pl.extra,p_lines:S.edit.lines.filter(l=>l.description.trim()||l.instrument_id).map(l=>({net_wt:l.x_net_wt||'',rate:l.x_rate||'',packages:l.x_packages||''}))});
+  const nw=S.edit.lines.filter(l=>l.item_code&&!l.instrument_id&&+l.qty>0&&((l._nr&&+l.x_rate>0)||(l._nw&&+l.x_net_wt>0))).map(l=>({code:l.item_code,name:l.description,hsn:l.hsn,uom:l.uom,rate:l.x_rate||'',weight_kg:+l.x_net_wt>0?String(+(+l.x_net_wt/+l.qty).toFixed(5)):''}));
+  if(issue&&nw.length)await call('kmr_dcg_rates_save',{p:nw});
   if(issue){
     const r=await call('kmr_dcg_dc_issue',{p_id:id});
     S.edit=null;await load();S.view={k:'dc',id};paint();
@@ -558,6 +559,21 @@ async function drawClosed(){
   <div class="sc" style="max-height:44vh"><table class="lt"><thead><tr><th>DC no.</th><th>Date</th><th>Sent to</th><th>Part code / item</th><th>Work</th><th>Why closed</th><th>Closed by</th><th></th></tr></thead><tbody>${z.rows.map(d=>`<tr><td><b>${esc(d.dc_no)}</b></td><td>${fmt(d.dc_date)}</td><td>${esc(d.party_name)}</td><td>${esc(String(d.items||'').slice(0,120))}</td><td>${esc(d.nature||PUR[d.purpose]||'')}</td><td>${CRULE[d.close_rule]}${d.close_note?'<div class="mut">'+esc(d.close_note)+'</div>':''}</td><td>${esc(d.closed_by||'')}<div class="mut" style="font-size:12px">${d.closed_at?new Date(d.closed_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):''}</div></td><td>${canEdit()?`<button class="btn o sm" data-a="pend-reopen" data-id="${d.id}">Put back to pending</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="mut">None.</td></tr>'}</tbody></table></div></div>`;
 }
 
+/* ===================== PART WEIGHT & RATE ===================== */
+const RSRC={erp:['From the ERP','cg'],check:['Please check','ca'],typed:['Set here','cb']};
+async function drawRate(keep){
+  if(!keep||!S.rates)S.rates=(await call('kmr_dcg_rates',{})).map(r=>({...r,weight_kg:r.weight_kg==null?'':String(+r.weight_kg),rate:r.rate==null?'':String(+r.rate)}));
+  if(hashGo()!=='rate')return;const f=S.rf||'',q=nk(S.rq||''),all=S.rates,n=(k)=>all.filter(r=>r.source===k).length,ro=canEdit()?'':'disabled';
+  const L=all.map((r,i)=>({r,i})).filter(({r})=>r._new||((!f||(f==='blank'?!r.rate||!r.weight_kg:r.source===f))&&(!q||nk(r.code).includes(q)||nk(r.name).includes(q))));
+  const inp=(r,i,k,t,w)=>`<input data-rt="${i}" data-k="${k}" ${t?'type="number" step="any" inputmode="decimal"':''} value="${esc(r[k]==null?'':r[k])}" ${ro} style="min-width:${w||80}px">`;
+  $('#rate').innerHTML=`<div class="row noprint"><input id="rq" value="${esc(S.rq||'')}" placeholder="Part code or name" style="max-width:260px"><select id="rf" style="max-width:240px">${[['','All parts ('+all.length+')'],['check','Please check ('+n('check')+')'],['erp','From the ERP ('+n('erp')+')'],['typed','Set here ('+n('typed')+')'],['blank','Weight or rate missing']].map(([v,l])=>`<option value="${v}" ${v===f?'selected':''}>${l}</option>`).join('')}</select><span class="grow"></span>${canEdit()?'<button class="btn o" data-a="rate-add">+ Add part</button><button class="btn" data-a="rate-save">Save changes</button>':''}</div>
+  <p class="note">One weight and one rate for each part, as in the ERP. On a challan: <b>Net weight = quantity × weight of one piece</b> and <b>Taxable value = quantity × rate</b>. <b>From the ERP</b>: the ERP uses this value. <b>Please check</b>: the rate in the ERP keeps changing, so the most used one is shown. Type the right one and press Save changes; after that the ERP does not change it.</p>
+  <div class="sc"><table class="lt" data-nofilter><thead><tr><th>S.No</th><th>Part code</th><th>Part name</th><th class="n">Weight of one piece (kg)</th><th class="n">Rate ₹</th><th>HSN</th><th>Unit</th><th>Where from</th><th>Last ERP challan</th><th></th></tr></thead><tbody>${L.map(({r,i},x)=>`<tr ${r.source==='check'&&!r._d?'style="background:#fef9c3"':''}><td>${x+1}</td><td>${r._new?inp(r,i,'code','',120):`<b>${esc(r.code)}</b>`}</td><td>${r._new?inp(r,i,'name','',160):esc(r.name||'')}</td><td>${inp(r,i,'weight_kg',1)}</td><td>${inp(r,i,'rate',1)}</td><td>${inp(r,i,'hsn')}</td><td>${inp(r,i,'uom','',60)}</td><td>${r._d?'<span class="cp cm">Not saved</span>':chip(RSRC,r.source)}${r.source==='check'&&r.n?`<div class="mut" style="font-size:12px">₹${esc(r.rate)} on ${r.same} of last ${r.n}</div>`:r.source==='typed'&&!r._new?`<div class="mut" style="font-size:12px">${esc(r.updated_by||'')}</div>`:''}</td><td>${esc(r.last_dc||'')}${r.last_date?'<div class="mut" style="font-size:12px">'+fmt(r.last_date)+'</div>':''}</td><td>${canEdit()&&r.source==='typed'&&r.last_dc&&!r._new?`<button class="btn o sm" data-a="rate-reset" data-i="${i}">Use the ERP value</button>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="mut">No parts found.</td></tr>'}</tbody></table></div>`;
+  rep('Part weight and rate list',td(),'06');
+}
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.rt!==undefined&&S.rates){const r=S.rates[+t.dataset.rt];r[t.dataset.k]=t.value;r._d=true}});
+document.addEventListener('change',e=>{if(e.target.id==='rf'){S.rf=e.target.value;bg(()=>drawRate(true))}if(e.target.id==='rq'){S.rq=e.target.value;bg(()=>drawRate(true))}});
+
 /* ===================== DASHBOARD ===================== */
 function drawDash(){
   const fs=fyStart(),mo=td().slice(0,7),live=S.d.dcs.filter(d=>d.status!=='draft'&&d.status!=='cancelled'),fy=live.filter(d=>d.dc_date>=fs);
@@ -652,6 +668,9 @@ document.addEventListener('click',(e)=>{
       case 'grn-invsave':{const o=S.gio;await call('kmr_dcg_grn_inv',{p_id:S.view.id,p_extra:headX(o),p_lines:o.lines.map(lineX),p_doc_no:o.party_doc_no,p_doc_date:o.party_doc_date||null});S.gi=false;S.grn=null;await load();docGrn(S.view.id);say('Supplier invoice details saved.',true);break}
       case 'pend-close':{const d=dcOf(id),r=await ask('Close '+d.dc_no+' without a GRN? Type the reason (for example: used up in testing).','');if(!r)return;if(!(await yes('Please confirm again: '+d.dc_no+' leaves the pending list. It is kept in the log, and you can put it back.')))return;await call('kmr_dcg_dc_close',{p_id:id,p_reason:r});await reload();say(d.dc_no+' closed without a GRN.',true);break}
       case 'pend-closed':S.pc=!S.pc;S.crule='';S.cq='';drawPend();if(S.pc)await drawClosed();break;
+      case 'rate-add':S.rates=S.rates||[];S.rates.unshift({code:'',name:'',weight_kg:'',rate:'',hsn:'',uom:'Nos',source:'typed',_new:true,_d:true});await drawRate(true);break;
+      case 'rate-save':{const L=(S.rates||[]).filter(r=>r._d&&(!r._new||String(r.code).trim()));if(!L.length)return say('Nothing was changed.');await call('kmr_dcg_rates_save',{p:L.map(r=>({code:r.code,name:r.name||'',weight_kg:r.weight_kg||'',rate:r.rate||'',hsn:r.hsn||'',uom:r.uom||''}))});await drawRate();say(L.length+' part(s) saved. New challans use these values.',true);break}
+      case 'rate-reset':{const r=S.rates[i];if(!(await yes('Use the ERP value again for '+r.code+'?')))return;await call('kmr_dcg_rates_save',{p:[{code:r.code,reset:true}]});await drawRate();say(r.code+' follows the ERP again.',true);break}
       case 'pend-find':S.cq=($('#cq')||{}).value||'';await drawClosed();break;
       case 'pend-reopen':if(await yes('Put this challan back on the pending list?')){await call('kmr_dcg_dc_reopen',{p_id:id});await load();paint();if(S.pc)await drawClosed();say('The challan is pending again.',true)}break;
       case 'grn-cancel':{const r=await ask('Reason for cancelling this GRN? The challan / PO balance and the raw material stock will be put back.','');if(!r)return;const x=await call('kmr_dcg_grn_cancel',{p_id:id,p_reason:r});await reload();say('GRN cancelled.'+(x&&x.cal_records_kept?' The calibration record it made is still in Calibration Hub; delete it there if it is wrong.':''),true);break}
