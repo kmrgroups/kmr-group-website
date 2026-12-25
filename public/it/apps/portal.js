@@ -227,7 +227,7 @@
         ${plants.length > 1 ? `<label style="display:block;padding:6px 10px"><small style="display:block;opacity:.7;margin-bottom:3px">Plant</small><select id="plantSel" style="width:100%;padding:6px;border-radius:8px">${plants.map((x) => `<option value="${esc(x.slug)}"${x.slug === SLUG ? " selected" : ""}>${esc(x.is_main ? "Main · " + x.name : x.plant_code + " · " + x.name.split(" – ").pop())}</option>`).join("")}${plants[0].is_all ? `<option value="__all"${view === "plants" ? " selected" : ""}>★ All plants · dashboard</option>` : ""}</select></label>` : ""}
         <h4>Your apps</h4>${mine.map((r) => `<a href="${appHref(r.product_code)}" data-open="${r.product_code}"><i style="background:${META[r.product_code]?.color || "#999"}"></i>${esc(r.product_name)}${r.ok ? "" : '<span class="lock">Paused</span>'}</a>`).join("") || `<small style="padding:0 10px;opacity:.6">No apps yet</small>`}
         ${ops || isAdmin ? `<h4>Masters</h4>` : ""}${ops ? `<a href="${viewHref("ops")}" data-ops="1"><i style="background:#0EA5E9"></i>Operations Master</a>` : ""}${isAdmin ? `<a href="${viewHref("data")}" data-datam="1"><i style="background:#0EA5E9"></i>Data Master</a><a href="${viewHref("grand")}" data-grand="1"><i style="background:#B45309"></i>Grand Master</a>` : ""}
-        ${isAdmin ? `<h4>Administration</h4><a href="${viewHref("company")}" data-admin="company"><i style="background:#F3C55A"></i>Company details &amp; logo</a><a href="${viewHref("users")}" data-admin="users"><i style="background:#F3C55A"></i>Users &amp; access</a><a href="${viewHref("notif")}" data-admin="notif"><i style="background:#F3C55A"></i>Notification settings</a><a href="${viewHref("digest")}" data-admin="digest" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Management mail: content</a><a href="${viewHref("wa")}" data-admin="wa" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Evening report: people &amp; sheets</a><a href="${viewHref("wagroups")}" data-admin="wagroups" style="padding-left:34px;font-size:.93em"><i style="background:#25D366"></i>WhatsApp groups</a><a href="${viewHref("finance")}" data-admin="finance" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Finance mail: content</a><a href="${viewHref("backup")}" data-admin="backup"><i style="background:#F3C55A"></i>Daily backup mail</a><a href="${viewHref("signs")}" data-admin="signs"><i style="background:#F3C55A"></i>Document signatures</a><a href="${viewHref("invoices")}" data-admin="invoices"><i style="background:#F3C55A"></i>Invoices &amp; payments</a>` : ""}
+        ${isAdmin ? `<h4>Administration</h4><a href="${viewHref("company")}" data-admin="company"><i style="background:#F3C55A"></i>Company details &amp; logo</a><a href="${viewHref("users")}" data-admin="users"><i style="background:#F3C55A"></i>Users &amp; access</a><a href="${viewHref("notif")}" data-admin="notif"><i style="background:#F3C55A"></i>Notification settings</a><a href="${viewHref("digest")}" data-admin="digest" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Management mail: content</a><a href="${viewHref("wa")}" data-admin="wa" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Evening report: people &amp; sheets</a><a href="${viewHref("wagroups")}" data-admin="wagroups" style="padding-left:34px;font-size:.93em"><i style="background:#25D366"></i>WhatsApp groups</a><a href="${viewHref("wash")}" data-admin="wash" style="padding-left:34px;font-size:.93em"><i style="background:#25D366"></i>WhatsApp from phone: who can send</a><a href="${viewHref("finance")}" data-admin="finance" style="padding-left:34px;font-size:.93em"><i style="background:#F3C55A"></i>Finance mail: content</a><a href="${viewHref("backup")}" data-admin="backup"><i style="background:#F3C55A"></i>Daily backup mail</a><a href="${viewHref("signs")}" data-admin="signs"><i style="background:#F3C55A"></i>Document signatures</a><a href="${viewHref("invoices")}" data-admin="invoices"><i style="background:#F3C55A"></i>Invoices &amp; payments</a>` : ""}
         <h4>More KMR apps</h4>${others.map((r) => `<a href="${appHref(r.product_code)}" data-open="${r.product_code}"><i style="background:${META[r.product_code]?.color || "#999"}"></i>${esc(r.product_name)}<span class="lock">Try</span></a>`).join("")}
         ${SOON.map(([k, n]) => `<button data-soon="${k}" data-name="${esc(n)}"><i style="background:#64748b"></i>${esc(n)}<span class="lock">Soon</span></button>`).join("")}
         <a href="/it/digital-records.html" id="drn" target="_blank" rel="noopener"><i style="background:#14B8A6"></i>Digital records notice</a>
@@ -253,7 +253,7 @@
       mn.querySelectorAll("[data-name]").forEach((t) => { if (t.closest(".tb")) return; t.style.display = !q || (t.dataset.name + " " + t.textContent.toLowerCase()).includes(q) ? "" : "none"; });
       mn.querySelectorAll(".grp:not(.pane)").forEach((g) => { g.style.display = [...g.querySelectorAll("[data-name]")].some((t) => t.style.display !== "none") ? "" : "none"; }); }; }
     onLink("[data-open]", (b) => open(b.dataset.open));
-    onLink("[data-admin]", (b) => (b.dataset.admin === "company" ? companyView() : b.dataset.admin === "invoices" ? invoicesView() : b.dataset.admin === "notif" ? notifView() : b.dataset.admin === "digest" ? digestView() : b.dataset.admin === "wa" ? waView() : b.dataset.admin === "wagroups" ? wagView() : b.dataset.admin === "backup" ? backupView() : b.dataset.admin === "signs" ? signsView() : b.dataset.admin === "finance" ? financeView() : usersView()));
+    onLink("[data-admin]", (b) => (b.dataset.admin === "company" ? companyView() : b.dataset.admin === "invoices" ? invoicesView() : b.dataset.admin === "notif" ? notifView() : b.dataset.admin === "digest" ? digestView() : b.dataset.admin === "wa" ? waView() : b.dataset.admin === "wagroups" ? wagView() : b.dataset.admin === "wash" ? washView() : b.dataset.admin === "backup" ? backupView() : b.dataset.admin === "signs" ? signsView() : b.dataset.admin === "finance" ? financeView() : usersView()));
     onLink("[data-datam]", () => dataView());
     onLink("[data-grand]", () => grandView());
     onLink("[data-ops]", () => opsView());
@@ -687,6 +687,44 @@
     m.querySelectorAll("[data-t]").forEach((b) => (b.onclick = async () => { const x = groups[+b.dataset.t]; msg("Sending test to " + x.name + "…"); const r = await api({ action: "test", group: x.id }); msg(r.ok ? "Test sent to " + x.name + ". Check the group." : r.error, r.ok); }));
   }
 
+  /* WhatsApp from the phone (no gateway, no blocking risk): the logins ticked here see "WhatsApp reports" on the KMR Mobile link, get a phone alert
+     at report time and send the unit report and the invoice report to their WhatsApp groups in one tap. One list for the whole company. */
+  async function washView(note) {
+    setView("wash");
+    const m = mainEl(), T0 = "WhatsApp from phone: who can send", S0 = "The people ticked here see \"WhatsApp reports\" on the KMR Mobile link. At report time their phone beeps; they open it, press Send to WhatsApp, tick their groups and press Send. Any group size, free, and no risk of the number being blocked. The unit report and the invoice report stay separate, at the times in Notification settings.";
+    m.innerHTML = adminHead(T0, S0) + `<p class="msg">Loading…</p>`; bindBack();
+    const { data: g, error } = await sb.rpc("kmr_wash_people_get", { p_slug: SLUG });
+    if (error) { m.querySelector(".msg").textContent = /does not exist|Could not find/i.test(error.message) ? "This needs the latest KMR database update (0295). Please contact KMR support." : error.message; return; }
+    const on = new Set(g.allowed || []), users = g.users || [];
+    (g.allowed || []).forEach((e) => { if (!users.some((u) => u.email === e)) users.push({ email: e, name: e }); });
+    const th = (t, w) => `<th style="${w ? "width:" + w + ";" : ""}text-align:left;padding:8px;font-size:13px;position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line)">${t}</th>`;
+    const td = (t, x) => `<td style="padding:8px;border-bottom:1px solid var(--line);${x || ""}">${t}</td>`;
+    const mob = location.origin + "/it/m.html?co=" + encodeURIComponent(SLUG);
+    m.innerHTML = adminHead(T0, S0) + (note ? `<div class="card" style="border-color:#1E7B4A;background:#E7F8EF;margin-bottom:14px">${note}</div>` : "") + `
+      <div style="width:100%">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><input id="wsQ" placeholder="Search name or e-mail…" style="flex:1;min-width:220px;padding:8px 10px"><a href="#" id="wsAll">Tick all shown</a><a href="#" id="wsNone">Untick all shown</a></div>
+        <div style="overflow:auto;max-height:60vh"><table style="border-collapse:collapse;width:100%;table-layout:fixed"><thead><tr>${th("Sl no", "60px")}${th("Name")}${th("Login e-mail")}${th("Can send from phone", "170px")}</tr></thead>
+        <tbody>${users.map((u, i) => `<tr data-e="${esc(u.email)}" data-s="${esc((u.name + " " + u.email).toLowerCase())}">${td(i + 1)}${td(esc(u.name))}${td(esc(u.email))}${td(`<input type="checkbox" ${on.has(u.email) ? "checked" : ""}>`, "text-align:center")}</tr>`).join("")}</tbody></table></div>
+        <div style="display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap"><button class="btn" id="wsSave">Save</button><span class="msg" id="wsMsg"></span></div>
+        <p style="font-size:13px;color:var(--muted);margin-top:14px">The KMR Mobile link: <a href="${esc(mob)}" target="_blank" rel="noopener">${esc(mob)}</a>. KMR staff always see the option. Removing a person here hides it from them at once.</p>
+      </div>`;
+    bindBack();
+    const rows = () => [...m.querySelectorAll("tr[data-e]")];
+    $("#wsQ").oninput = (e) => { const q = e.target.value.trim().toLowerCase(); rows().forEach((r) => { r.style.display = !q || r.dataset.s.includes(q) ? "" : "none"; }); };
+    $("#wsAll").onclick = (e) => { e.preventDefault(); rows().filter((r) => r.style.display !== "none").forEach((r) => { r.querySelector("input").checked = true; }); };
+    $("#wsNone").onclick = (e) => { e.preventDefault(); rows().filter((r) => r.style.display !== "none").forEach((r) => { r.querySelector("input").checked = false; }); };
+    $("#wsSave").onclick = async () => {
+      const list = rows().filter((r) => r.querySelector("input").checked).map((r) => r.dataset.e);
+      const removed = [...on].filter((e) => !list.includes(e));
+      if (removed.length && !confirm("Remove " + removed.length + " person(s) from sending reports from the phone?")) return;
+      if (removed.length && !confirm("Please confirm again: remove " + removed.join(", ") + "?")) return;
+      $("#wsMsg").textContent = "Saving…";
+      const { data: n, error: e2 } = await sb.rpc("kmr_wash_people_set", { p_slug: SLUG, p_emails: list });
+      if (e2) { $("#wsMsg").textContent = e2.message; return; }
+      washView("Saved. " + n + " person" + (n === 1 ? "" : "s") + " can send the reports to WhatsApp from the phone.");
+    };
+  }
+
   async function waView() {
     setView("wa");
     const m = mainEl(), T0 = "Evening report: people & sheets", S0 = "Which people get which sheets. When and how often it is sent is set under Notification settings. At the time set in Notification settings the unit's sales value (plan, done, pending), today's invoices, dispatch status, customer-wise schedule, raw material / forging slug stock and stage-wise stock go on WhatsApp as clear pictures, one message per sheet. Choose who receives which unit and which sheets.";
@@ -1006,6 +1044,7 @@
     else if (HASH === "digest" && isAdmin) digestView();
     else if (HASH === "wa" && isAdmin) waView();
     else if (HASH === "wagroups" && isAdmin) wagView();
+    else if (HASH === "wash" && isAdmin) washView();
     else if (HASH === "backup" && isAdmin) backupView();
     else if (HASH === "signs" && isAdmin) signsView();
     else if (HASH === "finance" && isAdmin) financeView();
