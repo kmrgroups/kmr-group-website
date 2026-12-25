@@ -82,10 +82,20 @@ main{padding:12px;max-width:720px;margin:auto}
       return `<div class="wa"><h3>${esc(t)}</h3><div class="mut" style="font-size:13px">${esc(s)}${it.day ? " · " + dmy(it.day) : ""}</div>
         ${it.files.length ? `<div class="pics">${it.files.map((f) => `<img src="${esc(f.url)}" alt="${esc(f.title)}" loading="lazy">`).join("")}</div>
         <button class="wabtn" data-wa="${i}">Send to WhatsApp${it.files.length > 1 ? " (" + it.files.length + " pictures)" : ""}</button>
-        <div class="sent">${sent.length ? "✔ Sent: " + sent.join(", ") : "Not sent yet today."}</div>` : `<p class="mut" style="margin:10px 0 0">No report yet. It appears here at the report time (Notification settings).</p>`}</div>`;
+        <div class="sent">${sent.length ? "✔ Sent: " + sent.join(", ") : "Not sent yet today."}</div>` : `<p class="mut" style="margin:10px 0 0">No report yet. It appears here at the report time (Notification settings).</p>`}
+        <button class="ghostb" data-mk="${esc(it.report)}" style="width:100%;margin-top:10px">↻ Make this report now with the latest data</button></div>`;
     }).join("") + `<div id="waAlert"></div><p class="mut" style="font-size:12px;margin:4px 2px 0">Press the green button, tick your WhatsApp groups and press Send. The unit report and the invoice report are sent separately, as now.</p>`;
     { const n = $("#noScr"); if (n) n.remove(); }
     box.querySelectorAll("[data-wa]").forEach((b) => (b.onclick = () => waShare(+b.dataset.wa, b)));
+    box.querySelectorAll("[data-mk]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true; b.textContent = "Making the report… (up to a minute)";
+      try {
+        const r = await fetch("/it/console/api/wa-share/make", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await tok()) }, body: JSON.stringify({ slug: cur, report: b.dataset.mk }) });
+        const j = await r.json().catch(() => ({ ok: false, error: "No answer from the server." }));
+        if (!j.ok) throw new Error(j.error || "Could not make the report.");
+        say("Ready: " + j.pictures + " picture" + (j.pictures === 1 ? "" : "s") + ". Now press Send to WhatsApp.", true); await waLoad();
+      } catch (e) { say(e.message || String(e)); b.disabled = false; b.textContent = "↻ Make this report now with the latest data"; }
+    }));
     alertDraw();
     if (location.hash === "#wa") setTimeout(() => { const el = $("#wa"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 50);
   }
