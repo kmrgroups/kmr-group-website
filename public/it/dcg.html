@@ -108,18 +108,51 @@ async function fillParts(){
   if(codes.length){const inf=await call('kmr_dcg_part_info',{p_codes:codes});if(S.edit!==e)return;
     e.lines.forEach(l=>{if(!l.item_code||l.instrument_id)return;const i=inf[l.item_code]||{};
       if(i.wt&&(l.x_net_wt===''||l.x_net_wt==null||l._wa)){l._w1=i.wt;l._wa=true}
-      if(i.rate&&(l.x_rate===''||l.x_rate==null||l._ra)){l.x_rate=String(i.rate);l._ra=true}
+      const kg=isKg(l.uom),off=i.rate&&isKg(i.uom)!==kg;   // the known rate is for the other unit (per piece / per kg): never use it here
+      if(off&&l._ra){l.x_rate='';l.value='';l._ra=false}
+      if(i.rate&&!off&&(l.x_rate===''||l.x_rate==null||l._ra)){l.x_rate=String(i.rate);l._ra=true}
       if(!l.hsn&&i.hsn){l.hsn=i.hsn;l._ha=true}
-      l._nr=!i.rate;l._nw=!i.wt;l._chk=i.src==='check';
-      l._src=(i.wt?'One piece '+(+(+i.wt).toFixed(5))+' kg':'Weight not known: type it')+' · '+(i.rate?'rate ₹'+i.rate+(l._chk?' is the most used, but the ERP rate keeps changing. Please check':''):'rate not known: type it once, it is remembered')})}
+      const need=['part','raw'].includes(grpOf(l.item_code,l.description,l.hsn)),mr=!i.rate&&kg&&l._mr;if(!i.rate&&!mr&&l._mr&&l._ra){l.x_rate='';l.value='';l._ra=false}
+      if(mr&&(l.x_rate===''||l.x_rate==null||l._ra)){l.x_rate=String(mr);l._ra=true}
+      l._nr=!i.rate&&!mr;l._nw=!i.wt&&!kg;l._off=!!off;l._chk=!off&&i.src==='check';
+      const w=kg?'Quantity is in kg':i.wt?'One piece '+(+(+i.wt).toFixed(5))+' kg':need?'Weight not known: type the net weight':'';
+      const r=off?'the known rate ₹'+i.rate+' is per '+uomFix(i.uom)+': type the rate per '+(kg?'kg':uomFix(l.uom)):i.rate?'rate ₹'+i.rate+(l._chk?' is the most used, but the ERP rate keeps changing. Please check':''):mr?'rate ₹'+mr+' per kg from the Operations Master':'rate not known: type it once, it is remembered';
+      l._src=w?w+' · '+r:r[0].toUpperCase()+r.slice(1)})}
   e.lines.forEach(calcLine);
 }
-function calcLine(l){const q=+l.qty||0;if(l._wa&&l._w1)l.x_net_wt=q?String(r3(q*l._w1)):'';if(l.x_rate!==''&&l.x_rate!=null)l.value=q?String(r2(q*(+l.x_rate||0))):''}
+/* a line counted in kg: its net weight is its quantity */
+function calcLine(l){const q=+l.qty||0,blank=l.x_net_wt===''||l.x_net_wt==null;
+  if(isKg(l.uom)&&(l._wa||blank)){l._wk=l._wa=true;l.x_net_wt=q?String(r3(q)):''}
+  else{if(l._wk){l._wk=false;if(!l._w1){l._wa=false;l.x_net_wt=''}}if(l._wa&&l._w1)l.x_net_wt=q?String(r3(q*l._w1)):''}
+  if(l.x_rate!==''&&l.x_rate!=null)l.value=q?String(r2(q*(+l.x_rate||0))):''}
 
-async function load(){S.d=await call('kmr_dcg_load',{p_months:S.months||3});if(!S.co)S.co=await call('kmr_dcg_company',{}).catch(()=>({}));if(!S.items&&!S.itemsBusy){S.itemsBusy=true;call('kmr_dcg_items',{}).then(r=>{S.items=r}).catch(()=>{S.items={items:[],parties:[]}}).finally(()=>{S.itemsBusy=false})}}
+/* ---- what kind of item a line is, so that parts, tools, gauges, raw material and so on get their own table. The Operations Master decides first; older ERP lines that are not in the master go by HSN code and name ---- */
+const GRP=[['part','Job work: parts','Parts'],['tool','Tools: resharpening, coating','Tools'],['gauge','Gauges and instruments: calibration, inspection','Gauges and instruments'],['raw','Raw material','Raw material'],['die','Dies and fixtures','Dies and fixtures'],['mach','Machines and spares: repair','Machines and spares'],['cons','Consumables','Consumables'],['pack','Bins, trays and packing','Bins, trays and packing'],['scrap','Scrap','Scrap'],['other','Other items','Other items']];
+const kindMap=()=>{const it=(S.items||{}).items||[];if(S._kmOf!==it){const m=new Map();it.forEach(i=>{const k=nk(i.code);if(!m.has(k))m.set(k,new Set());m.get(k).add(i.kind)});S._km=m;S._kmOf=it}return S._km};
+function grpOf(code,desc,hsn,purpose){
+  if(purpose==='calibration')return 'gauge';if(purpose==='scrap')return 'scrap';
+  const k=kindMap().get(nk(code))||new Set(),t=(String(code||'')+' '+String(desc||'')).toUpperCase(),h=String(hsn||'').slice(0,4);
+  if(k.has('gauges')&&!k.has('parts'))return 'gauge';
+  if(h==='8480'||/\bDIES?\b|SIDE CORE|DIE COAT|\bMOULD\b|FULL SHOT|EJECT(OR|ION) SIDE|\bFIXTURE/.test(t))return 'die';
+  if(/\bBINS?\b|\bTRAYS?\b|CONTAINER|\bPP BOX/.test(t))return 'pack';
+  if(k.has('parts'))return 'part';if(k.has('raw_materials'))return 'raw';if(k.has('tools'))return 'tool';if(k.has('consumables'))return 'cons';
+  if(/GAU?GE|GUAGE|VERNI|MICROMET|\bDIAL\b|CALIPER/.test(t))return 'gauge';
+  if(/RAW MAT|INGOT|\bSLUG|END ?BIT|\bRM DIA|ROUND ROD|\bDIA\b.*\bC-?45|\bC-?45E?\b.*\bDIA\b/.test(t))return 'raw';
+  if(/DRILL?|MILL\b|COLLET|DEAD CENT|REAM|REMAR|CUTTER|TOOL|PUNCH|BROACH|\bTAP\b|\bJAWS?\b|GROOV|SHANK|\bHSS\b|\bPCD\b|CARBI/.test(t))return 'tool';
+  if(purpose==='repair'||['8456','8457','8458','8459','8460','8466','8473','8501','8504','8537'].includes(h)||/\bMOTOT?RE?\b|CLUTCH|\bCPU\b|SPINDLE|CNC|SERVO|FANUC|\bDRIVE\b(?! *(SHAFT|END))|CYLINDER|\bPCB\b|PRINTER|\bFAN\b|POWER SUPPLY|\bI ?O CARD|MODULE|(HYDRAULIC|LUBRICATION) PUMP|BALL SCREW|\bV[AO]LVE\b/.test(t))return 'mach';
+  if(/\bOIL\b|COOLANT|AXXANOL/.test(t)||h==='2710'||h==='3403')return 'cons';
+  if(/PLUNGER|SHAFT|ROTOR|HOUSING|COVER|BUSH|SLEEVE|CONNECTOR|CONNCTOR|STUD|NOZZLE|SHIELD|\bNUTT?\b|CASTING|PARKER|CFX-IN/.test(t)||/\d{7,}|F00\d[A-Z]\d/.test(nk(code)))return 'part';
+  if(/^72(1|2)|^7601/.test(h))return 'raw';if(h==='9017'||h==='9031')return 'gauge';if(/^820[5-9]/.test(h))return 'tool';if(/^(73|84|85|87)/.test(h))return 'part';
+  return 'other'}
+const grpBar=(sel,cnt,act)=>{const tot=Object.values(cnt).reduce((a,b)=>a+b,0);return `<div class="row noprint" style="gap:6px">${[['','All'],...GRP.map(g=>[g[0],g[2]])].filter(([k])=>!k||cnt[k]).map(([k,l])=>`<button class="btn sm ${k===(sel||'')?'':'o'}" data-a="${act}" data-g="${k}">${l} (${n3(k?cnt[k]:tot)})</button>`).join('')}</div>`};
+const isKg=(u)=>/^kgs?\b/i.test(String(u||'').trim());
+const uomFix=(u)=>{const v=String(u||'').trim();return isKg(v)?'Kgs':/^nos?\.?$/i.test(v)?'Nos':v||'Nos'};
+const uomSel=(o,i,v)=>{const c=uomFix(v),L=['Nos','Kgs','Set','Ltr','Mtr','Pair','Box'];if(!L.includes(c))L.push(c);return `<select data-o="${o}" data-l="${i}" data-f="uom" data-plain style="min-width:70px">${L.map(u=>`<option ${u===c?'selected':''}>${esc(u)}</option>`).join('')}</select>`};
+
+async function load(){S.d=await call('kmr_dcg_load',{p_months:S.months||3});if(!S.co)S.co=await call('kmr_dcg_company',{}).catch(()=>({}));if(!S.items&&!S.itemsBusy){S.itemsBusy=true;call('kmr_dcg_items',{}).then(r=>{S.items=r;if(['pend','rate'].includes(hashGo())&&!document.querySelector('#rate [data-rt]:focus'))paint2()}).catch(()=>{S.items={items:[],parties:[]}}).finally(()=>{S.itemsBusy=false})}}
 async function route(){
   const go=hashGo();
-  if(go!==S.go){S.view=null;S.edit=null;S.grn=null;S.gi=false;S.pc=false;S.po=null;S.sch=null;S.sview=null;S.go=go}
+  if(go!==S.go){if(S.go)say('');S.view=null;S.edit=null;S.grn=null;S.gi=false;S.pc=false;S.po=null;S.sch=null;S.sview=null;S.go=go}
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===go));
   ['std','dash','dc','grn','po','sched','pend','rate'].forEach(s=>$('#'+s).classList.toggle('hide',s!==go));
   if(go==='std'){KMRStd.draw($('#std'),'dcg');return}
@@ -137,6 +170,7 @@ function paint(){
   const od=S.d.dcs.filter(overdue).length;
   if(tabs.pend)tabs.pend.innerHTML='Pending returns'+(od?` <span class="cp cr">${od}</span>`:'');
 }
+const paint2=()=>{if(!S.d)return;if(hashGo()==='pend'&&!S.pc)drawPend();if(hashGo()==='rate'&&S.rates)bg(()=>drawRate(true))};
 const reload=async(keep)=>{await load();if(!keep){S.view=null;S.edit=null;S.grn=null;S.po=null;S.sch=null;S.sview=null}paint()};
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#go="]');if(!a||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();history.replaceState(null,'',location.pathname+location.search+a.getAttribute('href'));route()});
 window.addEventListener('hashchange',route);
@@ -146,8 +180,9 @@ const goTo=(t)=>{history.replaceState(null,'',location.pathname+location.search+
 function onType(e){
   const t=e.target,o=t.dataset.o&&S[t.dataset.o];if(!o)return;
   if(t.dataset.o==='sch'&&(t.dataset.q||t.dataset.d)){if(t.dataset.q)o.qty[t.dataset.q]=t.value;else o.due[t.dataset.d]=t.value;return}
-  if(t.dataset.l!==undefined){const l=o.lines[+t.dataset.l];if(l[t.dataset.f]===t.value&&e.type==='change'&&t.dataset.f!=='item_code')return;l[t.dataset.f]=t.value;
+  if(t.dataset.l!==undefined){const l=o.lines[+t.dataset.l];if(l[t.dataset.f]===t.value&&e.type==='change'&&!['item_code','uom'].includes(t.dataset.f))return;l[t.dataset.f]=t.value;
     if(t.dataset.o==='edit'){const f=t.dataset.f,n=t.dataset.l;if(f==='x_net_wt')l._wa=false;if(f==='x_rate')l._ra=false;
+      if(f==='uom'){calcLine(l);setIn('edit',n,'x_net_wt',l.x_net_wt||'');if(e.type==='change'&&l.item_code&&!l.instrument_id)bg(async()=>{await fillParts();if(S.edit)keepFocus(editDc)})}
       if(f==='qty'||f==='x_rate'){calcLine(l);setIn('edit',n,'x_net_wt',l.x_net_wt||'');setIn('edit',n,'value',l.value||'')}
       if(f==='item_code'&&e.type==='change'&&l._code!==l.item_code){l._code=l.item_code;if(l._wa){l.x_net_wt='';l._w1=0}if(l._ra){l.x_rate='';l.value=''}if(l._ha)l.hsn='';l._src='';if(l.item_code&&!l.instrument_id){const it=itemList('parts').find(x=>nk(x.code)===nk(l.item_code));if(it&&!l.description)l.description=it.name;bg(async()=>{await fillParts();if(S.edit)keepFocus(editDc)})}}}
     if(t.dataset.o==='grn')grnType(l,+t.dataset.l,t.dataset.f)}
@@ -194,8 +229,12 @@ const itemBox=(o)=>{const k=S.ik||(o==='dc'&&S.edit.purpose==='calibration'?'gau
   const lim=new Date(Date.now()+19800000+30*864e5).toISOString().slice(0,10),have=new Set(((S.edit||{}).lines||[]).map(l=>l.instrument_id)),soon=hub&&S.edit.purpose==='calibration'?(S.d.instruments||[]).filter(i=>i.status==='In use'&&i.next_due&&i.next_due<=lim&&!have.has(i.id)).length:0;
   return `<div class="box noprint"><h3>Add items</h3><div class="row"><select id="ibt" aria-label="Kind of item" style="max-width:170px">${Object.entries(KIND).map(([v,l])=>`<option value="${v}" ${v===k?'selected':''}>${l}</option>`).join('')}</select><input id="ibi" list="ibl" placeholder="Type a code or name to search…" style="max-width:380px"><datalist id="ibl">${itemOpts(k)}</datalist><button class="btn o sm" data-a="${o}-addi">Add item</button>${soon?`<button class="btn o sm" data-a="dc-adddue">Add all ${soon} gauges due in 30 days or overdue</button>`:''}</div>
   <p class="note">${o==='dc'?'Parts: net weight, rate and taxable value come from the <a href="#go=rate">Part weight &amp; rate</a> list. ':''}${hub?'Gauges: the gauge shows as <b>Out for calibration</b> in Calibration Hub until it is received back on a GRN (Goods Receipt Note). ':''}${n||hub?'For anything not in the list use “+ Add item” below and type it.':'The Operations Master has no items yet. Type the items in the lines below.'}</p></div>`};
-const pickItem=()=>{const v=($('#ibi')||{}).value||'',k=($('#ibt')||{}).value||'parts';if(k==='gauges'&&hubG()){const g=gaugeList().find(x=>x.v===v||nk(x.v.split(' — ')[0])===nk(v));if(g&&g.id){const i=instOf(g.id);return {instrument_id:i.id,item_code:i.tag,description:i.name+' ('+i.tag+')'}}}
-  const c=v.split(' — ')[0].trim(),it=itemList(k).find(i=>i.code===c||(i.code+' — '+i.name)===v)||itemList(k).find(i=>c&&nk(i.code)===nk(c));return it?{item_code:it.code,description:it.name+(it.info?' ('+it.info+')':''),uom:it.uom||'Nos',hsn:it.hsn||''}:null};
+const pickItem=()=>{const v=(($('#ibi')||{}).value||'').trim(),k=($('#ibt')||{}).value||'parts';
+  if(!v)return {err:'Type a code or name in the search box, choose it from the list, then press Add item.'};
+  const c=v.split(' — ')[0].trim(),one=(L,code,full)=>{const x=L.find(i=>full(i)===v||nk(code(i))===nk(c));if(x)return x;const q=nk(v),m=q.length<2?[]:L.filter(i=>nk(full(i)).includes(q));return m.length===1?m[0]:{err:m.length?m.length+' items match "'+v+'". Choose one of them from the list.':'"'+v+'" is not in the '+KIND[k]+' list. Use "+ Add item" below the table and type it.'}};
+  const go=(it)=>({item_code:it.code,description:it.name+(it.info&&nk(it.info)!==nk(it.name)?' ('+it.info+')':''),uom:uomFix(it.uom),hsn:it.hsn||'',_mr:it.rate||0});
+  if(k==='gauges'&&hubG()){const g=one(gaugeList(),x=>x.v.split(' — ')[0],x=>x.v);if(g.err)return g;if(g.id){const i=instOf(g.id);return {instrument_id:i.id,item_code:i.tag,description:i.name}}return go(g.it)}
+  const it=one(itemList(k),i=>i.code,i=>i.code+' — '+i.name);return it.err?it:go(it)};
 document.addEventListener('change',(e)=>{if(e.target.id==='ibt'){S.ik=e.target.value;const dl=$('#ibl');if(dl)dl.innerHTML=itemOpts(S.ik);const i=$('#ibi');if(i)i.value=''}});
 const xin=(o,ex)=>{Object.entries(ex||{}).forEach(([k,v])=>{o['x_'+k]=v})};
 const xout=(o)=>{const r={};Object.keys(o).filter(k=>k.startsWith('x_')&&typeof o[k]!=='object').forEach(k=>{r[k.slice(2)]=o[k]==null?'':o[k]});return r};
@@ -203,9 +242,9 @@ const blankLine=()=>({instrument_id:'',item_code:'',description:'',hsn:'',uom:'N
 function editDc(){
   const e=S.edit,pur=e.kind==='returnable'?PUR_R:PUR_N;
   if(!pur.includes(e.purpose))e.purpose=pur[0];
-  const lines=e.lines.map((l,i)=>{const g=l.instrument_id?instOf(l.instrument_id):null;return `<tr><td>${i+1}</td><td>${g?`<span class="cp cb">${esc(g.tag)}</span>`:''}</td>
-   <td><input data-o="edit" data-l="${i}" data-f="item_code" value="${esc(l.item_code)}"></td><td class="w"><input data-o="edit" data-l="${i}" data-f="description" value="${esc(l.description)}">${l._src?`<div class="note noprint" style="margin:2px 0 0;white-space:normal;${l._chk||l._nr?'color:#b45309;font-weight:600':''}">${esc(l._src)}</div>`:''}</td>
-   <td><input data-o="edit" data-l="${i}" data-f="hsn" value="${esc(l.hsn)}" style="min-width:80px"></td><td><input data-o="edit" data-l="${i}" data-f="uom" value="${esc(l.uom)}" style="min-width:60px"></td>
+  const lines=e.lines.map((l,i)=>{return `<tr><td>${i+1}</td>
+   <td><input data-o="edit" data-l="${i}" data-f="item_code" value="${esc(l.item_code)}"></td><td class="w"><input data-o="edit" data-l="${i}" data-f="description" value="${esc(l.description)}">${l._src?`<div class="note noprint" style="margin:2px 0 0;white-space:normal;${l._chk||l._nr||l._off?'color:#b45309;font-weight:600':''}">${esc(l._src)}</div>`:''}${l.instrument_id?'<div class="note noprint" style="margin:2px 0 0;white-space:normal">Shows as Out for calibration in Calibration Hub until it is received back</div>':''}</td>
+   <td><input data-o="edit" data-l="${i}" data-f="hsn" value="${esc(l.hsn)}" style="min-width:80px"></td><td>${uomSel('edit',i,l.uom)}</td>
    <td><input data-o="edit" data-l="${i}" data-f="qty" type="number" step="any" inputmode="decimal" value="${esc(l.qty)}"></td><td><input data-o="edit" data-l="${i}" data-f="x_net_wt" type="number" step="any" inputmode="decimal" value="${esc(l.x_net_wt)}"></td><td><input data-o="edit" data-l="${i}" data-f="x_rate" type="number" step="any" inputmode="decimal" value="${esc(l.x_rate)}"></td><td><input data-o="edit" data-l="${i}" data-f="value" type="number" step="any" inputmode="decimal" value="${esc(l.value)}"></td><td><input data-o="edit" data-l="${i}" data-f="x_packages" value="${esc(l.x_packages)}" placeholder="(12) Plastic tray" style="min-width:130px"></td>
    <td><button class="btn o sm" data-a="dc-rm" data-i="${i}" title="Remove">✕</button></td></tr>`}).join('');
   $('#dc').innerHTML=`${partyOpts()}<h3 style="margin:0 0 6px">${e.id?'Edit draft challan':'New delivery challan'}</h3>
@@ -222,7 +261,7 @@ function editDc(){
    <div style="grid-column:span 2"><label>Remarks</label><input data-o="edit" data-h="remarks" value="${esc(e.remarks)}"></div>
    ${fld('edit','x_nature','Nature of processing / manufacturing to be carried out')}${fld('edit','x_po_ref','PO no. (if not chosen above)')}${fld('edit','x_po_date','PO date','date')}${fld('edit','x_ewb_no','E-way bill no. (fill after the portal makes it)')}${fld('edit','x_ewb_dt','E-way bill date and time')}${fld('edit','x_ewb_valid','E-way bill valid until')}</div>
   ${itemBox('dc')}
-  <div class="sc"><table class="lt" data-nofilter><thead><tr><th>S.No</th><th>Gauge</th><th>Item code</th><th>Description</th><th>HSN</th><th>Unit</th><th class="n">Qty</th><th class="n">Net wt (kg)</th><th class="n">Rate ₹</th><th class="n">Taxable value ₹</th><th>No. and kind of packages</th><th></th></tr></thead><tbody>${lines||'<tr><td colspan="12" class="mut">No items yet. Add an item above.</td></tr>'}</tbody></table></div>
+  <div class="sc"><table class="lt" data-nofilter><thead><tr><th>S.No</th><th>Item code</th><th>Description</th><th>HSN</th><th>Unit</th><th class="n">Qty</th><th class="n">Net wt (kg)</th><th class="n">Rate ₹</th><th class="n">Taxable value ₹</th><th>No. and kind of packages</th><th></th></tr></thead><tbody>${lines||'<tr><td colspan="11" class="mut">No items yet. Add an item above.</td></tr>'}</tbody></table></div>
   <div class="row noprint"><button class="btn o sm" data-a="dc-addl">+ Add item</button><span class="grow"></span><button class="btn o" data-a="dc-close">Close</button><button class="btn o" data-a="dc-save">Save draft</button><button class="btn" data-a="dc-saveissue">Save &amp; issue</button></div>`;
 }
 const dcPayload=()=>{const e=S.edit;return {id:e.id||null,dc_date:e.dc_date,kind:e.kind,purpose:e.purpose,party_name:e.party_name,party_addr:e.party_addr,party_gstin:e.party_gstin,vehicle_no:e.vehicle_no,mode:e.mode,expected_return:e.expected_return,po_id:e.po_id||null,remarks:e.remarks,extra:xout(e),
@@ -230,7 +269,7 @@ const dcPayload=()=>{const e=S.edit;return {id:e.id||null,dc_date:e.dc_date,kind
 async function saveDc(issue){
   const pl=dcPayload(),id=await call('kmr_dcg_dc_save',{p:pl});
   await call('kmr_dcg_dc_extra_save',{p_id:id,p_extra:pl.extra,p_lines:S.edit.lines.filter(l=>l.description.trim()||l.instrument_id).map(l=>({net_wt:l.x_net_wt||'',rate:l.x_rate||'',packages:l.x_packages||''}))});
-  const nw=S.edit.lines.filter(l=>l.item_code&&!l.instrument_id&&+l.qty>0&&((l._nr&&+l.x_rate>0)||(l._nw&&+l.x_net_wt>0))).map(l=>({code:l.item_code,name:l.description,hsn:l.hsn,uom:l.uom,rate:l.x_rate||'',weight_kg:+l.x_net_wt>0?String(+(+l.x_net_wt/+l.qty).toFixed(5)):''}));
+  const nw=S.edit.lines.filter(l=>l.item_code&&!l.instrument_id&&+l.qty>0&&((l._nr&&+l.x_rate>0)||(l._nw&&+l.x_net_wt>0))).map(l=>({code:l.item_code,name:l.description,hsn:l.hsn,uom:l.uom,rate:l.x_rate||'',weight_kg:+l.x_net_wt>0&&!isKg(l.uom)?String(+(+l.x_net_wt/+l.qty).toFixed(5)):''}));
   if(issue&&nw.length)await call('kmr_dcg_rates_save',{p:nw});
   if(issue){
     const r=await call('kmr_dcg_dc_issue',{p_id:id});
@@ -397,14 +436,17 @@ async function grnParty(){
 }
 function invQty(l){if(l._qa===false)return;const q=num(l.received_qty),kgLine=/^kg/i.test(l.uom||'');l.x_inv_qty=!q?'':l.x_inv_unit==='Kgs'&&!kgLine?(l._w1?String(r3(q*l._w1)):''):String(q)}
 const invAmt=(l)=>l.cal?num(l.cost):r2(num(l.x_inv_qty)*num(l.x_rate));
-function grnType(l,i,f){if(f==='x_inv_qty')l._qa=false;if(f==='received_qty'){invQty(l);setIn('grn',i,'x_inv_qty',l.x_inv_qty||'')}const el=document.querySelector(`[data-ga="${i}"]`);if(el)el.textContent=invAmt(l)?n3(invAmt(l)):'';grnTotal()}
+function grnType(l,i,f){if(f==='x_inv_qty')l._qa=false;if(f==='received_qty'){invQty(l);setIn('grn',i,'x_inv_qty',l.x_inv_qty||'')}const h=document.querySelector(`[data-gh="${i}"]`);if(h)h.textContent=invHow(l);const el=document.querySelector(`[data-ga="${i}"]`);if(el)el.textContent=invAmt(l)?n3(invAmt(l)):'';grnTotal()}
 function grnTot(o,lines){const base=r2(lines.reduce((s,l)=>s+invAmt(l),0)+num(o.x_freight)),tax=r2(base*(num(o.x_cgst)+num(o.x_sgst)+num(o.x_igst))/100);return {base,tax,tot:r2(base+tax)}}
 function grnTotal(){const b=$('#gtot');if(!b||!S.grn)return;const z=grnTot(S.grn,S.grn.lines),inv=num(S.grn.x_inv_amt),df=r2(inv-z.tot);
   const high=S.grn.lines.filter(l=>l._po&&num(l.x_rate)>l._po+0.0001);
   b.innerHTML=`Taxable <b>${inr(z.base)}</b> · Tax <b>${inr(z.tax)}</b> · GRN amount <b>${inr(z.tot)}</b>${inv?(Math.abs(df)<=1?' · <span class="cp cg">Matches the invoice</span>':` · <span class="cp ${df>0?'cr':'ca'}">Invoice is ${inr(Math.abs(df))} ${df>0?'more':'less'} than the GRN</span>`):''}${high.length?` · <span class="cp cr">Rate is above the PO: ${esc(high.map(l=>l.item_code||l.description).join(', '))}</span>`:''}`}
 const invBox=(o)=>`<div class="box"><h3>Supplier invoice details</h3><div class="dg">${fld(o,'party_doc_no','Supplier invoice no.')}${fld(o,'party_doc_date','Supplier invoice date','date')}${fld(o,'x_inv_amt','Invoice amount ₹ (with tax)','number','step="any" inputmode="decimal"')}${fld(o,'x_supp_dc_no','Supplier delivery note no. (if any)')}${fld(o,'x_po_no','PO no.')}${fld(o,'x_freight','Freight / other charges ₹','number','step="any" inputmode="decimal"')}${fld(o,'x_cgst','CGST % (Central GST)','number','step="any"')}${fld(o,'x_sgst','SGST % (State GST)','number','step="any"')}${fld(o,'x_igst','IGST % (other state)','number','step="any"')}</div><p class="note" id="gtot" style="font-size:13px"></p></div>`;
-const invHead='<th class="n">Invoice qty</th><th>Invoice unit</th><th class="n">Rate ₹</th><th class="n">Amount ₹</th>';
-const invCells=(l,i)=>`<td><input data-o="grn" data-l="${i}" data-f="x_inv_qty" type="number" step="any" inputmode="decimal" value="${esc(l.x_inv_qty)}"></td><td><select data-a="grn-unit" data-l="${i}" data-plain>${['Nos','Kgs'].map(u=>`<option ${u===l.x_inv_unit?'selected':''}>${u}</option>`).join('')}</select></td><td><input data-o="grn" data-l="${i}" data-f="x_rate" type="number" step="any" inputmode="decimal" value="${esc(l.x_rate)}" title="${esc(l._src||'')}"></td><td class="num" data-ga="${i}">${invAmt(l)?n3(invAmt(l)):''}</td>`;
+const invHead='<th class="n">Invoice qty</th><th>Invoice unit</th><th class="n">Rate ₹ per invoice unit</th><th class="n">Amount ₹</th>';
+/* the supplier bills by weight although the goods are counted in pieces: show how the kg came */
+const invHow=(l)=>{const q=num(l.received_qty);if(l.x_inv_unit!=='Kgs'||isKg(l.uom)||!q)return '';if(!l._w1)return 'Weight of one piece is not known. Type the kg from the invoice';
+  return n3(q)+' '+uomFix(l.uom)+' × '+(+(+l._w1).toFixed(5))+' kg = '+n3(q*l._w1)+' kg'+(l._qa===false&&Math.abs(num(l.x_inv_qty)-q*l._w1)>0.01?'. Typed: '+n3(l.x_inv_qty)+' kg':'')};
+const invCells=(l,i)=>`<td><input data-o="grn" data-l="${i}" data-f="x_inv_qty" type="number" step="any" inputmode="decimal" value="${esc(l.x_inv_qty)}"><div class="note noprint" data-gh="${i}" style="margin:2px 0 0;white-space:normal">${esc(invHow(l))}</div></td><td><select data-a="grn-unit" data-l="${i}" data-plain>${['Nos','Kgs'].map(u=>`<option ${u===l.x_inv_unit?'selected':''}>${u}</option>`).join('')}</select></td><td><input data-o="grn" data-l="${i}" data-f="x_rate" type="number" step="any" inputmode="decimal" value="${esc(l.x_rate)}" title="${esc(l._src||'')}"></td><td class="num" data-ga="${i}">${invAmt(l)?n3(invAmt(l)):''}</td>`;
 function drawGrn(){
   if(S.pg){const q=S.pg;S.pg=null;startGrn(q.t,q.id);return}
   if(S.grn&&!S.gi)return editGrn();
@@ -426,14 +468,15 @@ function editGrn(){
   const cal=g.lines.some(l=>l.cal);
   const head=g.gtype==='other'?'<th>Part code</th><th>Description</th><th>Unit</th>':'<th>Part code</th><th>Item</th><th class="n">'+(g.gtype==='dc_return'?'Sent':'Ordered')+'</th><th class="n">Already received</th><th class="n">Pending</th>';
   const rows=g.lines.map((l,i)=>{const ro=g.gtype==='other';
-    const base=ro?`<td><input data-o="grn" data-l="${i}" data-f="item_code" value="${esc(l.item_code)}"></td><td class="w"><input data-o="grn" data-l="${i}" data-f="description" value="${esc(l.description)}"></td><td><input data-o="grn" data-l="${i}" data-f="uom" value="${esc(l.uom)}" style="min-width:60px"></td>`
-      :`<td>${l.tag?`<span class="cp cb">${esc(l.tag)}</span>`:`<b>${esc(l.item_code||'—')}</b>`}</td><td>${esc(l.description)}</td><td class="num">${n3(l.ordered)}</td><td class="num">${n3(l.done)}</td><td class="num">${n3(l.pending)}</td>`;
+    const base=ro?`<td><input data-o="grn" data-l="${i}" data-f="item_code" value="${esc(l.item_code)}"></td><td class="w"><input data-o="grn" data-l="${i}" data-f="description" value="${esc(l.description)}"></td><td>${uomSel('grn',i,l.uom)}</td>`
+      :`<td>${l.tag?`<span class="cp cb">${esc(l.tag)}</span>`:`<b>${esc(l.item_code||'—')}</b>`}</td><td>${esc(l.description)}</td><td class="num" style="white-space:nowrap">${n3(l.ordered)} ${esc(uomFix(l.uom))}</td><td class="num" style="white-space:nowrap">${n3(l.done)} ${esc(uomFix(l.uom))}</td><td class="num" style="white-space:nowrap">${n3(l.pending)} ${esc(uomFix(l.uom))}</td>`;
     const calc=cal?(l.cal?`<td><input data-o="grn" data-l="${i}" data-f="cal_date" type="date" value="${esc(l.cal_date)}"></td><td><input data-o="grn" data-l="${i}" data-f="cert_no" value="${esc(l.cert_no)}"></td><td><select data-o="grn" data-l="${i}" data-f="cal_result"><option ${l.cal_result==='Pass'?'selected':''}>Pass</option><option ${l.cal_result==='Fail'?'selected':''}>Fail</option></select></td><td><select data-o="grn" data-l="${i}" data-f="as_found_ok"><option value="true" ${l.as_found_ok==='true'?'selected':''}>Within tolerance</option><option value="false" ${l.as_found_ok==='false'?'selected':''}>Out of tolerance</option></select></td><td><input data-o="grn" data-l="${i}" data-f="next_due" type="date" value="${esc(l.next_due)}"></td><td><input data-o="grn" data-l="${i}" data-f="cost" type="number" step="any" inputmode="decimal" value="${esc(l.cost)}"></td>`:'<td colspan="6" class="mut">—</td>'):'';
-    return `<tr><td>${i+1}</td>${base}<td><input data-o="grn" data-l="${i}" data-f="received_qty" type="number" step="any" inputmode="decimal" value="${esc(l.received_qty)}"></td><td><input data-o="grn" data-l="${i}" data-f="rejected_qty" type="number" step="any" inputmode="decimal" value="${esc(l.rejected_qty)}"></td><td><input data-o="grn" data-l="${i}" data-f="reject_reason" value="${esc(l.reject_reason)}" placeholder="if any rejected"></td>${cal?'':invCells(l,i)}${calc}${ro?`<td><button class="btn o sm" data-a="grn-rm" data-i="${i}">✕</button></td>`:''}</tr>`}).join('');
+    return `<tr><td>${i+1}</td>${base}<td><input data-o="grn" data-l="${i}" data-f="received_qty" type="number" step="any" inputmode="decimal" value="${esc(l.received_qty)}">${ro?'':`<div class="note noprint" style="margin:2px 0 0;text-align:right">${esc(uomFix(l.uom))}</div>`}</td><td><input data-o="grn" data-l="${i}" data-f="rejected_qty" type="number" step="any" inputmode="decimal" value="${esc(l.rejected_qty)}"></td><td><input data-o="grn" data-l="${i}" data-f="reject_reason" value="${esc(l.reject_reason)}" placeholder="if any rejected"></td>${cal?'':invCells(l,i)}${calc}${ro?`<td><button class="btn o sm" data-a="grn-rm" data-i="${i}">✕</button></td>`:''}</tr>`}).join('');
   $('#grn').innerHTML=`${partyOpts()}<h3 style="margin:0 0 6px">${g.gtype==='dc_return'?'GRN — material returned on a delivery challan':g.gtype==='po_receipt'?'GRN — material received against a purchase order':'GRN — other receipt'}</h3>
   <div class="dg">${pick}${fld('grn','grn_date','GRN date','date')}${fld('grn','vehicle_no','Vehicle no.')}<div style="grid-column:span 2"><label>Remarks</label><input data-o="grn" data-h="remarks" value="${esc(g.remarks)}"></div></div>
   ${invBox('grn')}
   ${cal?`<p class="note"><b>Calibrated gauges:</b> enter the calibration date and certificate number from the certificate. A <b>Fail</b> puts the gauge in Quarantine; an <b>out-of-tolerance</b> as-found opens an out-of-tolerance case; the next due date is worked out from the gauge’s frequency if you leave it empty. All of this is written to Calibration Hub.</p>`:''}
+  ${!cal&&g.lines.some(l=>l.x_inv_unit==='Kgs'&&!isKg(l.uom))?'<p class="note"><b>Why kg?</b> We send and receive in numbers (Nos), but this supplier’s purchase order rate is per kg. So the invoice quantity is: pieces received × weight of one piece. If the invoice is in numbers, change Invoice unit to Nos.</p>':''}
   <div class="sc"><table class="lt" data-nofilter><thead><tr><th>S.No</th>${head}<th class="n">Received now</th><th class="n">Rejected</th><th>Reason for rejection</th>${cal?'':invHead}${cal?'<th>Calibration date</th><th>Certificate no.</th><th>Result</th><th>As-found</th><th>Next due</th><th class="n">Cost ₹</th>':''}${g.gtype==='other'?'<th></th>':''}</tr></thead><tbody>${rows||'<tr><td colspan="14" class="mut">Choose the challan or PO above.</td></tr>'}</tbody></table></div>
   <div class="row noprint">${g.gtype==='other'?'<button class="btn o sm" data-a="grn-addl">+ Add item</button>':''}<span class="grow"></span><button class="btn o" data-a="grn-closeed">Close</button><button class="btn" data-a="grn-save">Post GRN</button></div>`;
   grnTotal();
@@ -545,10 +588,14 @@ function drawPend(){
   const rows=[];
   S.d.dcs.filter(isOpenDc).forEach(d=>d.lines.filter(l=>pend(l)>0).forEach(l=>rows.push({d,l})));
   rows.sort((a,b)=>(a.d.expected_return||'9').localeCompare(b.d.expected_return||'9'));
-  const od=rows.filter(r=>overdue(r.d)).length;
+  const od=rows.filter(r=>overdue(r.d)).length,by={},cnt={};
+  rows.forEach(r=>{const g=grpOf(r.l.item_code,r.l.description,r.l.hsn,r.d.purpose);(by[g]=by[g]||[]).push(r);cnt[g]=(cnt[g]||0)+1});
+  if(S.pgrp&&!by[S.pgrp])S.pgrp='';const show=GRP.filter(g=>by[g[0]]&&(!S.pgrp||S.pgrp===g[0]));
+  const row=({d,l})=>{const o=overdue(d);return `<tr><td><b>${esc(d.dc_no)}</b></td><td>${fmt(d.dc_date)}</td><td>${esc(d.party_name)}</td><td>${PUR[d.purpose]}</td><td><b>${esc(l.item_code||'—')}</b></td><td>${esc(l.description)}</td><td class="num">${n3(pend(l))} ${esc(uomFix(l.uom))}</td><td class="${o?'late':''}">${fmt(d.expected_return)}${o?' · '+daysBetween(d.expected_return,td())+' days late':''}</td><td class="num">${daysBetween(d.dc_date,td())}</td><td class="noprint" style="white-space:nowrap">${canEdit()?`<button class="btn sm" data-a="dc-recv" data-id="${d.id}">Receive</button> <button class="btn o sm" data-a="pend-close" data-id="${d.id}" title="It will not come back">Close</button>`:''}</td></tr>`};
+  const tab=([k,l])=>{const L=by[k],n=L.filter(r=>overdue(r.d)).length;return `<h3 style="margin:14px 0 4px">${l} <span class="cp cb">${n3(L.length)} item(s)</span> ${n?`<span class="cp cr">${n3(n)} overdue</span>`:''}</h3>
+  <div class="sc" style="max-height:${show.length>1?'56vh':'70vh'}"><table class="lt"><thead><tr><th>DC no.</th><th>Sent on</th><th>Sent to</th><th>Purpose</th><th>Part code</th><th>Item</th><th class="n">Pending qty</th><th>Return by</th><th class="n">Days out</th><th class="noprint"></th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>`};
   $('#pend').innerHTML=`<div class="row noprint"><span class="cp ${od?'cr':'cg'}">${od} overdue</span><span class="cp cb">${rows.length} item(s) not yet back</span><span class="grow"></span><button class="btn o" data-a="pend-closed">${S.pc?'Hide challans closed without a GRN':'Show challans closed without a GRN'}</button><button class="btn o" data-a="print">Print / save PDF</button></div>
-  <div id="pcl"></div>
-  <div class="sc"><table class="lt"><thead><tr><th>DC no.</th><th>Sent on</th><th>Sent to</th><th>Purpose</th><th>Part code</th><th>Item</th><th class="n">Pending qty</th><th>Return by</th><th class="n">Days out</th><th class="noprint"></th></tr></thead><tbody>${rows.map(({d,l})=>{const o=overdue(d);return `<tr><td><b>${esc(d.dc_no)}</b></td><td>${fmt(d.dc_date)}</td><td>${esc(d.party_name)}</td><td>${PUR[d.purpose]}</td><td><b>${esc(l.item_code||'—')}</b></td><td>${esc(l.description)}</td><td class="num">${n3(pend(l))} ${esc(l.uom)}</td><td class="${o?'late':''}">${fmt(d.expected_return)}${o?' · '+daysBetween(d.expected_return,td())+' days late':''}</td><td class="num">${daysBetween(d.dc_date,td())}</td><td class="noprint" style="white-space:nowrap">${canEdit()?`<button class="btn sm" data-a="dc-recv" data-id="${d.id}">Receive</button> <button class="btn o sm" data-a="pend-close" data-id="${d.id}" title="It will not come back">Close</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="10" class="mut">Nothing is waiting to come back.</td></tr>'}</tbody></table></div>`;
+  <div id="pcl"></div>${rows.length?grpBar(S.pgrp,cnt,'pend-grp')+show.map(tab).join(''):'<p class="mut">Nothing is waiting to come back.</p>'}`;
   rep('Pending returns',td(),'03');
 }
 const CRULE={before:'Older than the closing date',own:'Sent to own unit',sample:'Test sample',manual:'Closed by a person'};
@@ -565,10 +612,13 @@ async function drawRate(keep){
   if(!keep||!S.rates)S.rates=(await call('kmr_dcg_rates',{})).map(r=>({...r,weight_kg:r.weight_kg==null?'':String(+r.weight_kg),rate:r.rate==null?'':String(+r.rate)}));
   if(hashGo()!=='rate')return;const f=S.rf||'',q=nk(S.rq||''),all=S.rates,n=(k)=>all.filter(r=>r.source===k).length,ro=canEdit()?'':'disabled';
   const L=all.map((r,i)=>({r,i})).filter(({r})=>r._new||((!f||(f==='blank'?!r.rate||!r.weight_kg:r.source===f))&&(!q||nk(r.code).includes(q)||nk(r.name).includes(q))));
+  const by={},cnt={};L.forEach(x=>{const g=x.r._new?(x.r._g||'part'):grpOf(x.r.code,x.r.name,x.r.hsn);(by[g]=by[g]||[]).push(x);cnt[g]=(cnt[g]||0)+1});
+  const sel=S.rgrp&&by[S.rgrp]?S.rgrp:'',show=GRP.filter(g=>by[g[0]]&&(!sel||sel===g[0]));
   const inp=(r,i,k,t,w)=>`<input data-rt="${i}" data-k="${k}" ${t?'type="number" step="any" inputmode="decimal"':''} value="${esc(r[k]==null?'':r[k])}" ${ro} style="min-width:${w||80}px">`;
   $('#rate').innerHTML=`<div class="row noprint"><input id="rq" value="${esc(S.rq||'')}" placeholder="Part code or name" style="max-width:260px"><select id="rf" style="max-width:240px">${[['','All parts ('+all.length+')'],['check','Please check ('+n('check')+')'],['erp','From the ERP ('+n('erp')+')'],['typed','Set here ('+n('typed')+')'],['blank','Weight or rate missing']].map(([v,l])=>`<option value="${v}" ${v===f?'selected':''}>${l}</option>`).join('')}</select><span class="grow"></span>${canEdit()?'<button class="btn o" data-a="rate-add">+ Add part</button><button class="btn" data-a="rate-save">Save changes</button>':''}</div>
   <p class="note">One weight and one rate for each part, as in the ERP. On a challan: <b>Net weight = quantity × weight of one piece</b> and <b>Taxable value = quantity × rate</b>. <b>From the ERP</b>: the ERP uses this value. <b>Please check</b>: the rate in the ERP keeps changing, so the most used one is shown. Type the right one and press Save changes; after that the ERP does not change it.</p>
-  <div class="sc"><table class="lt" data-nofilter><thead><tr><th>S.No</th><th>Part code</th><th>Part name</th><th class="n">Weight of one piece (kg)</th><th class="n">Rate ₹</th><th>HSN</th><th>Unit</th><th>Where from</th><th>Last ERP challan</th><th></th></tr></thead><tbody>${L.map(({r,i},x)=>`<tr ${r.source==='check'&&!r._d?'style="background:#fef9c3"':''}><td>${x+1}</td><td>${r._new?inp(r,i,'code','',120):`<b>${esc(r.code)}</b>`}</td><td>${r._new?inp(r,i,'name','',160):esc(r.name||'')}</td><td>${inp(r,i,'weight_kg',1)}</td><td>${inp(r,i,'rate',1)}</td><td>${inp(r,i,'hsn')}</td><td>${inp(r,i,'uom','',60)}</td><td>${r._d?'<span class="cp cm">Not saved</span>':chip(RSRC,r.source)}${r.source==='check'&&r.n?`<div class="mut" style="font-size:12px">₹${esc(r.rate)} on ${r.same} of last ${r.n}</div>`:r.source==='typed'&&!r._new?`<div class="mut" style="font-size:12px">${esc(r.updated_by||'')}</div>`:''}</td><td>${esc(r.last_dc||'')}${r.last_date?'<div class="mut" style="font-size:12px">'+fmt(r.last_date)+'</div>':''}</td><td>${canEdit()&&r.source==='typed'&&r.last_dc&&!r._new?`<button class="btn o sm" data-a="rate-reset" data-i="${i}">Use the ERP value</button>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="mut">No parts found.</td></tr>'}</tbody></table></div>`;
+  ${L.length?grpBar(sel,cnt,'rate-grp'):'<p class="mut">No parts found.</p>'}${show.map(([k,,name])=>`<h3 style="margin:14px 0 4px">${name} <span class="cp cb">${n3(by[k].length)}</span> ${by[k].some(x=>x.r.source==='check')?`<span class="cp ca">${by[k].filter(x=>x.r.source==='check').length} to check</span>`:''}</h3>
+  <div class="sc" style="max-height:${show.length>1?'56vh':'70vh'}"><table class="lt" data-nofilter><thead><tr><th>S.No</th><th>${k==='part'?'Part code':'Code'}</th><th>${k==='part'?'Part name':'Name'}</th><th class="n">Weight of one piece (kg)</th><th class="n">Rate ₹ per unit</th><th>HSN</th><th>Unit</th><th>Where from</th><th>Last ERP challan</th><th></th></tr></thead><tbody>${by[k].map(({r,i},x)=>`<tr ${r.source==='check'&&!r._d?'style="background:#fef9c3"':''}><td>${x+1}</td><td>${r._new?inp(r,i,'code','',120):`<b>${esc(r.code)}</b>`}</td><td>${r._new?inp(r,i,'name','',160):esc(r.name||'')}</td><td>${isKg(r.uom)?'<span class="mut">Counted in kg</span>':inp(r,i,'weight_kg',1)}</td><td>${inp(r,i,'rate',1)}</td><td>${inp(r,i,'hsn')}</td><td>${inp(r,i,'uom','',60)}</td><td>${r._d?'<span class="cp cm">Not saved</span>':chip(RSRC,r.source)}${r.source==='check'&&r.n?`<div class="mut" style="font-size:12px">₹${esc(r.rate)} on ${r.same} of last ${r.n}</div>`:r.source==='typed'&&!r._new?`<div class="mut" style="font-size:12px">${esc(r.updated_by||'')}</div>`:''}</td><td>${esc(r.last_dc||'')}${r.last_date?'<div class="mut" style="font-size:12px">'+fmt(r.last_date)+'</div>':''}</td><td>${canEdit()&&r.source==='typed'&&r.last_dc&&!r._new?`<button class="btn o sm" data-a="rate-reset" data-i="${i}">Use the ERP value</button>`:''}</td></tr>`).join('')}</tbody></table></div>`).join('')}`;
   rep('Part weight and rate list',td(),'06');
 }
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.rt!==undefined&&S.rates){const r=S.rates[+t.dataset.rt];r[t.dataset.k]=t.value;r._d=true}});
@@ -611,8 +661,8 @@ document.addEventListener('click',(e)=>{
       case 'dc-edit':{const d=dcOf(id);S.edit={...d,expected_return:d.expected_return||'',po_id:d.po_id||'',lines:d.lines.map(l=>({instrument_id:l.instrument_id||'',item_code:l.item_code||'',description:l.description,hsn:l.hsn||'',uom:l.uom,qty:String(l.qty),value:l.value==null?'':String(l.value),remarks:l.remarks||'',x_net_wt:(l.extra||{}).net_wt||'',x_rate:(l.extra||{}).rate||'',x_packages:(l.extra||{}).packages||''}))};xin(S.edit,d.extra);S.ik=null;S.edit._party=S.edit.party_name;S.edit.lines.forEach(l=>{l._code=l.item_code});if(S.edit.party_name){const p=await call('kmr_dcg_party_info',{p_party:S.edit.party_name});S.edit._pos=p.pos||[];S.edit._sm=!!p.samples_noreturn}editDc();break}
       case 'dc-close':S.edit=null;drawDc();break;
       case 'dc-addl':S.edit.lines.push(blankLine());editDc();break;
-      case 'dc-addi':{const it=pickItem();if(!it)return say('Choose an item from the list first.');S.edit.lines.push({...blankLine(),...it,_code:it.item_code});if(!it.instrument_id&&!S.edit.id&&!S.edit._pt&&S.edit.kind==='returnable'&&S.edit.purpose==='calibration'&&!S.edit.lines.some(l=>l.instrument_id))S.edit.purpose='job_work';await fillParts();editDc();break}
-      case 'po-addi':{const it=pickItem();if(!it)return say('Choose an item from the list first.');S.po.lines.push({item_code:it.item_code,description:it.description,uom:it.uom,qty:'',rate:'',received_qty:0});editPo();break}
+      case 'dc-addi':{const it=pickItem();if(it.err)return say(it.err);say('');S.edit.lines.push({...blankLine(),...it,_code:it.item_code});if(!it.instrument_id&&!S.edit.id&&!S.edit._pt&&S.edit.kind==='returnable'&&S.edit.purpose==='calibration'&&!S.edit.lines.some(l=>l.instrument_id))S.edit.purpose='job_work';await fillParts();editDc();break}
+      case 'po-addi':{const it=pickItem();if(it.err)return say(it.err);say('');S.po.lines.push({item_code:it.item_code,description:it.description,uom:it.uom,qty:'',rate:'',received_qty:0});editPo();break}
       case 'dc-rm':S.edit.lines.splice(i,1);editDc();break;
       case 'dc-adddue':{const lim=new Date(Date.now()+19800000+30*864e5).toISOString().slice(0,10),have=new Set(S.edit.lines.map(l=>l.instrument_id));
         (S.d.instruments||[]).filter(g=>g.status==='In use'&&g.next_due&&g.next_due<=lim&&!have.has(g.id)).forEach(g=>S.edit.lines.push({...blankLine(),instrument_id:g.id,item_code:g.tag,description:g.name+' ('+g.tag+')'}));
@@ -667,8 +717,10 @@ document.addEventListener('click',(e)=>{
       case 'grn-invx':S.gi=false;S.grn=null;docGrn(S.view.id);break;
       case 'grn-invsave':{const o=S.gio;await call('kmr_dcg_grn_inv',{p_id:S.view.id,p_extra:headX(o),p_lines:o.lines.map(lineX),p_doc_no:o.party_doc_no,p_doc_date:o.party_doc_date||null});S.gi=false;S.grn=null;await load();docGrn(S.view.id);say('Supplier invoice details saved.',true);break}
       case 'pend-close':{const d=dcOf(id),r=await ask('Close '+d.dc_no+' without a GRN? Type the reason (for example: used up in testing).','');if(!r)return;if(!(await yes('Please confirm again: '+d.dc_no+' leaves the pending list. It is kept in the log, and you can put it back.')))return;await call('kmr_dcg_dc_close',{p_id:id,p_reason:r});await reload();say(d.dc_no+' closed without a GRN.',true);break}
+      case 'pend-grp':S.pgrp=b.dataset.g;drawPend();if(S.pc)await drawClosed();break;
+      case 'rate-grp':S.rgrp=b.dataset.g;await drawRate(true);break;
       case 'pend-closed':S.pc=!S.pc;S.crule='';S.cq='';drawPend();if(S.pc)await drawClosed();break;
-      case 'rate-add':S.rates=S.rates||[];S.rates.unshift({code:'',name:'',weight_kg:'',rate:'',hsn:'',uom:'Nos',source:'typed',_new:true,_d:true});await drawRate(true);break;
+      case 'rate-add':S.rates=S.rates||[];S.rates.unshift({code:'',name:'',weight_kg:'',rate:'',hsn:'',uom:'Nos',source:'typed',_new:true,_d:true,_g:S.rgrp||'part'});await drawRate(true);break;
       case 'rate-save':{const L=(S.rates||[]).filter(r=>r._d&&(!r._new||String(r.code).trim()));if(!L.length)return say('Nothing was changed.');await call('kmr_dcg_rates_save',{p:L.map(r=>({code:r.code,name:r.name||'',weight_kg:r.weight_kg||'',rate:r.rate||'',hsn:r.hsn||'',uom:r.uom||''}))});await drawRate();say(L.length+' part(s) saved. New challans use these values.',true);break}
       case 'rate-reset':{const r=S.rates[i];if(!(await yes('Use the ERP value again for '+r.code+'?')))return;await call('kmr_dcg_rates_save',{p:[{code:r.code,reset:true}]});await drawRate();say(r.code+' follows the ERP again.',true);break}
       case 'pend-find':S.cq=($('#cq')||{}).value||'';await drawClosed();break;
