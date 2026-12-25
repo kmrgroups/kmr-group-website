@@ -73,8 +73,8 @@ main{padding:12px;max-width:720px;margin:auto}
     }));
   }
   /* ---- WhatsApp reports: the 9:30 unit report and invoice report of this unit, sent to WhatsApp groups with one tap (allowed logins only) ---- */
-  const NAMES = { evening: ["Unit report", "Sales value, dispatch, stock sheets"], sales: ["Invoice report", "Product wise sales report"], rejection: ["Rejection report", "Scrap, rework and hold (month and day)"],
-    hrm1: ["Attendance - first shift", "Manpower, absent list"], hrm2: ["Attendance - second shift", "Manpower, absent list"], hrm3: ["Staff attendance", "General shift staff"], idle: ["Idle machines", "Machines stopped now (QR scan)"] };
+  const NAMES = { evening: ["Unit report", "Sales value, dispatch, stock sheets"], sales: ["Invoice report", "Product wise sales report"], rejection: ["Rejection report", "Last updated entries: scrap, rework and hold"],
+    hrm1: ["Attendance - first shift", "As at its reporting time (Notification settings)"], hrm2: ["Attendance - second shift", "As at its reporting time (Notification settings)"], hrm3: ["Staff attendance", "As at its reporting time (Notification settings)"], idle_am: ["Idle machines - morning update", "Machines stopped (QR scan), morning"], idle_pm: ["Idle machines - evening update", "Machines stopped (QR scan), evening"] };
   const tok = async () => (((await QP.sb.auth.getSession()).data || {}).session || {}).access_token || "";
   const dmy = (d) => String(d || "").split("-").reverse().join("-");
   let WA = null;
@@ -92,7 +92,7 @@ main{padding:12px;max-width:720px;margin:auto}
       const sent = (it.sent || []).map((x) => `${x.email === me ? "You" : esc(x.email.split("@")[0])} at ${hm(x.at)}`);
       const vs = it.versions || [];
       const one = (v, j) => `<div style="margin-top:10px;padding-top:${j ? "10px;border-top:1px dashed var(--line)" : "0"}">
-          <div style="font-size:13px;font-weight:700;color:${v.kind === "sent" ? "#166534" : "#b45309"}">${v.kind === "sent" ? `✔ Same as the Telegram report · ${dmy(v.day)} ${hm(v.made)}` : `Made now at ${hm(v.made)} with the latest data · may differ from the Telegram report sent earlier`}</div>
+          <div style="font-size:13px;font-weight:700;color:${v.kind === "sent" ? "#166534" : "#b45309"}">${v.kind === "sent" ? `✔ Same as the Telegram report · ${dmy(v.day)} ${hm(v.made)}` : (/^hrm/.test(it.report) ? `Made at ${hm(v.made)} as at the reporting time` : `Made now at ${hm(v.made)} with the latest data · may differ from the Telegram report sent earlier`)}</div>
           <div class="pics">${v.files.map((f) => `<img src="${esc(f.url)}" alt="${esc(f.title)}" loading="lazy">`).join("")}</div>
           <button class="wabtn" data-wa="${i}:${j}" ${v.kind === "sent" ? "" : 'style="background:#b45309"'}>Send ${v.kind === "sent" ? "the Telegram copy" : "this latest copy"} to WhatsApp${v.files.length > 1 ? " (" + v.files.length + " pictures)" : ""}</button></div>`;
       return `<div class="wa"><h3>${esc(t)}</h3><div class="mut" style="font-size:13px">${esc(s)}</div>
@@ -106,7 +106,7 @@ main{padding:12px;max-width:720px;margin:auto}
         const r = await fetch("/it/console/api/wa-share/make", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await tok()) }, body: JSON.stringify({ slug: cur, report: b.dataset.mk }) });
         const j = await r.json().catch(() => ({ ok: false, error: "No answer from the server." }));
         if (!j.ok) throw new Error(j.error || "Could not make the report.");
-        say("Ready: " + j.pictures + " picture" + (j.pictures === 1 ? "" : "s") + ". Now press Send to WhatsApp.", true); await waLoad();
+        say("Ready: " + j.pictures + " picture" + (j.pictures === 1 ? "" : "s") + (j.note ? " · " + j.note : "") + ". Now press Send to WhatsApp.", true); await waLoad();
       } catch (e) { say(e.message || String(e)); b.disabled = false; b.textContent = "↻ Make this report now with the latest data"; }
     }));
     alertDraw();
