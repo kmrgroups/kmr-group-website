@@ -16,7 +16,9 @@ const SECURITY_HEADERS = [
 const nextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/((?!it/).*)", headers: SECURITY_HEADERS }];
+    return [{ source: "/((?!it/).*)", headers: SECURITY_HEADERS },
+      // app files carry a version (?v=…, given by scripts/speed-guard.mjs at every build): the browser keeps them for a year and never asks again until the version changes
+      { source: "/it/apps/:file*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }];
   },
   images: {
     remotePatterns: [

@@ -1,5 +1,7 @@
 /* KMR shared UI helpers (all apps): 1) PDFs open in a viewer first, download on request  2) right-click / long-press "Open in new tab / window" on menus and buttons. */
 (function () {
+  /* the GST page once kept a copy of every KMR page in the browser (it grew over 1 GB and slowed everything): removed here once */
+  try { if (window.caches && !localStorage.getItem("kmr-clean-1")) caches.delete("gst-desk-v1").then(() => localStorage.setItem("kmr-clean-1", "1"), () => {}); } catch (e) { /* ignore */ }
   /* number boxes ignore the mouse wheel; spell-check + synonyms in every text box */
   if (!window.__kmrText && !document.querySelector('script[src*="kmr-text.js"]')) { const t = document.createElement("script"); t.src = "/it/apps/kmr-text.js"; document.head.appendChild(t); }
   if (!window.__kmrSticky && !document.querySelector('script[src*="kmr-sticky.js"]')) { const t = document.createElement("script"); t.src = "/it/apps/kmr-sticky.js"; document.head.appendChild(t); }

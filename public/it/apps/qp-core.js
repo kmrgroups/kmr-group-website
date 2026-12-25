@@ -25,10 +25,37 @@
     try { const r = await fetch("/it/console/api/public-config"); if (r.ok) { const j = await r.json(); if (j.key && isPub(j.key)) { if (j.url) CFG.URL = j.url; sessionStorage.setItem("kmr_pub_key", j.key); return j.key; } } } catch (e) { /* ignore */ }
     throw new Error("The platform key is not configured (company-config.js).");
   }
+  /* ---------- speed: a screen's data is downloaded once, not again on every tab click ----------
+     Read-only functions (checked in the database: they cannot change anything) are kept for one minute. The same question asked twice at the
+     same time goes once. Every save, in this tab or another one, empties the store, so what you saved always shows at once.
+     Live boards (idle machines, connect, cameras, attendance) are never kept. scripts/speed-guard.mjs checks this list before every update. */
+  const KEEP = new Set("aud_load bud_context bud_data bud_items bud_rates cal_context cal_load capacity_masters cpl_data crm_load d8_load dcg_company dcg_context dcg_inst dcg_items dcg_load dcg_load_fast dcg_rates dwm_context dwm_month inv_context inv_load inv_masters jw_load jw_month lay_data layout_context mlp_context mlp_data mmd_data mmd_load mnt_data mnt_load mom_load ops_context pd_masters pnl_context ppc_context ppc_data ppc_load ppc_masters ppl_context ppl_data qp_context rej_load rej_month rm_month rmp_context rmp_load scrap_load sf_context sf_month stk_cp_load stk_load".split(" ").map((x) => "kmr_" + x));
+  const LIVE = /\/(idle|connect[a-z-]*|cctv|m|hrm[a-z-]*|office)(\.html)?$/.test(location.pathname), FRESH_MS = 60000;
+  const store = new Map(); let gen = 0, chan = null; try { chan = new BroadcastChannel("kmr-data"); chan.onmessage = () => { gen++; store.clear(); }; } catch (e) { /* older browser */ }
+  const changed = () => { gen++; store.clear(); if (chan) try { chan.postMessage(1); } catch (e) { /* ignore */ } };
+  // approvals, mails and uploads go through the Console: they change data as well
+  if (window.fetch && !LIVE) { const f0 = window.fetch; window.fetch = function (u, o) { const w = o && o.method && !/^get$/i.test(o.method) && /\/it\/console\/api\//.test(String((u && u.url) || u)); const r = f0.apply(this, arguments); if (w) { changed(); r.then(changed, changed); } return r; }; }
+  const copy = (d) => (d && typeof d === "object" ? (window.structuredClone ? structuredClone(d) : JSON.parse(JSON.stringify(d))) : d);
+  const READS = /_(brand|context|load|items|info|list|get|closed|links|txns|stats|search|find|report|perf_log|is_staff)$/;   // these ask only; anything else may save, so it empties the store
   async function rpc(fn, args) {
     if (DEMO) return Demo.rpc(fn, args || {});
-    const { data, error } = await sb.rpc(fn, args || {}); if (error) throw new Error(error.message); return data;
+    const run = async () => { const t = performance.now(); Perf.on(); try { const { data, error } = await sb.rpc(fn, args || {}); if (error) throw new Error(error.message); return data; } finally { Perf.off(fn, performance.now() - t); } };
+    if (LIVE || !KEEP.has(fn)) { if (READS.test(fn) && !/sample/.test(fn)) return run(); changed(); try { return await run(); } finally { changed(); } }
+    const key = fn + JSON.stringify(args || {}), hit = store.get(key);
+    if (hit && (hit.busy || Date.now() - hit.at < FRESH_MS)) return copy(await hit.p);
+    const g = gen, e = { at: Date.now(), busy: true, p: null }; e.p = run(); store.set(key, e);
+    try { const d = await e.p; e.busy = false; e.at = Date.now(); if (g !== gen && store.get(key) === e) store.delete(key); return copy(d); } catch (x) { if (store.get(key) === e) store.delete(key); throw x; }
   }
+  /* ---------- speed guard: how long this screen really took is told to KMR (page name and time only), so a screen that becomes slow is seen and not only felt ---------- */
+  const Perf = (function () {
+    let n = 0, t0 = 0, last = 0, opened = false, slow = ["", 0], tm = null, sent = 0;
+    function flush() {
+      if (n || !last) return; const ms = Math.round(opened ? last - t0 : last), kind = opened ? "tab" : "open", s = slow; opened = true; t0 = last = 0; slow = ["", 0];
+      if (document.hidden || !sb || sent >= 30 || (kind === "tab" && ms < 1000)) return; sent++;
+      try { sb.rpc("kmr_perf_log", { p_page: (location.pathname.split("/").pop() || "").replace(/\.html$/, "").toLowerCase().slice(0, 40), p_kind: kind, p_ms: ms, p_fn: s[0] || null, p_fn_ms: Math.round(s[1]) }).then(() => {}, () => {}); } catch (e) { /* never in the way */ }
+    }
+    return { on() { clearTimeout(tm); if (!n && !t0) t0 = performance.now(); n++; }, off(fn, ms) { n--; last = performance.now(); if (ms > slow[1]) slow = [fn, ms]; clearTimeout(tm); tm = setTimeout(flush, 900); } };
+  })();
   const call = (fn, args) => rpc(fn, Object.assign({ p_slug: slug }, args || {}));
 
   /* ---------- company logo + name top-left, tab icon (same as every KMR app) ---------- */
@@ -54,6 +81,7 @@
       if (!session) { if (window.KMR_SSO) KMR_SSO.toPortal(null, { signin: true }); else location.href = "/it/apps.html?open=" + code; return null; }
       if (!slug) { const r = (document.referrer.match(/\/it\/app\/([^/?#]+)/) || [])[1]; if (r) slug = decodeURIComponent(r).toLowerCase(); }
       if (!slug) throw new Error("Open this app from your company’s KMR Apps page.");
+      if (window.QP_FIRST) { try { QP_FIRST(call).forEach((x) => x && x.catch && x.catch(() => {})); } catch (e) { /* the screen asks again itself */ } }   // the screen's data is asked together with the access check, not after it
     }
     ctx = ctxFn ? await call(ctxFn, {}) : await call("kmr_qp_context", { p_code: code });
     if (!ctx) {
