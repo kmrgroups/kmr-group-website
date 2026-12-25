@@ -234,7 +234,7 @@ th.kmr-th .kmr-ar{font-size:11px;color:#7C3AED;font-weight:800;min-width:9px}
           if (sorted.some((r, i) => r !== rs[i])) sorted.forEach((r) => b.append(r));
         });
       }
-      k.serial.forEach((i) => { let n = 0; bodyRows(t, hr).forEach((r) => { if (!r.classList.contains("kmr-hid") && r.cells[i] && /^\d+$/.test(txt(r.cells[i]) || "x") ) r.cells[i].textContent = ++n; }); });
+      k.serial.forEach((i) => { let n = 0; bodyRows(t, hr).forEach((r) => { if (!r.classList.contains("kmr-hid") && r.cells[i] && /^\d+$/.test(txt(r.cells[i]) || "x") ) { const v = String(++n); if (r.cells[i].textContent !== v) r.cells[i].textContent = v; } }); });
       [...hr.cells].forEach((th, i) => {
         const on = !!(st.f[i] || st.o[i]), s = st.sort && st.sort.c === i;
         th.classList.toggle("kmr-on", on);

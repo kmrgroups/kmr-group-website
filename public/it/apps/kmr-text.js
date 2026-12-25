@@ -43,10 +43,12 @@
       if (!real.length) return;
       const all = real.length === 1 && span(real[0]) >= n;          // "No records" / group row spanning the whole table
       if (!c) { c = document.createElement(sec.tagName === "THEAD" ? "th" : "td"); c.setAttribute("data-sno", ""); r.insertBefore(c, r.firstChild); }
-      if (all || sec.tagName !== "TBODY") { c.textContent = ""; c.style.width = "52px"; return; }
+      if (all || sec.tagName !== "TBODY") { if (c.textContent) c.textContent = ""; if (c.style.width !== "52px") c.style.width = "52px"; return; }
       const hidden = r.hidden || r.style.display === "none";
-      c.style.cssText = "text-align:center;color:#6B778A;width:52px;font-variant-numeric:tabular-nums" + (hidden ? ";display:none" : "");
-      if (!hidden) c.textContent = String(++i);
+      // written only when it changes: writing the same number again makes the browser lay out the whole table again
+      const css = "text-align:center;color:#6B778A;width:52px;font-variant-numeric:tabular-nums" + (hidden ? ";display:none" : "");
+      if (c.__css !== css) { c.__css = css; c.style.cssText = css; }
+      if (!hidden) { const v = String(++i); if (c.textContent !== v) c.textContent = v; }
     }));
   };
   const dirty = new Set(); let sched = 0, mo = null;

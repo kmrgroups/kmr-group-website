@@ -33,7 +33,7 @@
     t.classList.add("mcard");
     Array.prototype.forEach.call(t.tBodies, (b) => Array.prototype.forEach.call(b.rows, (r) => {
       let i = 0;
-      Array.prototype.forEach.call(r.cells, (td) => { if (!td.hasAttribute("data-label") || td.__ml) { td.setAttribute("data-label", labels[i] || ""); td.__ml = 1; } i += Math.max(1, td.colSpan || 1); });
+      Array.prototype.forEach.call(r.cells, (td) => { if (!td.hasAttribute("data-label") || td.__ml) { if (td.getAttribute("data-label") !== (labels[i] || "")) td.setAttribute("data-label", labels[i] || ""); td.__ml = 1; } i += Math.max(1, td.colSpan || 1); });
     }));
   }
   let q = 0;
