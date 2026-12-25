@@ -150,8 +150,8 @@ const uomFix=(u)=>{const v=String(u||'').trim();return isKg(v)?'Kgs':/^nos?\.?$/
 const uomSel=(o,i,v)=>{const c=uomFix(v),L=['Nos','Kgs','Set','Ltr','Mtr','Pair','Box'];if(!L.includes(c))L.push(c);return `<select data-o="${o}" data-l="${i}" data-f="uom" data-plain style="min-width:70px">${L.map(u=>`<option ${u===c?'selected':''}>${esc(u)}</option>`).join('')}</select>`};
 
 const jn=(x)=>{try{return JSON.stringify(x)}catch(e){return ''}};
-window.QP_FIRST=(ask)=>hashGo()==='std'?[]:[ask('kmr_dcg_load_fast',{p_months:3}),ask('kmr_dcg_inst',{})];
-async function load(){const old=S.d,[d,inst]=await Promise.all([call('kmr_dcg_load_fast',{p_months:S.months||3}),call('kmr_dcg_inst',{}).catch(()=>(old||{}).instruments||[])]);d.instruments=inst;S.d=d;const j=jn(d);if(j!==S.j){S.j=j;S.v=(S.v||0)+1}if(!S.co)S.co=await call('kmr_dcg_company',{}).catch(()=>({}));if(!S.items&&!S.itemsBusy){S.itemsBusy=true;call('kmr_dcg_items',{}).then(r=>{S.items=r;if(['pend','rate'].includes(hashGo())&&!document.querySelector('#rate [data-rt]:focus'))paint2()}).catch(()=>{S.items={items:[],parties:[]}}).finally(()=>{S.itemsBusy=false})}}
+window.QP_FIRST=(ask)=>hashGo()==='std'?[]:[ask('kmr_dcg_load_fast',{p_months:3}),ask('kmr_dcg_inst',{}),ask('kmr_dcg_company',{})];
+async function load(){const old=S.d,[d,inst,co]=await Promise.all([call('kmr_dcg_load_fast',{p_months:S.months||3}),call('kmr_dcg_inst',{}).catch(()=>(old||{}).instruments||[]),S.co||call('kmr_dcg_company',{}).catch(()=>({}))]);S.co=co;d.instruments=inst;S.d=d;const j=jn(d);if(j!==S.j){S.j=j;S.v=(S.v||0)+1}if(!S.items&&!S.itemsBusy){S.itemsBusy=true;call('kmr_dcg_items',{}).then(r=>{S.items=r;if(['pend','rate'].includes(hashGo())&&!document.querySelector('#rate [data-rt]:focus'))paint2()}).catch(()=>{S.items={items:[],parties:[]}}).finally(()=>{S.itemsBusy=false})}}
 async function route(){
   const go=hashGo();
   if(go!==S.go){if(S.go)say('');S.view=null;S.edit=null;S.grn=null;S.gi=false;S.pc=false;S.po=null;S.sch=null;S.sview=null;S.go=go}
