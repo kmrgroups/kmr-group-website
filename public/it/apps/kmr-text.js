@@ -51,6 +51,7 @@
   };
   const dirty = new Set(); let sched = 0, mo = null;
   const flush = () => { sched = 0; if (mo) mo.disconnect(); dirty.forEach((t) => { try { if (t.isConnected) sno(t); } catch (e) {} }); dirty.clear(); watch(); };
+  window.__kmrSno = () => { if (mo) { const ms = mo.takeRecords(); ms.forEach((m) => { tablesIn(m.target); m.addedNodes.forEach(tablesIn); }); } if (dirty.size) flush(); };   // kmr-table.js asks for the numbers before it adds its own part, so the page is laid out once
   const queue = (t) => { if (t && t.tagName === "TABLE") { dirty.add(t); if (!sched) sched = requestAnimationFrame(flush); } };
   const tablesIn = (n) => { if (n.nodeType !== 1) return; if (n.tagName === "TABLE") queue(n); else if (n.closest && n.closest("table")) queue(n.closest("table")); if (n.querySelectorAll) n.querySelectorAll("table").forEach(queue); };
   const watch = () => {

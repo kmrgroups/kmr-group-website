@@ -31,6 +31,7 @@ table.kmr-stk>thead>tr:nth-child(2)>th{top:var(--kmr-h1,30px)}
   }
   let q = 0;
   const run = () => { q = 0; document.querySelectorAll("table").forEach(fix); };
+  window.__kmrStick = run;
   const later = () => { if (!q) q = setTimeout(run, 250); };
   new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("DOMContentLoaded", run); later();
