@@ -304,7 +304,8 @@ th.kmr-th .kmr-ar{font-size:11px;color:#7C3AED;font-weight:800;min-width:9px}
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
   window.addEventListener("scroll", (e) => { if (pop && !pop.contains(e.target)) closePop(); }, true);
 
-  let tm = null;
+  let tm = null, soon = 0;
+  const nextApp = () => !!(window.next || window.__next_f || document.getElementById("__next"));      // the Console draws its own tables: left on the slower timer
   function scan() {
     document.querySelectorAll("table").forEach((t) => {
       if (t._kmr) { if (!t.isConnected) { live.delete(t); } else if (!t.previousElementSibling || !t.previousElementSibling.classList.contains("kmr-tt") || !t._kmr.hr.isConnected || [...t._kmr.hr.cells].some((th) => !th.classList.contains("kmr-th"))) { /* toolbar lost: re-enhance */ t._kmr.mo && t._kmr.mo.disconnect(); delete t._kmr; t.querySelectorAll(".kmr-th").forEach((th) => { th.querySelectorAll(":scope > .kmr-ctl").forEach((x) => x.remove()); th.querySelectorAll(":scope > .kmr-lab").forEach((l) => { while (l.firstChild) th.insertBefore(l.firstChild, l); l.remove(); }); th.classList.remove("kmr-th", "kmr-on"); }); const pv = t.previousElementSibling; if (pv && pv.classList.contains("kmr-tt")) pv.remove(); } else return; }
@@ -314,6 +315,8 @@ th.kmr-th .kmr-ar{font-size:11px;color:#7C3AED;font-weight:800;min-width:9px}
   const mo = new MutationObserver((ms) => {
     if (ms.every((m) => (m.target.closest && m.target.closest(".kmr-pop,.kmr-tt")) || (m.addedNodes.length === 0 && m.removedNodes.length === 0))) return;
     clearTimeout(tm); tm = setTimeout(scan, 200);
+    // a new table gets its serial numbers, search bar and frozen title before it is shown the first time: laid out once, not three times, and it does not jump
+    if (!soon && !nextApp() && ms.some((m) => [...m.addedNodes].some((n) => n.nodeType === 1 && (n.tagName === "TABLE" || n.querySelector("table"))))) soon = requestAnimationFrame(() => { soon = 0; if (window.__kmrSno) window.__kmrSno(); scan(); if (window.__kmrStick) window.__kmrStick(); });
   });
   const start = () => { scan(); mo.observe(document.body, { childList: true, subtree: true }); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

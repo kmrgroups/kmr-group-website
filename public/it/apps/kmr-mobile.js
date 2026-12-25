@@ -42,7 +42,8 @@ body.kmr-lock{overflow:hidden;position:fixed;width:100%}
     if (any && !document.body.classList.contains("kmr-lock")) { window.__kmrY = window.scrollY; document.body.style.top = -window.__kmrY + "px"; document.body.classList.add("kmr-lock"); }
     if (!any && document.body.classList.contains("kmr-lock")) { document.body.classList.remove("kmr-lock"); document.body.style.top = ""; window.scrollTo(0, window.__kmrY || 0); }
   }
-  new MutationObserver(watch).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["class", "style"] });
+  var wt = 0;
+  new MutationObserver(function () { if (!wt) wt = setTimeout(function () { wt = 0; watch(); }, 40); }).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["class", "style"] });
   function dlg(text, ask, def) {
     return new Promise(function (res) {
       var d = document.createElement("div"); d.className = "kdlg"; d.setAttribute("role", "dialog");
