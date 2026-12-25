@@ -86,16 +86,20 @@ main{padding:12px;max-width:720px;margin:auto}
       WA = await r.json(); if (!WA.ok) { box.innerHTML = ""; return; }
     } catch (e) { box.innerHTML = ""; return; }
     const me = (H.email || "").toLowerCase();
+    const hm = (t) => new Date(t).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
     box.innerHTML = `<p class="step">WhatsApp reports</p>` + WA.items.map((it, i) => {
       const [t, s] = NAMES[it.report] || [it.report, ""];
-      const sent = (it.sent || []).map((x) => `${x.email === me ? "You" : esc(x.email.split("@")[0])} at ${new Date(x.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`);
-      return `<div class="wa"><h3>${esc(t)}</h3><div class="mut" style="font-size:13px">${esc(s)}${it.day ? " · " + dmy(it.day) : ""}</div>
-        ${it.files.length ? `<div class="pics">${it.files.map((f) => `<img src="${esc(f.url)}" alt="${esc(f.title)}" loading="lazy">`).join("")}</div>
-        <button class="wabtn" data-wa="${i}">Send to WhatsApp${it.files.length > 1 ? " (" + it.files.length + " pictures)" : ""}</button>
-        <div class="sent">${sent.length ? "✔ Sent: " + sent.join(", ") : "Not sent yet today."}</div>` : `<p class="mut" style="margin:10px 0 0">No report yet. It appears here when the report goes out (Notification settings), or press the button below.</p>`}
+      const sent = (it.sent || []).map((x) => `${x.email === me ? "You" : esc(x.email.split("@")[0])} at ${hm(x.at)}`);
+      const vs = it.versions || [];
+      const one = (v, j) => `<div style="margin-top:10px;padding-top:${j ? "10px;border-top:1px dashed var(--line)" : "0"}">
+          <div style="font-size:13px;font-weight:700;color:${v.kind === "sent" ? "#166534" : "#b45309"}">${v.kind === "sent" ? `✔ Same as the Telegram report · ${dmy(v.day)} ${hm(v.made)}` : `Made now at ${hm(v.made)} with the latest data · may differ from the Telegram report sent earlier`}</div>
+          <div class="pics">${v.files.map((f) => `<img src="${esc(f.url)}" alt="${esc(f.title)}" loading="lazy">`).join("")}</div>
+          <button class="wabtn" data-wa="${i}:${j}" ${v.kind === "sent" ? "" : 'style="background:#b45309"'}>Send ${v.kind === "sent" ? "the Telegram copy" : "this latest copy"} to WhatsApp${v.files.length > 1 ? " (" + v.files.length + " pictures)" : ""}</button></div>`;
+      return `<div class="wa"><h3>${esc(t)}</h3><div class="mut" style="font-size:13px">${esc(s)}</div>
+        ${vs.length ? vs.map(one).join("") + `<div class="sent">${sent.length ? "✔ Sent to WhatsApp: " + sent.join(", ") : "Not sent to WhatsApp yet."}</div>` : `<p class="mut" style="margin:10px 0 0">No report yet. The same picture as Telegram appears here when the report goes out, or press the button below.</p>`}
         <button class="ghostb" data-mk="${esc(it.report)}" style="width:100%;margin-top:10px">↻ Make this report now with the latest data</button></div>`;
     }).join("") + `<div id="waAlert"></div><p class="mut" style="font-size:12px;margin:4px 2px 0">Press the green button, tick your WhatsApp groups and press Send. Each report is sent separately, as now.</p>`;
-    box.querySelectorAll("[data-wa]").forEach((b) => (b.onclick = () => waShare(+b.dataset.wa, b)));
+    box.querySelectorAll("[data-wa]").forEach((b) => (b.onclick = () => { const [i, j] = b.dataset.wa.split(":").map(Number); waShare(i, j, b); }));
     box.querySelectorAll("[data-mk]").forEach((b) => (b.onclick = async () => {
       b.disabled = true; b.textContent = "Making the report… (up to a minute)";
       try {
@@ -107,8 +111,8 @@ main{padding:12px;max-width:720px;margin:auto}
     }));
     alertDraw();
   }
-  async function waShare(i, btn) {
-    const it = WA.items[i]; btn.disabled = true; const old = btn.textContent; btn.textContent = "Preparing pictures…";
+  async function waShare(i, j, btn) {
+    const it0 = WA.items[i], v = it0.versions[j], it = { report: it0.report, day: v.day, files: v.files, caption: v.caption }; btn.disabled = true; const old = btn.textContent; btn.textContent = "Preparing pictures…";
     try {
       const files = await Promise.all(it.files.map(async (f, k) => { const b = await (await fetch(f.url)).blob(); return new File([b], `${(NAMES[it.report] || [it.report])[0].replace(/\s+/g, "-")}-${it.day}-${k + 1}.png`, { type: "image/png" }); }));
       const data = { files, text: it.caption || "" };
