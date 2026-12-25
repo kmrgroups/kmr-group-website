@@ -63,7 +63,7 @@ main{padding:12px;max-width:720px;margin:auto}
       waLoad();
     } else {
       const cards = list.map((a) => `<a class="app" href="${esc(href(a))}"><i style="background:${a.col}">${esc(a.t.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase())}</i><b>${esc(a.t)}</b><span>${esc(a.s)}</span></a>`);
-      if (waOk) cards.unshift(`<a class="app" href="#wa"><i style="background:#16a34a">WA</i><b>WhatsApp reports</b><span>Send the unit report and invoice report to your WhatsApp groups</span></a>`);
+      if (waOk) cards.unshift(`<a class="app" href="#wa"><i style="background:#16a34a">WA</i><b>WhatsApp reports</b><span>Send unit, invoice, rejection, attendance and idle machine reports to your WhatsApp groups</span></a>`);
       $("#app").innerHTML = `${unitsRow}${cards.length ? `<p class="step">Mobile screens</p><div class="grid">${cards.join("")}</div>` : waOk === null ? '<p class="mut">Loading…</p>' : '<div class="msg">No mobile screen is open for you in this unit.</div>'}`;
     }
     document.querySelectorAll("[data-u]").forEach((b) => (b.onclick = () => {
@@ -73,7 +73,8 @@ main{padding:12px;max-width:720px;margin:auto}
     }));
   }
   /* ---- WhatsApp reports: the 9:30 unit report and invoice report of this unit, sent to WhatsApp groups with one tap (allowed logins only) ---- */
-  const NAMES = { evening: ["Unit report", "Sales value, dispatch, stock sheets"], sales: ["Invoice report", "Product wise sales report"] };
+  const NAMES = { evening: ["Unit report", "Sales value, dispatch, stock sheets"], sales: ["Invoice report", "Product wise sales report"], rejection: ["Rejection report", "Scrap, rework and hold (month and day)"],
+    hrm1: ["Attendance - first shift", "Manpower, absent list"], hrm2: ["Attendance - second shift", "Manpower, absent list"], hrm3: ["Staff attendance", "General shift staff"], idle: ["Idle machines", "Machines stopped now (QR scan)"] };
   const tok = async () => (((await QP.sb.auth.getSession()).data || {}).session || {}).access_token || "";
   const dmy = (d) => String(d || "").split("-").reverse().join("-");
   let WA = null;
@@ -91,9 +92,9 @@ main{padding:12px;max-width:720px;margin:auto}
       return `<div class="wa"><h3>${esc(t)}</h3><div class="mut" style="font-size:13px">${esc(s)}${it.day ? " · " + dmy(it.day) : ""}</div>
         ${it.files.length ? `<div class="pics">${it.files.map((f) => `<img src="${esc(f.url)}" alt="${esc(f.title)}" loading="lazy">`).join("")}</div>
         <button class="wabtn" data-wa="${i}">Send to WhatsApp${it.files.length > 1 ? " (" + it.files.length + " pictures)" : ""}</button>
-        <div class="sent">${sent.length ? "✔ Sent: " + sent.join(", ") : "Not sent yet today."}</div>` : `<p class="mut" style="margin:10px 0 0">No report yet. It appears here at the report time (Notification settings).</p>`}
+        <div class="sent">${sent.length ? "✔ Sent: " + sent.join(", ") : "Not sent yet today."}</div>` : `<p class="mut" style="margin:10px 0 0">No report yet. It appears here when the report goes out (Notification settings), or press the button below.</p>`}
         <button class="ghostb" data-mk="${esc(it.report)}" style="width:100%;margin-top:10px">↻ Make this report now with the latest data</button></div>`;
-    }).join("") + `<div id="waAlert"></div><p class="mut" style="font-size:12px;margin:4px 2px 0">Press the green button, tick your WhatsApp groups and press Send. The unit report and the invoice report are sent separately, as now.</p>`;
+    }).join("") + `<div id="waAlert"></div><p class="mut" style="font-size:12px;margin:4px 2px 0">Press the green button, tick your WhatsApp groups and press Send. Each report is sent separately, as now.</p>`;
     box.querySelectorAll("[data-wa]").forEach((b) => (b.onclick = () => waShare(+b.dataset.wa, b)));
     box.querySelectorAll("[data-mk]").forEach((b) => (b.onclick = async () => {
       b.disabled = true; b.textContent = "Making the report… (up to a minute)";
