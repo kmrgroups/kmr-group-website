@@ -42,7 +42,8 @@ main{padding:12px;max-width:720px;margin:auto}
     { c: "rej", t: "Rejection & rework entry", s: "Scrap, rework or hold - choose on the screen", p: "/it/rejection.html", h: "ent", col: "#dc2626" },
     { c: "idl", t: "Machine idle", s: "Machine stoppage and reasons", p: "/it/idle.html", col: "#ea580c" },
   ];
-  let H = null, cur = "";
+  let H = null, cur = "", waOk = null;
+  window.addEventListener("hashchange", () => { if (H) draw(); });
   const href = (a) => a.p + "?kmr=1&co=" + encodeURIComponent(cur) + (a.q ? "&" + a.q : "") + (a.h ? "#go=" + a.h : "");
   function draw() {
     const codes = APPS.map((a) => a.c);
@@ -53,10 +54,18 @@ main{padding:12px;max-width:720px;margin:auto}
     if (!u) { $("#app").innerHTML = '<div class="msg">You have no access to these mobile screens. Ask your administrator.</div>'; return; }
     cur = u.slug;
     const has = (c) => H.developer || (u.apps || []).includes(c), list = APPS.filter((a) => has(a.c));
-    $("#app").innerHTML = `${units.length > 1 ? `<p class="step">Unit</p><div class="units">${units.map((x) => `<button class="unit${x.slug === cur ? " on" : ""}" data-u="${esc(x.slug)}">${esc(x.plant_code || x.name)}</button>`).join("")}</div>` : `<p class="step">${esc(u.plant_code || u.name)}</p>`}
-      <div id="waBox"></div>
-      ${list.length ? `<p class="step">Mobile screens</p><div class="grid">${list.map((a) => `<a class="app" href="${esc(href(a))}"><i style="background:${a.col}">${esc(a.t.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase())}</i><b>${esc(a.t)}</b><span>${esc(a.s)}</span></a>`).join("")}</div>` : '<div class="msg" id="noScr">No mobile screen is open for you in this unit.</div>'}`;
-    waLoad();
+    const unitsRow = units.length > 1 ? `<p class="step">Unit</p><div class="units">${units.map((x) => `<button class="unit${x.slug === cur ? " on" : ""}" data-u="${esc(x.slug)}">${esc(x.plant_code || x.name)}</button>`).join("")}</div>` : `<p class="step">${esc(u.plant_code || u.name)}</p>`;
+    if (waOk === null) { QP.sb.rpc("kmr_wash_allowed", { p_slug: cur }).then(({ data }) => { waOk = data === true; draw(); }, () => { waOk = false; draw(); }); }
+    if (location.hash === "#wa" && waOk) {
+      // WhatsApp reports: its own screen, like the other mobile screens
+      $("#app").innerHTML = `<p style="margin:4px 0 0"><a class="ghostb" href="#" id="waBack" style="display:inline-block;text-decoration:none;color:var(--ink)">← Mobile screens</a></p>${unitsRow}<div id="waBox"><p class="mut">Loading…</p></div>`;
+      $("#waBack").onclick = (e) => { e.preventDefault(); history.pushState(null, "", location.pathname + location.search); draw(); };
+      waLoad();
+    } else {
+      const cards = list.map((a) => `<a class="app" href="${esc(href(a))}"><i style="background:${a.col}">${esc(a.t.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase())}</i><b>${esc(a.t)}</b><span>${esc(a.s)}</span></a>`);
+      if (waOk) cards.unshift(`<a class="app" href="#wa"><i style="background:#16a34a">WA</i><b>WhatsApp reports</b><span>Send the unit report and invoice report to your WhatsApp groups</span></a>`);
+      $("#app").innerHTML = `${unitsRow}${cards.length ? `<p class="step">Mobile screens</p><div class="grid">${cards.join("")}</div>` : waOk === null ? '<p class="mut">Loading…</p>' : '<div class="msg">No mobile screen is open for you in this unit.</div>'}`;
+    }
     document.querySelectorAll("[data-u]").forEach((b) => (b.onclick = () => {
       cur = b.dataset.u; const x = units.find((y) => y.slug === cur);
       try { const old = JSON.parse(localStorage.getItem("kmr-portal") || "{}"); localStorage.setItem("kmr-portal", JSON.stringify({ ...old, slug: cur, name: x ? x.name : old.name })); } catch (e) {}
@@ -76,7 +85,7 @@ main{padding:12px;max-width:720px;margin:auto}
       WA = await r.json(); if (!WA.ok) { box.innerHTML = ""; return; }
     } catch (e) { box.innerHTML = ""; return; }
     const me = (H.email || "").toLowerCase();
-    box.innerHTML = `<p class="step" id="wa">WhatsApp reports</p>` + WA.items.map((it, i) => {
+    box.innerHTML = `<p class="step">WhatsApp reports</p>` + WA.items.map((it, i) => {
       const [t, s] = NAMES[it.report] || [it.report, ""];
       const sent = (it.sent || []).map((x) => `${x.email === me ? "You" : esc(x.email.split("@")[0])} at ${new Date(x.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`);
       return `<div class="wa"><h3>${esc(t)}</h3><div class="mut" style="font-size:13px">${esc(s)}${it.day ? " · " + dmy(it.day) : ""}</div>
@@ -85,7 +94,6 @@ main{padding:12px;max-width:720px;margin:auto}
         <div class="sent">${sent.length ? "✔ Sent: " + sent.join(", ") : "Not sent yet today."}</div>` : `<p class="mut" style="margin:10px 0 0">No report yet. It appears here at the report time (Notification settings).</p>`}
         <button class="ghostb" data-mk="${esc(it.report)}" style="width:100%;margin-top:10px">↻ Make this report now with the latest data</button></div>`;
     }).join("") + `<div id="waAlert"></div><p class="mut" style="font-size:12px;margin:4px 2px 0">Press the green button, tick your WhatsApp groups and press Send. The unit report and the invoice report are sent separately, as now.</p>`;
-    { const n = $("#noScr"); if (n) n.remove(); }
     box.querySelectorAll("[data-wa]").forEach((b) => (b.onclick = () => waShare(+b.dataset.wa, b)));
     box.querySelectorAll("[data-mk]").forEach((b) => (b.onclick = async () => {
       b.disabled = true; b.textContent = "Making the report… (up to a minute)";
@@ -97,7 +105,6 @@ main{padding:12px;max-width:720px;margin:auto}
       } catch (e) { say(e.message || String(e)); b.disabled = false; b.textContent = "↻ Make this report now with the latest data"; }
     }));
     alertDraw();
-    if (location.hash === "#wa") setTimeout(() => { const el = $("#wa"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 50);
   }
   async function waShare(i, btn) {
     const it = WA.items[i]; btn.disabled = true; const old = btn.textContent; btn.textContent = "Preparing pictures…";
