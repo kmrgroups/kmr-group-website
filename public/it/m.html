@@ -129,15 +129,23 @@ main{padding:12px;max-width:720px;margin:auto}
     try {
       // The pictures are downloaded in advance (waPrefetch). The phone / browser only opens the share window straight after the tap, so nothing slow may run between the tap and navigator.share().
       if (!v._files) { say("The pictures are still getting ready. Please press the button again in a few seconds."); await waPrefetch(it0, v).catch(() => {}); btn.disabled = false; btn.textContent = old; return; }
-      const files = v._files;
-      const data = { files, text: it.caption || "" };
+      // Chrome / Edge / Android allow at most 10 pictures in one share (more gives "Permission denied"), so a report of 11+ pictures goes in lots of 10: press the button again for the rest.
+      const all = v._files, start = v._next || 0, files = all.slice(start, start + 10);
+      const data = { files, text: start ? "" : it.caption || "" };
       if (navigator.canShare && navigator.canShare({ files })) {
         await navigator.share(data);
+        v._next = start + files.length;
+        if (v._next < all.length) {
+          const left = all.length - v._next;
+          say(`Pictures 1 to ${v._next} shared. Press the button again to share the remaining ${left} picture${left === 1 ? "" : "s"}.`, true);
+          btn.disabled = false; btn.textContent = `Share the remaining ${left} picture${left === 1 ? "" : "s"} to WhatsApp`; return;
+        }
+        v._next = 0;
         await QP.sb.rpc("kmr_wash_log", { p_slug: cur, p_report: it.report, p_day: it.day });
         say("Done. Thank you.", true); waLoad();
       } else {
         // computer or an old phone: save the pictures, then attach them in WhatsApp
-        files.forEach((f) => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); });
+        all.forEach((f) => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); });
         say("This device cannot open WhatsApp directly. The pictures were saved; attach them in WhatsApp.", true);
       }
     } catch (e) { if (e && e.name !== "AbortError") say(e.message || String(e)); }
