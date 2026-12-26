@@ -56,7 +56,7 @@ main{padding:12px;max-width:720px;margin:auto}
     const has = (c) => H.developer || (u.apps || []).includes(c), list = APPS.filter((a) => has(a.c));
     const unitsRow = units.length > 1 ? `<p class="step">Unit</p><div class="units">${units.map((x) => `<button class="unit${x.slug === cur ? " on" : ""}" data-u="${esc(x.slug)}">${esc(x.plant_code || x.name)}</button>`).join("")}</div>` : `<p class="step">${esc(u.plant_code || u.name)}</p>`;
     if (waOk === null) { QP.sb.rpc("kmr_wash_allowed", { p_slug: cur }).then(({ data }) => { waOk = data === true; draw(); }, () => { waOk = false; draw(); }); }
-    if (location.hash === "#wa" && waOk) {
+    if (location.hash.startsWith("#wa") && waOk) {
       // WhatsApp reports: its own screen, like the other mobile screens
       $("#app").innerHTML = `<p style="margin:4px 0 0"><a class="ghostb" href="#" id="waBack" style="display:inline-block;text-decoration:none;color:var(--ink)">← Mobile screens</a></p>${unitsRow}<div id="waBox"><p class="mut">Loading…</p></div>`;
       $("#waBack").onclick = (e) => { e.preventDefault(); history.pushState(null, "", location.pathname + location.search); draw(); };
@@ -87,7 +87,11 @@ main{padding:12px;max-width:720px;margin:auto}
     } catch (e) { box.innerHTML = ""; return; }
     const me = (H.email || "").toLowerCase();
     const hm = (t) => new Date(t).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-    box.innerHTML = `<p class="step">WhatsApp reports</p>` + WA.items.map((it, i) => {
+    // newest report first, so the one that just went to Telegram is on top
+    const last = (it) => Math.max(0, ...(it.versions || []).map((v) => +new Date(v.made)));
+    WA.items.sort((a, b) => last(b) - last(a));
+    const focus = (location.hash.match(/^#wa-(\w+)/) || [])[1];
+    box.innerHTML = `<p class="step">WhatsApp reports</p><div id="waAlert"></div>` + WA.items.map((it, i) => {
       const [t, s] = NAMES[it.report] || [it.report, ""];
       const sent = (it.sent || []).map((x) => `${x.email === me ? "You" : esc(x.email.split("@")[0])} at ${hm(x.at)}`);
       const vs = it.versions || [];
@@ -95,10 +99,12 @@ main{padding:12px;max-width:720px;margin:auto}
           <div style="font-size:13px;font-weight:700;color:${v.kind === "sent" ? "#166534" : "#b45309"}">${v.kind === "sent" ? `✔ Same as the Telegram report · ${dmy(v.day)} ${hm(v.made)}` : (/^hrm/.test(it.report) ? `Made at ${hm(v.made)} as at the reporting time` : `Made now at ${hm(v.made)} with the latest data · may differ from the Telegram report sent earlier`)}</div>
           <div class="pics">${v.files.map((f) => `<img src="${esc(f.url)}" alt="${esc(f.title)}" loading="lazy">`).join("")}</div>
           <button class="wabtn" data-wa="${i}:${j}" ${v.kind === "sent" ? "" : 'style="background:#b45309"'}>Send ${v.kind === "sent" ? "the Telegram copy" : "this latest copy"} to WhatsApp${v.files.length > 1 ? " (" + v.files.length + " pictures)" : ""}</button></div>`;
-      return `<div class="wa"><h3>${esc(t)}</h3><div class="mut" style="font-size:13px">${esc(s)}</div>
+      const fresh = last(it) && Date.now() - last(it) < 12 * 3600e3;
+      return `<div class="wa" id="wa-${esc(it.report)}" style="${focus === it.report ? "border:2px solid #16a34a" : ""}"><h3>${esc(t)}${fresh ? ' <span style="background:#16a34a;color:#fff;border-radius:20px;padding:2px 8px;font-size:12px;vertical-align:middle">NEW</span>' : ""}</h3><div class="mut" style="font-size:13px">${esc(s)}</div>
         ${vs.length ? vs.map(one).join("") + `<div class="sent">${sent.length ? "✔ Sent to WhatsApp: " + sent.join(", ") : "Not sent to WhatsApp yet."}</div>` : `<p class="mut" style="margin:10px 0 0">No report yet. The same picture as Telegram appears here when the report goes out, or press the button below.</p>`}
         <button class="ghostb" data-mk="${esc(it.report)}" style="width:100%;margin-top:10px">↻ Make this report now with the latest data</button></div>`;
-    }).join("") + `<div id="waAlert"></div><p class="mut" style="font-size:12px;margin:4px 2px 0">Press the green button, tick your WhatsApp groups and press Send. Each report is sent separately, as now.</p>`;
+    }).join("") + `<p class="mut" style="font-size:12px;margin:4px 2px 0">Press the green button, tick your WhatsApp groups and press Send. Each report is sent separately, as now.</p>`;
+    if (focus) setTimeout(() => { const el = document.getElementById("wa-" + focus); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
     box.querySelectorAll("[data-wa]").forEach((b) => (b.onclick = () => { const [i, j] = b.dataset.wa.split(":").map(Number); waShare(i, j, b); }));
     box.querySelectorAll("[data-mk]").forEach((b) => (b.onclick = async () => {
       b.disabled = true; b.textContent = "Making the report… (up to a minute)";
@@ -133,9 +139,9 @@ main{padding:12px;max-width:720px;margin:auto}
   const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
   async function alertDraw() {
     const el = $("#waAlert"); if (!el) return;
-    if (!pushOk() || !WA.key) { el.innerHTML = /iPhone|iPad/.test(navigator.userAgent) ? `<p class="mut" style="font-size:13px">For the 9:30 alert on iPhone: tap Share ▸ "Add to Home Screen", open KMR Mobile from the home screen, then turn the alert on here.</p>` : ""; return; }
+    if (!pushOk() || !WA.key) { el.innerHTML = `<div class="wa" style="border:2px solid #dc2626;background:#fef2f2"><b style="color:#b91c1c">🔕 Report alerts are OFF on this phone</b><p style="margin:6px 0 0;font-size:14px">${/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone gives alerts only when KMR Mobile is opened from its Home Screen icon. Tap the Share button ▸ "Add to Home Screen" ▸ Add, then open KMR Mobile from that icon and turn the alert on here.' : "This browser cannot show alerts. Open this page in Chrome and turn the alert on."}</p></div>`; return; }
     let on = false; try { const reg = await navigator.serviceWorker.getRegistration("/it/"); const sub = reg && (await reg.pushManager.getSubscription()); on = !!sub && Notification.permission === "granted" && localStorage.getItem("kmr-wash-alert") === sub.endpoint; } catch (e) { /* ignore */ }
-    el.innerHTML = on ? `<p class="sent">🔔 Report alert is on for this phone. <button class="ghostb" id="waOff" style="margin-left:6px">Turn off</button></p>` : `<button class="ghostb" id="waOn" style="width:100%">🔔 Turn on the report alert on this phone</button>`;
+    el.innerHTML = on ? `<p class="sent">🔔 Report alert is on for this phone. <button class="ghostb" id="waOff" style="margin-left:6px">Turn off</button></p>` : `<div class="wa" style="border:2px solid #dc2626;background:#fef2f2"><b style="color:#b91c1c">🔕 Report alerts are OFF on this phone</b><button class="wabtn" id="waOn" style="margin-top:8px">🔔 Turn on report alerts</button></div>`;
     if ($("#waOn")) $("#waOn").onclick = async () => {
       try {
         if ((await Notification.requestPermission()) !== "granted") { say("Alerts were not allowed. Allow notifications for this site in the phone settings."); return; }
