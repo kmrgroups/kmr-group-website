@@ -140,7 +140,13 @@ main{padding:12px;max-width:720px;margin:auto}
         files.forEach((f) => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); });
         say("This device cannot open WhatsApp directly. The pictures were saved; attach them in WhatsApp.", true);
       }
-    } catch (e) { if (e && e.name !== "AbortError") say(e.message || String(e)); }
+    } catch (e) {
+      if (e && e.name === "NotAllowedError" && v._files) {
+        // this browser refused the share window (seen in Chrome on Windows): save the pictures so they can be attached in WhatsApp
+        v._files.forEach((f) => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); });
+        say("This browser did not allow sharing, so the pictures were saved to your Downloads. Attach them in WhatsApp (or use Microsoft Edge to share directly).", true);
+      } else if (e && e.name !== "AbortError") say(e.message || String(e));
+    }
     btn.disabled = false; btn.textContent = old;
   }
   /* the phone alert at report time (same notification helper as ActionTrack, scope /it/) */
