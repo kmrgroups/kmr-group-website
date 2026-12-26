@@ -50,6 +50,8 @@ main{padding:12px;max-width:720px;margin:auto}
     // units with a mobile screen; a login allowed only for WhatsApp reports still sees its units (the reports box decides)
     let units = (H.units || []).filter((x) => H.developer || (x.apps || []).some((c) => codes.includes(c)));
     if (!units.length) units = H.units || [];
+    // a company with units: the company itself is not a unit (its reports and screens are per unit)
+    if (units.some((x) => x.plant_code)) units = units.filter((x) => x.plant_code);
     const u = units.find((x) => x.slug === cur) || units[0];
     if (!u) { $("#app").innerHTML = '<div class="msg">You have no access to these mobile screens. Ask your administrator.</div>'; return; }
     cur = u.slug;
