@@ -85,6 +85,8 @@
       if (!slug) {
         let list = [];
         try { const { data } = await sb.rpc("kmr_my_portals"); list = Array.isArray(data) ? data : []; } catch (e) { /* ignore */ }
+        // one line per company: plants of a company are chosen inside the app (its Unit buttons), not here
+        { const top = list.filter((x) => !/\s[–-]\s/.test(String(x.name || ""))); if (top.length) list = top; }
         if (list.length === 1) slug = String(list[0].slug).toLowerCase();
         else if (list.length > 1) {
           const host = document.querySelector("#app") || document.querySelector("main") || document.body;
