@@ -80,7 +80,21 @@
       const { data: { session } } = await sb.auth.getSession();
       if (!session) { if (window.KMR_SSO) KMR_SSO.toPortal(null, { signin: true }); else location.href = "/it/apps.html?open=" + code; return null; }
       if (!slug) { const r = (document.referrer.match(/\/it\/app\/([^/?#]+)/) || [])[1]; if (r) slug = decodeURIComponent(r).toLowerCase(); }
+      // opened from a Home Screen icon (no company in the address): the company used last on this device, else this login's own company
+      if (!slug) { try { slug = String((JSON.parse(localStorage.getItem("kmr-portal") || "null") || {}).slug || "").toLowerCase(); } catch (e) { /* ignore */ } }
+      if (!slug) {
+        let list = [];
+        try { const { data } = await sb.rpc("kmr_my_portals"); list = Array.isArray(data) ? data : []; } catch (e) { /* ignore */ }
+        if (list.length === 1) slug = String(list[0].slug).toLowerCase();
+        else if (list.length > 1) {
+          const host = document.querySelector("#app") || document.querySelector("main") || document.body;
+          const go = (x) => { const u = new URL(location.href); u.searchParams.set("co", x); return u.pathname + u.search + u.hash; };
+          host.innerHTML = `<div style="max-width:560px;margin:16px auto;padding:0 12px"><h2 style="margin:0 0 6px">Choose your company</h2><p style="color:#64748b;margin:0 0 12px">This is asked only once on this phone.</p>${list.map((x) => `<a href="${go(x.slug)}" style="display:block;padding:14px 16px;margin:8px 0;border:1px solid #e2e8f0;border-radius:14px;background:#fff;color:#0f172a;text-decoration:none;font-weight:700">${String(x.name || x.slug).replace(/[<>&]/g, "")}</a>`).join("")}</div>`;
+          return null;
+        }
+      }
       if (!slug) throw new Error("Open this app from your company’s KMR Apps page.");
+      try { const u = new URL(location.href); if (!u.searchParams.get("co")) { u.searchParams.set("co", slug); history.replaceState(null, "", u); } } catch (e) { /* ignore */ }
       if (window.QP_FIRST) { try { QP_FIRST(call).forEach((x) => x && x.catch && x.catch(() => {})); } catch (e) { /* the screen asks again itself */ } }   // the screen's data is asked together with the access check, not after it
     }
     ctx = ctxFn ? await call(ctxFn, {}) : await call("kmr_qp_context", { p_code: code });
