@@ -118,11 +118,18 @@ main{padding:12px;max-width:720px;margin:auto}
       } catch (e) { say(e.message || String(e)); b.disabled = false; b.textContent = "↻ Make this report now with the latest data"; }
     }));
     alertDraw();
+    WA.items.forEach((it0) => (it0.versions || []).forEach((v) => waPrefetch(it0, v).catch(() => {})));
+  }
+  function waPrefetch(it0, v) {
+    if (!v._pre) v._pre = Promise.all(v.files.map(async (f, k) => { const b = await (await fetch(f.url)).blob(); return new File([b], `${(NAMES[it0.report] || [it0.report])[0].replace(/\s+/g, "-")}-${v.day}-${k + 1}.png`, { type: "image/png" }); })).then((fs) => (v._files = fs), (e) => { v._pre = null; throw e; });
+    return v._pre;
   }
   async function waShare(i, j, btn) {
     const it0 = WA.items[i], v = it0.versions[j], it = { report: it0.report, day: v.day, files: v.files, caption: v.caption }; btn.disabled = true; const old = btn.textContent; btn.textContent = "Preparing pictures…";
     try {
-      const files = await Promise.all(it.files.map(async (f, k) => { const b = await (await fetch(f.url)).blob(); return new File([b], `${(NAMES[it.report] || [it.report])[0].replace(/\s+/g, "-")}-${it.day}-${k + 1}.png`, { type: "image/png" }); }));
+      // The pictures are downloaded in advance (waPrefetch). The phone / browser only opens the share window straight after the tap, so nothing slow may run between the tap and navigator.share().
+      if (!v._files) { say("The pictures are still getting ready. Please press the button again in a few seconds."); await waPrefetch(it0, v).catch(() => {}); btn.disabled = false; btn.textContent = old; return; }
+      const files = v._files;
       const data = { files, text: it.caption || "" };
       if (navigator.canShare && navigator.canShare({ files })) {
         await navigator.share(data);
