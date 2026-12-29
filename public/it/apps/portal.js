@@ -482,7 +482,7 @@
     ["telegram", "rejection", "Rejection, rework & hold", "Sent by the Send to Telegram button in the Rejection app after the day's entries are typed (not at a fixed time, so How often and Time do not apply): month dashboard + scrap, rework and hold tables (pictures)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
     ["telegram", "hrm1", "HRM attendance · First shift", "Month dashboard (manpower, absenteeism, attrition with rates), today's status and the table of absent employees of the first shift (one picture). Set the time to your first-shift pattern", "07:30", [1, 2, 3, 4, 5, 6, 7]],
     ["telegram", "hrm3", "HRM attendance · Staff (general shift)", "Absent staff of the general shift (people marked Staff in HRM › Employees, or who usually punch after 8:30): same dashboards and absent table, separate from the shift reports. Set the time you want (default 9:30 AM)", "09:30", [1, 2, 3, 4, 5, 6, 7]],
-    ["telegram", "hrm2", "HRM attendance · Second shift", "Same report for the second shift. Set the time to your second-shift pattern", "19:30", [1, 2, 3, 4, 5, 6, 7]],
+    ["telegram", "hrm2", "HRM attendance · Second / night shift", "Same report for the second shift. Set the time to your second-shift pattern", "19:30", [1, 2, 3, 4, 5, 6, 7]],
     ["whatsapp", "evening", "Evening unit report", "Same pictures, for people who have not linked Telegram", "09:30", [1, 2, 3, 4, 5, 6, 7]]];
   const NT_CH = { mail: ["Mail", "Sent to e-mail addresses."], telegram: ["Telegram", "Sent as pictures to people who linked Telegram and to the unit's Telegram group."], whatsapp: ["WhatsApp", "Sent as pictures to mobile numbers of people who have not linked Telegram."] };
   const NT_PARTS = {
@@ -536,7 +536,7 @@
     try {
       const dv = await sb.rpc("kmr_dev_get", { p_slug: SLUG });
       if (dv.data && dv.data.dev) {
-        const recv = dv.data.recv || {}, DR = [["evening", "Evening unit report", 1], ["sales", "Product wise sales report", 1], ["rejection", "Rejection, rework & hold", 1], ["hrm1", "HRM attendance · First shift", 1], ["hrm2", "HRM attendance · Second shift", 1], ["hrm3", "HRM attendance · Staff (general shift)", 1], ["idle", "Idle machine alert (QR scan)", 0]];
+        const recv = dv.data.recv || {}, DR = [["evening", "Evening unit report", 1], ["sales", "Product wise sales report", 1], ["rejection", "Rejection, rework & hold", 1], ["hrm1", "HRM attendance · First shift", 1], ["hrm2", "HRM attendance · Second / night shift", 1], ["hrm3", "HRM attendance · Staff (general shift)", 1], ["idle", "Idle machine alert (QR scan)", 0]];
         const box = document.createElement("div");
         box.innerHTML = `<h3 class="nt-h">Developer copy <small>Visible only to you (${esc(dv.data.name || "developer")}). You get a copy of every Telegram notification of this unit. A test goes only to you and carries a diagonal TEST SAMPLE watermark.</small></h3>${dv.data.linked ? "" : '<p class="msg bad">Your Telegram is not linked yet: open the KMR bot, press Start and share your phone number.</p>'}
           ${DR.map(([k, n, t]) => `<div class="nt-row" style="grid-template-columns:90px 1fr 190px" data-k="${k}"><label class="nt-on"><input type="checkbox" class="dv-en" ${recv[k] === false ? "" : "checked"}><span>${recv[k] === false ? "Off" : "On"}</span></label><div class="nt-name"><b>${esc(n)}</b><small>Receive a copy of this notification</small></div><div class="nt-sm">${t ? '<button class="btn ghost dv-test" type="button">✉ Send test</button>' : ""}<small class="nt-res"></small></div></div>`).join("")}`;

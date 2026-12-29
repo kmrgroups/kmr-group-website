@@ -76,7 +76,7 @@ main{padding:12px;max-width:720px;margin:auto}
   }
   /* ---- WhatsApp reports: the 9:30 unit report and invoice report of this unit, sent to WhatsApp groups with one tap (allowed logins only) ---- */
   const NAMES = { evening: ["Unit report", "Sales value, dispatch, stock sheets"], sales: ["Invoice report", "Product wise sales report"], rejection: ["Rejection report", "Last updated entries: scrap, rework and hold"],
-    hrm1: ["Attendance - first shift", "As at its reporting time (Notification settings)"], hrm2: ["Attendance - second shift", "As at its reporting time (Notification settings)"], hrm3: ["Staff attendance", "As at its reporting time (Notification settings)"], idle_am: ["Idle machines - morning update", "Machines stopped (QR scan), morning"], idle_pm: ["Idle machines - evening update", "Machines stopped (QR scan), evening"] };
+    hrm1: ["Attendance - first shift", "As at its reporting time (Notification settings)"], hrm2: ["Attendance - second / night shift", "As at its reporting time (Notification settings)"], hrm3: ["Staff attendance", "As at its reporting time (Notification settings)"], idle_am: ["Idle machines - morning update", "Machines stopped (QR scan), morning"], idle_pm: ["Idle machines - evening update", "Machines stopped (QR scan), evening"] };
   const tok = async () => (((await QP.sb.auth.getSession()).data || {}).session || {}).access_token || "";
   const dmy = (d) => String(d || "").split("-").reverse().join("-");
   let WA = null;

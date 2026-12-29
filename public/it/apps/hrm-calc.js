@@ -80,6 +80,9 @@
         row.early_min = outM < en ? en - outM : 0;
         const extra = outM - en;
         row.ot_min = emp.ot_eligible && extra > num(s.ot_min_after) ? extra : 0;   // up to the limit after the shift is not overtime; beyond it, all the time after the shift is overtime
+        // night (third) shift people come early to cover the second half of the second shift: that early time before the shift start is overtime too
+        const before = st - inM;
+        if (sh.night && emp.ot_eligible && before > num(s.ot_min_after)) { row.ot_min += before; row.remarks = "Came " + Math.round(before / 6) / 10 + " h before the " + (sh.name || "night") + " shift (overtime)"; }
       }
       if (s.status_rule === "shift" && st != null && en0 != null) {                                     // judged by the shift: late arrival or early leaving = half day
         const en = en0 <= st ? en0 + 1440 : en0, late = rel(first, date, tz) > st + num(sh.grace_min), early = rel(last, date, tz) < en - num(s.early_grace_min);
