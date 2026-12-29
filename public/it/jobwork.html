@@ -83,23 +83,37 @@ async function dash(){
 }
 const tbl=(h,rows,num=[])=>`<div class="sc"><table><thead><tr>${h.map((x,i)=>`<th${num.includes(i)?' class="n"':''}>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${num.includes(i)?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 /* ---------- entry ---------- */
-function balNow(){const b=(S.L.bal||[]).find(x=>x.supplier===S.sup&&x.part_code===S.part&&(x.process||'')===S.proc);return b?+b.balance:0}
+function balOf(part,proc){const b=(S.L.bal||[]).find(x=>x.supplier===S.sup&&x.part_code===part&&(x.process||'')===(proc||''));return b?+b.balance:0}
+function balNow(){return balOf(S.part,S.proc)}
 function ent(){
   const L=S.L;
   if(!L.can_edit){$('#ent').innerHTML='<p class="mut">You can view job work but not enter it. Ask your administrator for editor access.</p>';return}
   $('#ent').innerHTML=`<div class="ent"><div class="seg">${(MOB?['out','in']:['out','in','opening','amend']).map(k=>`<button type="button" data-k="${k}">${k==='out'?'⬆ Sent':k==='in'?'⬇ Received':k==='opening'?'Opening':'Amend'}</button>`).join('')}</div>
   <label class="l">Supplier</label><div id="spick" class="pick hide"></div><div id="ssr"><input id="sq" type="search" placeholder="Type to search supplier…" autocomplete="off" enterkeyhint="search"><div class="lst" id="slst"></div></div>
-  <label class="l">Part</label><div id="ppick" class="pick hide"></div><div id="psr"><input id="pq" type="search" placeholder="Type part number or name…" autocomplete="off" enterkeyhint="search"><div class="lst" id="plst"></div></div>
+  <div id="lines"></div>
+  <label class="l" id="lpart">Part</label><div id="ppick" class="pick hide"></div><div id="psr"><input id="pq" type="search" placeholder="Type part number or name…" autocomplete="off" enterkeyhint="search"><div class="lst" id="plst"></div></div>
   <label class="l">Process at supplier</label><input id="proc" list="pdl" placeholder="e.g. Plating" autocomplete="off"><datalist id="pdl"></datalist><div class="chips" id="pch"></div>
   <div class="bal" id="bnow"></div>
   <div class="three"><div><label class="l" id="lq">Quantity sent</label><input id="qty" class="big" type="number" inputmode="decimal" step="any" placeholder="0"></div>
   <div id="rejw"><label class="l">Rejected (not OK)</label><input id="rej" class="big" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
   <div><label class="l">Unit</label><select id="uom"><option>Nos</option><option>kg</option><option>Set</option></select></div></div>
+  <button type="button" class="btn o" id="addl" style="width:100%;margin-top:10px">＋ Add this part and enter another part (same challan)</button>
   <div class="two"><div><label class="l" id="lr">Delivery challan no.</label><input id="ref" maxlength="60" autocomplete="off"></div><div><label class="l">Date</label><div class="dtw"><div class="dv" id="dv">Today</div><button type="button" id="dchg">Change</button><input id="dt" type="date" max="${ist()}" value="${ist()}" hidden></div></div></div>
   <label class="l" id="lrem">Remarks (optional)</label><input id="rem" maxlength="200" autocomplete="off">
   <h3 style="margin:16px 0 4px;font-size:15px">Today’s entries</h3><div id="today" class="mut">Loading…</div></div>`;
-  $('#sb').classList.remove('hide');state();lists();today();
+  $('#sb').classList.remove('hide');S.lines=S.lines||[];state();lists();today();drawLines();
+  $('#addl').onclick=addLine;
 }
+/* several parts in one challan: each part is added to the list, then one Save saves them all with the same supplier, challan no., date and remarks */
+function curLine(){const q=$('#qty').value===''?null:Number($('#qty').value),rj=Number($('#rej').value||0);return {part:S.part,partName:S.partName,proc:$('#proc').value.trim(),qty:q,rej:rj,uom:$('#uom').value}}
+function lineOk(l){if(!l.part)return 'Choose the part.';if(S.kind==='amend'?!l.qty:!(l.qty>0||(S.kind==='in'&&l.rej>0)))return 'Type the quantity for '+l.part+'.';return ''}
+function addLine(){if(!S.sup)return say('Choose the supplier first.');const l=curLine(),er=lineOk(l);if(er)return say(er);
+  S.lines.push(l);S.part='';S.partName='';S.qp='';S.proc='';['qty','rej','proc','pq'].forEach(i=>$('#'+i).value='');state();lists();drawLines();say('Added '+l.part+'. Choose the next part, or press Save.',true);$('#lines').scrollIntoView({behavior:'smooth',block:'start'})}
+function drawLines(){const L=S.lines||[],el=$('#lines');if(!el)return;
+  el.innerHTML=L.length?`<div style="margin:10px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden"><div style="padding:8px 10px;background:#f1f5f9;font-weight:700;font-size:14px">Parts in this challan (${L.length})</div>${L.map((l,i)=>`<div class="tr" style="padding:8px 10px"><div><b>${i+1}. ${esc(l.part)}</b>${l.partName?' · <span class="mut">'+esc(l.partName)+'</span>':''}<br><span class="mut">${n(l.qty||0)} ${esc(l.uom)}${l.rej?' · rejected '+n(l.rej):''}${l.proc?' · '+esc(l.proc):''}</span></div><button type="button" class="del" data-rl="${i}">Remove</button></div>`).join('')}</div>`:'';
+  $('#lpart').textContent=L.length?'Next part (optional)':'Part';
+  const k=S.kind,t=k==='out'?'Save sent':k==='in'?'Save received':k==='opening'?'Save opening balance':'Save amendment',cnt=L.length+(S.part?1:0);$('#go').textContent=cnt>1?`${t} (${cnt} parts)`:t;
+  el.querySelectorAll('[data-rl]').forEach(b=>b.onclick=()=>{S.lines.splice(+b.dataset.rl,1);drawLines()})}
 function lists(){
   const qs=S.qs.trim().toLowerCase(),qp=S.qp.trim().toLowerCase(),L=S.L;
   const sups=(L.suppliers||[]).filter(s=>!qs||s.name.toLowerCase().includes(qs)).slice(0,80);
@@ -123,6 +137,7 @@ function state(){
   $('#lr').textContent=k==='out'?'Delivery challan no.':k==='in'?'Supplier DC / our GRN no.':'Reference (optional)';
   $('#lrem').textContent=k==='amend'?'Reason for the amendment (required)':'Remarks (optional)';
   $('#qty').min=k==='amend'?'':'0';$('#go').textContent=k==='out'?'Save sent':k==='in'?'Save received':k==='opening'?'Save opening balance':'Save amendment';
+  if($('#lines'))drawLines();
 }
 async function today(){const t=ist(),R=await call('kmr_jw_txns',{p_from:t,p_to:t,p_supplier:null});
   $('#today').innerHTML=R.length?R.map(x=>`<div class="tr"><div><span class="chip k-${x.kind}">${KN[x.kind]}</span> <b>${esc(x.part_code)}</b> · ${esc(x.supplier)}${x.process?' · '+esc(x.process):''}<br><span class="mut">${n(x.qty)} ${esc(x.uom)}${+x.rej_qty?' · rejected '+n(x.rej_qty):''}${x.ref?' · '+esc(x.ref):''}${x.erp_ref?' · from ERP':''}</span></div>${S.L.can_edit?`<button class="del" data-del="${x.id}">Delete</button>`:''}</div>`).join(''):'No entries yet today.'}
@@ -130,14 +145,20 @@ async function today(){const t=ist(),R=await call('kmr_jw_txns',{p_from:t,p_to:t
 function setDate(v,unlocked){$('#dt').value=v;$('#dt').hidden=!unlocked;$('#dv').hidden=unlocked;$('#dchg').hidden=unlocked;$('#dv').textContent=v===ist()?'Today':v.split('-').reverse().join('-')}
 function resetForm(){S.part='';S.partName='';S.qp='';['qty','rej','ref','rem'].forEach(i=>$('#'+i).value='');$('#pq').value='';setDate(ist(),false);state();lists();window.scrollTo({top:0})}
 async function save(){
-  const q=$('#qty').value===''?null:Number($('#qty').value),rj=Number($('#rej').value||0);
-  if(!S.sup)return say('Choose the supplier.');if(!S.part)return say('Choose the part.');
-  if(S.kind==='amend'?!q:!(q>0||(S.kind==='in'&&rj>0)))return say('Type the quantity.');
+  if(!S.sup)return say('Choose the supplier.');
+  const all=[...(S.lines||[])],c=curLine();
+  if(c.part||!all.length){const er=lineOk(c);if(er)return say(er);all.push(c)}
   if(S.kind==='amend'&&!$('#rem').value.trim())return say('Write the reason for the amendment.');
-  if(S.kind==='in'&&q+rj>balNow()&&!await KMRDlg.yes(`Only ${n(balNow())} is at ${S.sup} for this part${S.proc?' and process':''}.\nSave ${n(q+rj)} received anyway?`))return;
-  $('#go').disabled=true;
-  try{const r=await call('kmr_jw_save',{p:{kind:S.kind,supplier:S.sup,part_code:S.part,part_name:S.partName,process:$('#proc').value.trim(),qty:q,rej_qty:rj,uom:$('#uom').value,ref:$('#ref').value,remarks:$('#rem').value,txn_date:$('#dt').value}});
-    say(`Saved. Now at ${S.sup}: ${n(r.balance)}.`,true);await load(true);resetForm();await today()}catch(x){say(x.message)}
+  if(S.kind==='in'){const over=all.filter(l=>(l.qty||0)+l.rej>balOf(l.part,l.proc));
+    if(over.length&&!await KMRDlg.yes(over.map(l=>`${l.part}: only ${n(balOf(l.part,l.proc))} is at ${S.sup}${l.proc?' ('+l.proc+')':''}, receiving ${n((l.qty||0)+l.rej)}`).join('\n')+'\nSave anyway?'))return}
+  $('#go').disabled=true;let done=0,last=null;
+  try{
+    for(const l of all){
+      last=await call('kmr_jw_save',{p:{kind:S.kind,supplier:S.sup,part_code:l.part,part_name:l.partName,process:l.proc,qty:l.qty,rej_qty:l.rej,uom:l.uom,ref:$('#ref').value,remarks:$('#rem').value,txn_date:$('#dt').value}});
+      done++;if(S.lines&&S.lines.length&&S.lines[0]===l)S.lines.shift();
+    }
+    S.lines=[];say(all.length>1?`Saved ${all.length} parts on this challan.`:`Saved. Now at ${S.sup}: ${n(last.balance)}.`,true);await load(true);resetForm();drawLines();await today();
+  }catch(x){say((done?`Saved ${done} of ${all.length}. Not saved: `:'')+x.message);await load(true);drawLines()}
   $('#go').disabled=false;
 }
 /* ---------- month in / out (like Raw material Daily stock) ---------- */
