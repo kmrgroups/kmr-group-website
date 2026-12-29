@@ -945,10 +945,11 @@
     m.innerHTML = adminHead("Users & access", "One list for all your KMR apps. Choose what each person may do in each app.") + `
       ${note ? `<div class="card" style="border-color:#1E7B4A;background:#E7F8EF;margin-bottom:14px">${note}</div>` : ""}
       <p><button class="btn" id="addU">+ Add a person</button></p>
-      <div class="card" style="padding:0;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">
-        <thead><tr style="background:#F5F7FB;text-align:left"><th style="padding:10px 12px">Person</th>${tools.map((t) => `<th style="padding:10px 12px">${esc(t.name)}</th>`).join("")}<th style="padding:10px 12px">Last sign-in</th><th></th></tr></thead>
+      <style>.ua-tbl [data-sno]{position:sticky;left:0;z-index:3;background:#fff;min-width:52px;max-width:52px;box-sizing:border-box}.ua-tbl thead [data-sno],.ua-tbl thead .ua-p{background:#F5F7FB;z-index:4}.ua-tbl .ua-p{position:sticky;left:52px;z-index:3;background:#fff;min-width:200px;max-width:200px;box-sizing:border-box;box-shadow:2px 0 0 var(--line)}@media(max-width:700px){.ua-tbl .ua-p{position:static;box-shadow:none}}</style>
+      <div class="card" style="padding:0;overflow:auto"><table class="ua-tbl" style="width:100%;border-collapse:collapse;font-size:14px">
+        <thead><tr style="background:#F5F7FB;text-align:left"><th class="ua-p" style="padding:10px 12px">Person</th>${tools.map((t) => `<th style="padding:10px 12px">${esc(t.name)}</th>`).join("")}<th style="padding:10px 12px">Last sign-in</th><th></th></tr></thead>
         <tbody>${(list || []).map((u) => `<tr style="border-top:1px solid var(--line)">
-          <td style="padding:10px 12px"><b>${esc(u.name || u.email.split("@")[0])}</b>${u.is_admin ? ' <span class="pill ok">Admin</span>' : ""}<br><small style="color:var(--muted)">${esc(u.email)}</small></td>
+          <td class="ua-p" style="padding:10px 12px;overflow-wrap:anywhere"><b>${esc(u.name || u.email.split("@")[0])}</b>${u.is_admin ? ' <span class="pill ok">Admin</span>' : ""}<br><small style="color:var(--muted)">${esc(u.email)}</small></td>
           ${tools.map((t) => `<td style="padding:10px 12px">${u.roles && u.roles[t.code] ? `<span class="pill">${esc(label(t.code, u.roles[t.code]))}</span>` : '<small style="color:var(--muted)">No access</small>'}</td>`).join("")}
           <td style="padding:10px 12px"><small>${u.last_sign_in ? esc(new Date(u.last_sign_in).toLocaleDateString()) : u.has_login ? "Never" : "No login yet"}</small></td>
           <td style="padding:10px 12px;white-space:nowrap;text-align:right"><button class="btn ghost" data-edit="${esc(u.email)}" style="height:34px">Edit</button></td></tr>`).join("")}</tbody></table></div>`;
