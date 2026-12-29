@@ -136,6 +136,7 @@
       if (isAuto(e)) return autoDate[e.id + "|" + new Date(ts).getTime()] || local(ts, tz).date;
       if (!hasRoster[e.id]) return workDateOf(ts, shifts[e.shift_id] || firstShift, tz);
       const l = local(ts, tz), prev = addDays(l.date, -1), sp = roster[e.id + "|" + prev], st = roster[e.id + "|" + l.date];
+      if (!sp && !st) return workDateOf(ts, shifts[e.shift_id] || firstShift, tz);                       // no plan for these days: the person's own fixed shift decides
       if (sp && sp.night) {                                                                             // morning punches after a night shift belong to the night shift's day
         const endM = hhmm(sp.end_time), nextStart = st && !st.night ? hhmm(st.start_time) : null;
         if (endM != null && l.min <= endM + 240 && !(nextStart != null && nextStart - l.min < 90)) return prev;
