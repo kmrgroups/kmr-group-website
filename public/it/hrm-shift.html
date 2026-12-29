@@ -49,7 +49,9 @@ footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
   const dates = () => { if (S.span === "day") return [S.day]; if (S.span === "week") { const out = []; for (let i = 0; i < 7; i++) { const d = addD(S.day, i); if (dowN(d) !== 0) out.push(d); } return out; } return Array.from({ length: 7 }, (_, i) => addD(S.day, i)); };
   const spanText = () => { const ds = dates(); return ds.length === 1 ? DW[dowN(ds[0])] + ", " + fmt(ds[0]) : fmt(ds[0]) + " to " + fmt(ds[ds.length - 1]) + " (" + ds.length + " days" + (S.span === "week" ? ", Sundays left out" : "") + ")"; };
   const planned = (eid, d) => S.cur[eid + "|" + d] || "";
-  const eff = (e, d) => planned(e.id, d) || e.shift_id || "";
+  const offDay = (e, d) => !planned(e.id, d) && e.shift_id && byId[e.shift_id] && (byId[e.shift_id].weekly_off || []).includes(dowN(d));   // own shift's weekly off (same as the desktop plan)
+  const eff = (e, d) => planned(e.id, d) || (offDay(e, d) ? "" : e.shift_id || "");
+  const tm = (sid) => (sid && byId[sid] ? String(byId[sid].start_time || "").slice(0, 5) + "–" + String(byId[sid].end_time || "").slice(0, 5) : "");
   const FULL = { GS: "General Shift", MS: "Morning Shift", NS: "Night Shift", SS: "Second Shift", SG: "Staff General Shift", FS: "First Shift" };
   const full = (n) => FULL[String(n || "").toUpperCase()] || "";
   const nm = (sid) => (sid && byId[sid] ? byId[sid].name : "—");
@@ -83,7 +85,7 @@ footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
         <div class="quick"><button data-q="today"${S.day === today ? ' class="on"' : ""}>Today</button><button data-q="tom"${S.day === addD(today, 1) ? ' class="on"' : ""}>Tomorrow</button></div>
         <div class="quick"><button data-sp="day"${S.span === "day" ? ' class="on"' : ""}>This day only</button><button data-sp="week"${S.span === "week" ? ' class="on"' : ""}>6 days (no Sunday)</button><button data-sp="7"${S.span === "7" ? ' class="on"' : ""}>7 days</button></div>
         <div class="mut" style="margin-top:8px;font-weight:700">${esc(spanText())}</div>
-        <div class="sum">${shifts.map((s) => `<span style="background:${col(s.id)}" title="${esc(full(s.name))}">${esc(s.name)}: ${all.filter((e) => eff(e, d0) === s.id).length}</span>`).join("")}<span style="background:#f1f5f9">No shift: ${all.filter((e) => !eff(e, d0)).length}</span></div>
+        <div class="sum">${shifts.map((s) => `<span style="background:${col(s.id)}" title="${esc(full(s.name))}">${esc(s.name)} ${esc(tm(s.id))}: ${all.filter((e) => eff(e, d0) === s.id).length}</span>`).join("")}<span style="background:#f1f5f9">Weekly off: ${all.filter((e) => offDay(e, d0)).length}</span><span style="background:#f1f5f9">No shift: ${all.filter((e) => !eff(e, d0) && !offDay(e, d0)).length}</span></div>
       </div>
       ${can ? `<div class="card"><p class="step">2 · Shift</p>
         <div class="chips">${shifts.map((s) => `<button class="chip${S.pick === s.id ? " on" : ""}" data-pk="${esc(s.id)}" style="background:${col(s.id)}">${esc(s.name)}<small>${esc(full(s.name))}</small><small>${esc(String(s.start_time || "").slice(0, 5))} – ${esc(String(s.end_time || "").slice(0, 5))}</small></button>`).join("")}<button class="chip${S.pick === "-" ? " on" : ""}" data-pk="-" style="background:#f1f5f9">Own shift<small>clear the plan</small></button></div>
@@ -98,7 +100,7 @@ footer{font-size:11px;color:var(--mut);text-align:center;margin:14px 0}
         ${E.map((e, i) => { const v = eff(e, d0);
           return `<div class="it${S.sel[e.id] ? " sel" : ""}" data-e="${esc(e.id)}"><span class="no">${S.sel[e.id] ? "✓" : i + 1}</span>
           <span class="nm"><b>${esc(e.name)}</b><small>${esc(e.emp_code)}${e.department ? " · " + esc(e.department) : ""}${planned(e.id, d0) ? "" : " · own shift"}</small></span>
-          <span class="sh" style="background:${col(v)}">${esc(nm(v))}</span></div>`; }).join("") || `<p class="mut" style="padding:12px">No employee matches.</p>`}
+          <span class="sh" style="background:${offDay(e, d0) ? "#f1f5f9" : col(v)}">${offDay(e, d0) ? "Off" : esc(nm(v))}${v ? `<small style="display:block;font-weight:400;font-size:10px">${esc(tm(v))}</small>` : ""}</span></div>`; }).join("") || `<p class="mut" style="padding:12px">No employee matches.</p>`}
       </div>`;
     bar();
     const move = (d) => { S.day = d; S.sel = {}; draw(); };
