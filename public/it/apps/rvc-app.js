@@ -245,7 +245,7 @@
       ${GOALS.map((G) => { const st = goalState(G.g);
         return `<div class="card"><h2>${G.icon} ${G.name} <span class="mut" style="font-size:13px;font-weight:400">· ${esc(G.unit)}</span></h2>
         ${G.g === "sales" && sm ? `<p class="note">Sales gap this month: <b class="${need ? "lv-bad" : "lv-ok"}">${inr(need)}</b>${need ? " · needed per remaining working day (" + dleft + " days): <b>" + inr(need / Math.max(dleft, 1)) + "</b>" : " · target reached"} · Yearly target ₹42 Cr.</p>` : ""}
-        <div class="sc"><table><thead><tr><th>Sl no</th><th>Department</th><th>Department point (driver)</th><th>Live figure (tap to open)</th><th>Target</th><th>Status</th><th>Checked in review</th></tr></thead><tbody>
+        <div class="sc"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:44px"><col style="width:15%"><col style="width:25%"><col style="width:14%"><col style="width:14%"><col style="width:11%"><col></colgroup><thead><tr><th>Sl no</th><th>Department</th><th>Department point (driver)</th><th>Live figure (tap to open)</th><th>Target</th><th>Status</th><th>Checked in review</th></tr></thead><tbody>
         ${st.ds.map((x, i) => { const r = R.find((y) => y.id === x.d.rv), url = href(x.d.app, x.d.hash);
           return `<tr class="${x.ok === false ? "bad" : ""}"><td>${i + 1}</td><td>${esc(x.d.dept)}</td><td><b>${esc(x.d.name)}</b>${x.d.top ? ' <span class="tag">goal</span>' : ""}</td>
           <td class="live"><a href="${esc(url)}" class="lv-${x.ok == null ? "in" : x.ok ? "ok" : "bad"}">${esc(x.txt)} ↗</a></td>
