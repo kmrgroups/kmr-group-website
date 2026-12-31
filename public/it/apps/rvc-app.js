@@ -166,7 +166,7 @@
       P("This year's targets (₹42 Cr) and budget", "Approved", null, "bud", ""),
       P("Training and investment plan", "Approved", null, "hrms", "")] }];
 
-  const S = { D: {}, held: [], open: null, people: null };
+  const S = { D: {}, held: [], points: [], open: null };
   const lastOf = (id) => S.held.filter((h) => h.data.rid === id).sort((a, b) => String(b.data.date).localeCompare(String(a.data.date)))[0];
   const today = () => (S.D.today || new Date().toISOString().slice(0, 10));
   const addD = (d, k) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + k); if (t.getUTCDay() === 0) t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
@@ -180,56 +180,68 @@
 
   async function loadAll() {
     S.D = QP.DEMO ? demo() : (await call("kmr_rvc_data")) || {};
-    S.held = QP.DEMO ? [] : ((await call("kmr_qms_list", { p_app: "rvc", p_kind: "held" })) || []);
+    if (!QP.DEMO) { S.held = (await call("kmr_qms_list", { p_app: "rvc", p_kind: "held" })) || []; S.points = ((await call("kmr_qms_list", { p_app: "rvc", p_kind: "point" })) || []).filter((x) => !x.data.removed); }
   }
   function demo() { return { today: new Date().toISOString().slice(0, 10), yday: "", prod_qty: 31447, prod_idle_h: 27.9, idle_now: 3, staff_active: 147, punched_today: 113, inv_yday: 11, sales_yday: 657904, desp_mtd: 27066088, plan_mtd: 32681857, sales_mtd: 27066088, bd_24h: 1, bd_open: 1, rej_qty: 79, rej_top: [{ d: "Plating problem", q: 2204 }], cal_overdue: 4, tsk_overdue: 4, tsk_open: 59, cmp_open: 9, cmp_late: 6, d8_open: 9 }; }
 
-  /* ---------- one review card ---------- */
-  function card(r) {
-    const st = status(r), rec = S.open === r.id;
-    const rows = r.pts.map((p, i) => {
-      const lv = liveOf(p), url = href(p.app, p.hash), bad = lv && lv[1] === "bad";
-      const fig = lv ? (url ? `<a href="${esc(url)}" class="lv-${lv[1]}" title="Open the screen behind this figure">${esc(lv[0])} ↗</a>` : `<span class="lv-${lv[1]}">${esc(lv[0])}</span>`)
-                     : (url ? `<a href="${esc(url)}" title="Open the app to check">Open to check ↗</a>` : `<span class="mut">Check on the shop floor</span>`);
-      return `<tr class="${bad ? "bad" : ""}"><td>${i + 1}</td><td><b>${esc(p.text)}</b></td><td class="live">${fig}</td><td>${esc(p.target)}</td>
-        ${rec ? `<td><select data-res="${i}"><option value="">–</option><option${bad ? "" : " selected"}>OK</option><option${bad ? " selected" : ""}>Not OK</option><option>N/A</option></select></td><td><input data-note="${i}" placeholder="Gap / action" style="width:100%"></td>` : ""}</tr>`;
-    }).join("");
-    const reds = r.pts.filter((p) => { const l = liveOf(p); return l && l[1] === "bad"; }).length;
-    return `<div class="rv" id="rv-${r.id}"><div class="hd"><span class="fq ${r.f}">${FQ[r.f]}</span><h3>${esc(r.name)} <span class="dept">· ${esc(r.dept)}</span></h3>
-      <span class="m">🕘 ${esc(r.when)} · Chaired by <b>${esc(r.chair)}</b></span>
-      <span class="m">Last held: <b>${st.last ? dmy(st.last) : "–"}</b> · Next due: <b>${dmy(st.due)}</b></span><span class="st ${st.k}">${st.t}</span>
-      ${reds ? `<span class="tag tr">${reds} point${reds > 1 ? "s" : ""} off target</span>` : ""}
-      ${QP.canEdit ? (rec ? "" : `<button class="btn" data-rec="${r.id}">Record this review</button>`) : ""}</div>
-      <div class="sc" style="max-height:none"><table><thead><tr><th>Sl no</th><th>Check point</th><th>Live figure (tap to open)</th><th>Target</th>${rec ? "<th>Result</th><th>Gap / remarks / action</th>" : ""}</tr></thead><tbody>${rows}</tbody></table></div>
-      ${rec ? `<div class="recf"><div class="row"><label>Review date <input type="date" id="rc-date" value="${today()}"></label><label style="flex:1">Attendees <input id="rc-who" style="width:100%" placeholder="Names of the people who attended"></label></div>
-        <label>Remarks / decisions <textarea id="rc-rem" rows="2" style="width:100%"></textarea></label>
-        <label><input type="checkbox" id="rc-tsk" checked> Send every Not OK point with a gap / action to ActionTrack (assigned to me, due in 7 days)</label>
-        <div class="row"><button class="btn" data-save="${r.id}">Save review</button><button class="btn o" data-cancel="1">Cancel</button></div></div>` : ""}</div>`;
+  /* ---------- one simple table per tab, one row per review (like the Excel) ---------- */
+  const extra = (id) => S.points.filter((x) => x.data.rid === id);
+  function pointsCell(r) {
+    const base = r.pts.map((p) => {
+      const lv = liveOf(p), url = href(p.app, p.hash), cls = lv ? "lv-" + lv[1] : "";
+      const fig = lv ? (url ? `<a href="${esc(url)}" class="${cls}" title="Open the screen behind this figure">${esc(lv[0])} ↗</a>` : `<b class="${cls}">${esc(lv[0])}</b>`)
+                     : (url ? `<a href="${esc(url)}" title="Open the app to check">open ↗</a>` : "");
+      return `<li class="${lv && lv[1] === "bad" ? "bad" : ""}">${esc(p.text)}${fig ? " — " + fig : ""} <span class="mut">(target: ${esc(p.target)})</span></li>`;
+    });
+    const own = extra(r.id).map((x) => `<li>${esc(x.data.text)}${x.data.target ? ` <span class="mut">(target: ${esc(x.data.target)})</span>` : ""}${QP.canEdit ? ` <a href="#" data-delpt="${x.id}" title="Remove this point" style="color:#b91c1c;text-decoration:none">✕</a>` : ""}</li>`);
+    return `<ol class="pts">${base.concat(own).join("")}</ol>` + (QP.canEdit ? `<div class="addpt"><input data-npt="${r.id}" placeholder="Add a check point…"><input data-ntg="${r.id}" placeholder="Target" style="width:90px"><button class="btn o s" data-addpt="${r.id}">+ Add</button></div>` : "");
   }
   function drawFreq(fs) {
     const list = R.filter((r) => fs.includes(r.f));
-    const od = list.filter((r) => status(r).k === "od" || status(r).k === "ns").length;
-    $("#view").innerHTML = `<div class="warn">Each review lists its check points with the <b>live figure</b> from the KMR apps — <b>tap a figure to open the screen behind it</b>. Red rows are off target. ${QP.canEdit ? "Press <b>Record this review</b> after the meeting to save the result of each point." : ""}</div>
-      <div class="kpis"><div class="kpi" style="--c:var(--b2)"><span>Reviews</span><b>${list.length}</b></div><div class="kpi" style="--c:var(--r)"><span>Overdue / not held</span><b>${od}</b></div><div class="kpi" style="--c:var(--g)"><span>Done</span><b>${list.filter((r) => status(r).k === "ok").length}</b></div></div>` + list.map(card).join("");
+    const od = list.filter((r) => ["od", "ns"].includes(status(r).k)).length;
+    $("#view").innerHTML = `<div class="kpis"><div class="kpi" style="--c:var(--b2)"><span>Reviews</span><b>${list.length}</b></div><div class="kpi" style="--c:var(--r)"><span>Overdue / not held</span><b>${od}</b></div><div class="kpi" style="--c:var(--g)"><span>Done</span><b>${list.filter((r) => status(r).k === "ok").length}</b></div></div>
+      <p class="note">After the review, write <b>what was reviewed</b> and any <b>action</b>, check the date, and press <b>Save</b>. Tap a figure to open the screen behind it. Red = off target.</p>
+      <div class="sc rvt" style="max-height:none"><table><thead><tr><th>Sl no</th><th>Department</th><th>Review</th><th>When</th><th>Chaired by</th><th style="min-width:340px">What to check (live figures)</th><th>Last held</th><th>Next due</th><th>Status</th>${QP.canEdit ? '<th style="min-width:260px">What we reviewed / decisions</th><th style="min-width:170px">Action → ActionTrack (optional)</th><th>Review date</th><th></th>' : '<th>Last notes</th>'}</tr></thead><tbody>
+      ${list.map((r, i) => { const s = status(r), h = lastOf(r.id);
+        return `<tr id="rv-${r.id}"><td>${i + 1}</td><td>${esc(r.dept)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.when)}</td><td>${esc(r.chair)}</td><td>${pointsCell(r)}</td>
+          <td>${s.last ? dmy(s.last) : "–"}</td><td>${dmy(s.due)}</td><td><span class="st ${s.k}">${s.t}</span></td>
+          ${QP.canEdit ? `<td><textarea data-nt="${r.id}" rows="3" placeholder="What was reviewed, gaps found, decisions…">${""}</textarea>${h && h.data.remarks ? `<div class="mut" style="font-size:11.5px">Last time: ${esc(h.data.remarks).slice(0, 160)}</div>` : ""}</td>
+          <td><input data-ac="${r.id}" placeholder="Action to do (goes to ActionTrack)" style="width:100%"></td><td><input type="date" data-dt="${r.id}" value="${today()}"></td><td><button class="btn s" data-save="${r.id}">Save</button></td>`
+          : `<td>${h ? esc(h.data.remarks || "") : "–"}</td>`}</tr>`; }).join("")}</tbody></table></div>`;
   }
-
   async function saveRec(id) {
     const r = R.find((x) => x.id === id); if (!r) return;
-    const date = $("#rc-date").value; if (!date) return say("Enter the review date.");
-    const pts = r.pts.map((p, i) => { const lv = liveOf(p); return { i, text: p.text, live: lv ? lv[0] : "", res: (document.querySelector(`[data-res="${i}"]`) || {}).value || "", note: ((document.querySelector(`[data-note="${i}"]`) || {}).value || "").trim() }; });
-    const data = { rid: r.id, name: r.name, dept: r.dept, f: r.f, date, who: $("#rc-who").value.trim(), remarks: $("#rc-rem").value.trim(), pts };
-    if (QP.DEMO) { S.held.push({ data }); S.open = null; say("Saved for this sample view only.", true); route(); return; }
+    const q = (a) => document.querySelector(`[${a}="${id}"]`);
+    const date = q("data-dt").value, remarks = q("data-nt").value.trim(), action = q("data-ac").value.trim();
+    if (!date) return say("Enter the review date.");
+    if (!remarks) return say("Write what was reviewed before saving.");
+    const pts = r.pts.map((p) => { const lv = liveOf(p); return { text: p.text, target: p.target, live: lv ? lv[0] : "", off: !!(lv && lv[1] === "bad") }; })
+      .concat(extra(id).map((x) => ({ text: x.data.text, target: x.data.target || "", live: "" })));
+    const data = { rid: r.id, name: r.name, dept: r.dept, f: r.f, date, remarks, action, pts };
+    if (QP.DEMO) { S.held.push({ data }); say("Saved for this sample view only.", true); route(); return; }
     try {
       const ref = "RVC-" + date.replace(/-/g, "") + "-" + r.id.toUpperCase();
       await call("kmr_qms_save", { p_app: "rvc", p_kind: "held", p: { ref, data } });
-      let nt = 0;
-      if ($("#rc-tsk").checked) for (const p of pts.filter((x) => x.res === "Not OK" && x.note)) {
-        const due = addD(date, 7);
-        try { await call("kmr_tsk_save", { p: { title: (r.name + ": " + p.text).slice(0, 190), detail: "Gap / action: " + p.note + "\nLive figure at the review: " + p.live + "\nReview " + ref + " held on " + dmy(date) + ".", due, priority: "high", tags: "Review Calendar", source_app: "rvc", source_ref: ref + "-" + (p.i + 1), source_label: r.name, source_key: ref + "-" + (p.i + 1) } }); nt++; } catch (e) { /* the review is saved; the task can be added by hand */ }
+      let t = "";
+      if (action) {
+        try { await call("kmr_tsk_save", { p: { title: (r.name + ": " + action).slice(0, 190), detail: "From review " + ref + " held on " + dmy(date) + ".\nWhat was reviewed: " + remarks, due: addD(date, 7), priority: "high", tags: "Review Calendar", source_app: "rvc", source_ref: ref, source_label: r.name, source_key: ref + "-" + Date.now() } }); t = " The action was added to ActionTrack."; }
+        catch (e) { t = " The action could not go to ActionTrack (" + e.message + ")."; }
       }
-      S.open = null; await loadAll(); route();
-      say("Review saved (" + ref + ")." + (nt ? " " + nt + " action" + (nt > 1 ? "s" : "") + " sent to ActionTrack." : ""), true);
+      await loadAll(); route(); say("Review saved (" + ref + ")." + t, true);
     } catch (e) { say(e.message); }
+  }
+  async function addPoint(id) {
+    const t = document.querySelector(`[data-npt="${id}"]`).value.trim(), g = document.querySelector(`[data-ntg="${id}"]`).value.trim();
+    if (!t) return say("Type the check point first.");
+    try { if (!QP.DEMO) await call("kmr_qms_save", { p_app: "rvc", p_kind: "point", p: { data: { rid: id, text: t, target: g } } }); else S.points.push({ id: "x" + Date.now(), data: { rid: id, text: t, target: g } });
+      await loadAll(); route(); say("Check point added.", true); } catch (e) { say(e.message); }
+  }
+  async function delPoint(pid) {
+    const x = S.points.find((p) => p.id === pid); if (!x) return;
+    if (!confirm("Remove the check point “" + x.data.text + "”?")) return;
+    if (!confirm("Are you sure? This check point will no longer be shown in this review (it stays in the history).")) return;
+    try { if (!QP.DEMO) await call("kmr_qms_save", { p_app: "rvc", p_kind: "point", p: { id: pid, why: "Check point removed", data: Object.assign({}, x.data, { removed: true }) } }); else x.data.removed = true;
+      await loadAll(); route(); say("Check point removed.", true); } catch (e) { say(e.message); }
   }
 
   /* ---------- dashboard ---------- */
@@ -251,10 +263,10 @@
   /* ---------- history ---------- */
   function drawHist() {
     const rows = S.held.slice().sort((a, b) => String(b.data.date).localeCompare(String(a.data.date)));
-    $("#view").innerHTML = `<div class="card"><h2>Review history</h2><p class="note">Every review recorded here, newest first. Changes are kept in the permanent history.</p><div class="sc" style="max-height:72vh"><table><thead><tr><th>Sl no</th><th>Date</th><th>Ref</th><th>Frequency</th><th>Department</th><th>Review</th><th>Attendees</th><th class="n">OK</th><th class="n">Not OK</th><th>Not OK points and actions</th><th>Remarks</th><th>Recorded by</th></tr></thead><tbody>
-      ${rows.map((h, i) => { const d = h.data, ok = (d.pts || []).filter((p) => p.res === "OK").length, bad = (d.pts || []).filter((p) => p.res === "Not OK");
-        return `<tr><td>${i + 1}</td><td>${dmy(d.date)}</td><td>${esc(h.ref || "")}</td><td><span class="fq ${d.f}">${FQ[d.f] || ""}</span></td><td>${esc(d.dept || "")}</td><td><b>${esc(d.name || "")}</b></td><td>${esc(d.who || "")}</td><td class="n">${ok}</td><td class="n" style="color:${bad.length ? "#b91c1c" : "inherit"};font-weight:800">${bad.length}</td>
-        <td style="font-size:12.5px">${bad.map((p) => esc(p.text) + (p.note ? " → " + esc(p.note) : "")).join("<br>")}</td><td style="font-size:12.5px">${esc(d.remarks || "")}</td><td style="font-size:12px">${esc(h.created_by || "")}</td></tr>`; }).join("") || '<tr><td colspan="12" class="mut">No review recorded yet. Open a Daily / Weekly / Monthly tab and press Record this review after the meeting.</td></tr>'}</tbody></table></div></div>`;
+    $("#view").innerHTML = `<div class="card"><h2>Review history</h2><p class="note">Every review saved here, newest first. Changes are kept in the permanent history.</p><div class="sc" style="max-height:72vh"><table><thead><tr><th>Sl no</th><th>Date</th><th>Ref</th><th>Frequency</th><th>Department</th><th>Review</th><th>What was reviewed / decisions</th><th>Action</th><th>Figures off target at the review</th><th>Saved by</th></tr></thead><tbody>
+      ${rows.map((h, i) => { const d = h.data, off = (d.pts || []).filter((p) => p.off || p.res === "Not OK");
+        return `<tr><td>${i + 1}</td><td>${dmy(d.date)}</td><td>${esc(h.ref || "")}</td><td><span class="fq ${d.f}">${FQ[d.f] || ""}</span></td><td>${esc(d.dept || "")}</td><td><b>${esc(d.name || "")}</b></td><td style="white-space:pre-wrap">${esc(d.remarks || "")}</td><td>${esc(d.action || "")}</td>
+        <td style="font-size:12.5px">${off.map((p) => esc(p.text) + (p.live ? ": <b class='lv-bad'>" + esc(p.live) + "</b>" : "")).join("<br>")}</td><td style="font-size:12px">${esc(h.created_by || "")}</td></tr>`; }).join("") || '<tr><td colspan="10" class="mut">No review saved yet. Open the Daily / Weekly / Monthly tab, write what was reviewed and press Save.</td></tr>'}</tbody></table></div></div>`;
   }
 
   /* ---------- presentation (stays full screen, one slide per frequency) ---------- */
@@ -293,8 +305,8 @@
       const mob = matchMedia("(max-width: 820px)").matches; $("#home").href = mob ? "/it/m.html?co=" + encodeURIComponent(QP.slug) : "/it/app/" + encodeURIComponent(QP.slug);
       document.querySelectorAll("#tabs a").forEach((a) => (a.onclick = () => tab(a.dataset.t)));
       document.addEventListener("click", (e) => {
-        const b = e.target.closest("[data-rec]"); if (b) { S.open = b.dataset.rec; route(); const c = document.getElementById("rv-" + S.open); if (c) c.scrollIntoView({ block: "start" }); return; }
-        if (e.target.closest("[data-cancel]")) { S.open = null; route(); return; }
+        const ap = e.target.closest("[data-addpt]"); if (ap) { addPoint(ap.dataset.addpt); return; }
+        const dp = e.target.closest("[data-delpt]"); if (dp) { e.preventDefault(); delPoint(dp.dataset.delpt); return; }
         const sv = e.target.closest("[data-save]"); if (sv) { saveRec(sv.dataset.save); return; }
         const g = e.target.closest("[data-go]"); if (g) { tab(g.dataset.go); return; }
         const o = e.target.closest("[data-open]"); if (o) { const r = R.find((x) => x.id === o.dataset.open); if (r) { T = r.f === "H" ? "Y" : r.f; S.open = null; route(); const c = document.getElementById("rv-" + r.id); if (c) c.scrollIntoView({ block: "start" }); } return; }
