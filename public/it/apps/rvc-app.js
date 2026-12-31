@@ -274,20 +274,28 @@
     const own = extra(r.id).map((x) => `<li>${esc(x.data.text)}${x.data.target ? ` <span class="mut">(target: ${esc(x.data.target)})</span>` : ""}${QP.canEdit ? ` <a href="#" data-delpt="${x.id}" title="Remove this point" style="color:#b91c1c;text-decoration:none">✕</a>` : ""}</li>`);
     return `<ol class="pts">${base.concat(own).join("")}</ol>` + (QP.canEdit ? `<div class="addpt"><input data-npt="${r.id}" placeholder="Add a check point…"><input data-ntg="${r.id}" placeholder="Target" style="width:90px"><button class="btn o s" data-addpt="${r.id}">+ Add</button></div>` : "");
   }
-  function drawFreq(fs) {
-    const list = R.filter((r) => fs.includes(r.f));
-    const od = list.filter((r) => ["od", "ns"].includes(status(r).k)).length;
-    $("#view").innerHTML = goalStrip() + `<div class="kpis"><div class="kpi" style="--c:var(--b2)"><span>Reviews</span><b>${list.length}</b></div><div class="kpi" style="--c:var(--r)"><span>Overdue / not held</span><b>${od}</b></div><div class="kpi" style="--c:var(--g)"><span>Done</span><b>${list.filter((r) => status(r).k === "ok").length}</b></div></div>
-      <p class="note">After the review, write <b>what was reviewed</b> and any <b>action</b>, check the date, and press <b>Save</b>. Tap a figure to open the screen behind it. Red = off target.</p>
-      <div class="sc rvt" style="max-height:none"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:44px"><col style="width:13%"><col style="width:16%"><col><col style="width:12%">${QP.canEdit ? '<col style="width:24%">' : '<col style="width:20%">'}</colgroup><thead><tr><th>Sl no</th><th>Department</th><th>Review</th><th>What to check (live figures)</th><th>Status</th><th>${QP.canEdit ? "Write what we reviewed" : "Last notes"}</th></tr></thead><tbody>
-      ${list.map((r, i) => { const s = status(r), h = lastOf(r.id);
-        return `<tr id="rv-${r.id}"><td>${i + 1}</td><td>${esc(r.dept)}</td><td><b>${esc(r.name)}</b><div class="mut" style="font-size:12px">🕘 ${esc(r.when)}<br>👤 ${esc(r.chair)}</div>${goalsOfReview(r).map((g) => `<span class="gchip ${g}">→ ${GN[g]}</span>`).join(" ")}</td><td>${pointsCell(r)}</td>
-          <td><span class="st ${s.k}">${s.t}</span><div style="font-size:12px;margin-top:4px">Last: <b>${s.last ? dmy(s.last) : "–"}</b><br>Next: <b>${dmy(s.due)}</b></div></td>
-          ${QP.canEdit ? `<td><textarea data-nt="${r.id}" rows="3" placeholder="What was reviewed, gaps found, decisions…"></textarea>
-            <input data-ac="${r.id}" placeholder="Action (optional) → goes to ActionTrack" style="margin-top:4px">
-            <div style="display:flex;gap:6px;margin-top:4px;align-items:center"><input type="date" data-dt="${r.id}" value="${today()}" style="flex:1"><button class="btn s" data-save="${r.id}">Save</button></div>
-            ${h && h.data.remarks ? `<div class="mut" style="font-size:11.5px;margin-top:3px">Last time: ${esc(h.data.remarks).slice(0, 140)}</div>` : ""}</td>`
-          : `<td>${h ? esc(h.data.remarks || "") : "–"}</td>`}</tr>`; }).join("")}</tbody></table></div>`;
+  // one screen like the Excel: every review in one table, grouped Daily / Weekly / Monthly / Quarterly / Half-yearly / Yearly
+  const FCOL = { D: "#166534", W: "#1e40af", M: "#9a3412", Q: "#5b21b6", H: "#92400e", Y: "#991b1b" }, FBG = { D: "#dcfce7", W: "#dbeafe", M: "#ffedd5", Q: "#ede9fe", H: "#fef3c7", Y: "#fee2e2" };
+  function drawFreq(fs, jump) {
+    const ed = QP.canEdit, groups = Object.keys(FQ).filter((f) => fs.includes(f));
+    const all = R.filter((r) => fs.includes(r.f)), od = all.filter((r) => ["od", "ns"].includes(status(r).k)).length;
+    let sl = 0;
+    const body = groups.map((f) => { const list = R.filter((r) => r.f === f); if (!list.length) return "";
+      const god = list.filter((r) => ["od", "ns"].includes(status(r).k)).length;
+      return `<tr class="grp" id="grp-${f}"><td colspan="${ed ? 11 : 10}" style="background:${FBG[f]};color:${FCOL[f]}"><b>${FQ[f].toUpperCase()} REVIEWS</b> · ${list.length} review${list.length > 1 ? "s" : ""}${god ? ` · <span class="lv-bad">${god} overdue / not held</span>` : " · all up to date"}</td></tr>` +
+        list.map((r) => { const s = status(r), h = lastOf(r.id); sl++;
+          return `<tr id="rv-${r.id}"><td>${sl}</td><td>${esc(r.dept)}</td><td><b>${esc(r.name)}</b><div>${goalsOfReview(r).map((g) => `<span class="gchip ${g}">→ ${GN[g]}</span>`).join(" ")}</div></td>
+            <td><span class="fq ${r.f}">${FQ[r.f]}</span></td><td>${esc(r.when)}</td><td>${esc(r.chair)}</td><td>${pointsCell(r)}</td>
+            <td>${s.last ? dmy(s.last) : "–"}</td><td>${dmy(s.due)}</td><td><span class="st ${s.k}">${s.t}</span></td>
+            ${ed ? `<td><textarea data-nt="${r.id}" rows="3" placeholder="What we reviewed, decisions…"></textarea><input data-ac="${r.id}" placeholder="Action → ActionTrack (optional)" style="margin-top:3px">
+              <div style="display:flex;gap:4px;margin-top:3px"><input type="date" data-dt="${r.id}" value="${today()}" style="flex:1;min-width:0"><button class="btn s" data-save="${r.id}">Save</button></div>
+              ${h && h.data.remarks ? `<div class="mut" style="font-size:11px;margin-top:2px">Last: ${esc(h.data.remarks).slice(0, 120)}</div>` : ""}</td>` : `<td>${h ? esc(h.data.remarks || "") : "–"}</td>`}</tr>`; }).join(""); }).join("");
+    $("#view").innerHTML = goalStrip() + `<div class="card" style="padding:10px 12px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>Review calendar 2027</b><span class="mut">· ${all.length} reviews · <span class="${od ? "lv-bad" : "lv-ok"}">${od} overdue / not held</span></span><span style="flex:1"></span>
+        ${groups.map((f) => `<a href="#" class="fq ${f}" data-jump="${f}" style="text-decoration:none">${FQ[f]}</a>`).join(" ")}</div>
+        <p class="note" style="margin:6px 0 0">After each review: write <b>what we reviewed</b> (and an action if needed), check the date, press <b>Save</b>. Next due and Status fill in by themselves. Tap a figure to open the screen behind it · red = off target.</p></div>
+      <div class="sc rvt" style="max-height:none"><table class="xl" style="table-layout:fixed;width:100%"><colgroup><col style="width:38px"><col style="width:9%"><col style="width:11%"><col style="width:72px"><col style="width:8%"><col style="width:8%"><col><col style="width:74px"><col style="width:74px"><col style="width:80px">${ed ? '<col style="width:19%">' : '<col style="width:15%">'}</colgroup>
+      <thead><tr><th>Sl no</th><th>Department</th><th>Review</th><th>How often</th><th>When</th><th>Chaired by</th><th>What to check (live figures)</th><th>Last held</th><th>Next due</th><th>Status</th><th>${ed ? "Remarks / actions" : "Last remarks"}</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    if (jump) { const g = document.getElementById("grp-" + jump); if (g) setTimeout(() => g.scrollIntoView({ block: "start" }), 50); }
   }
   async function saveRec(id) {
     const r = R.find((x) => x.id === id); if (!r) return;
@@ -378,7 +386,7 @@
     document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.t === T));
     $("#stdhost").hidden = T !== "std"; $("#view").hidden = T === "std";
     if (T === "std") { const h = $("#stdhost"); if (!h.dataset.d && window.KMRStd) { KMRStd.draw(h, "rvc"); h.dataset.d = 1; } }
-    else if (T === "dash") drawDash(); else if (T === "tree") drawTree(); else if (T === "hist") drawHist(); else if (T === "Y") drawFreq(["H", "Y"]); else drawFreq([T]);
+    else if (T === "dash") drawDash(); else if (T === "tree") drawTree(); else if (T === "hist") drawHist(); else drawFreq(Object.keys(FQ), S.jump), S.jump = null;
     try { history.replaceState(null, "", "#go=" + T); } catch (e) { /* ignore */ }
   }
   function tab(t) { if (t === "pres") { present(); return; } T = t; S.open = null; route(); window.scrollTo(0, 0); }
@@ -391,14 +399,15 @@
         const ap = e.target.closest("[data-addpt]"); if (ap) { addPoint(ap.dataset.addpt); return; }
         const dp = e.target.closest("[data-delpt]"); if (dp) { e.preventDefault(); delPoint(dp.dataset.delpt); return; }
         const sv = e.target.closest("[data-save]"); if (sv) { saveRec(sv.dataset.save); return; }
-        const g = e.target.closest("[data-go]"); if (g) { tab(g.dataset.go); return; }
-        const o = e.target.closest("[data-open]"); if (o) { const r = R.find((x) => x.id === o.dataset.open); if (r) { T = r.f === "H" ? "Y" : r.f; S.open = null; route(); const c = document.getElementById("rv-" + r.id); if (c) c.scrollIntoView({ block: "start" }); } return; }
+        const jp = e.target.closest("[data-jump]"); if (jp) { e.preventDefault(); const x = document.getElementById("grp-" + jp.dataset.jump); if (x) x.scrollIntoView({ block: "start" }); return; }
+        const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); const v = g.dataset.go; if (["D", "W", "M", "Q", "Y", "H"].includes(v)) { S.jump = v; tab("cal"); } else tab(v); return; }
+        const o = e.target.closest("[data-open]"); if (o) { const r = R.find((x) => x.id === o.dataset.open); if (r) { T = "cal"; S.open = null; route(); const c = document.getElementById("rv-" + r.id); if (c) c.scrollIntoView({ block: "start" }); } return; }
         if (e.target.closest("#pexit")) unpresent(); if (e.target.closest("#pnext")) show(PI + 1); if (e.target.closest("#pprev")) show(PI - 1);
       });
       await loadAll();
       $("#ref").textContent = "RVC-" + today().replace(/-/g, "");
       const g = ((location.hash.match(/go=(\w+)/) || [])[1]) || "std";
-      tab(["std", "dash", "tree", "D", "W", "M", "Q", "Y", "hist"].includes(g) ? g : "std");
+      if (["D", "W", "M", "Q", "Y", "H"].includes(g)) { S.jump = g; tab("cal"); } else tab(["std", "dash", "tree", "cal", "hist"].includes(g) ? g : "std");
     } catch (e) { say(e.message); }
   })();
 })();
