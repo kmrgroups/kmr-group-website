@@ -42,7 +42,7 @@
     { k: "pm_overdue", g: "sales", dept: "Maintenance", name: "Preventive maintenance overdue", val: (D) => D.pm_overdue, fmt: n, dir: "lo", def: 0, tfmt: n, app: "mnt", rv: "m-mnt" },
     { k: "po_open", g: "sales", dept: "Purchase", name: "Purchase orders open (last 90 days)", val: (D) => D.po_open, fmt: n, dir: "lo", def: 500, tfmt: n, app: "dcg", rv: "m-pur" },
     { k: "dc_overdue", g: "sales", dept: "Purchase", name: "Delivery challans past return date", val: (D) => D.dc_overdue, fmt: n, dir: "lo", def: 0, tfmt: n, app: "dcg", rv: "m-pur" },
-    { k: "tsk_overdue", g: "sales", dept: "All departments", name: "Overdue actions in ActionTrack", val: (D) => D.tsk_overdue, fmt: n, dir: "lo", def: 0, tfmt: n, app: "tsk", hash: "go=dash", rv: "w-ops" },
+    { k: "tsk_overdue", g: "sales", dept: "All departments", name: "Overdue actions in ActionTrack", val: (D) => D.tsk_overdue, fmt: n, dir: "lo", def: 0, tfmt: n, app: "tsk", hash: "go=dash", rv: "m-tgt" },
     // quality
     { k: "cmp_open", g: "quality", top: 1, dept: "Quality — customer", name: "Customer complaints open", val: (D) => D.cmp_open, fmt: n, dir: "lo", def: 0, tfmt: n, app: "d8", rv: "w-qcu" },
     { k: "cmp_late", g: "quality", dept: "Quality — customer", name: "Customer complaints past due date", val: (D) => D.cmp_late, fmt: n, dir: "lo", def: 0, tfmt: n, app: "d8", rv: "w-qcu" },
@@ -67,148 +67,83 @@
   const goalOfK = (k) => { const d = DRV.find((x) => x.k === k); return d ? d.g : null; };
 
   /* ---------- the reviews: frequency, department, check points mapped to live data ---------- */
-  const R = [
-    // ----- daily -----
-    { id: "d-prod", f: "D", dept: "Production", name: "Daily production review", when: "Mon–Sat, 9:30 AM", chair: "Unit in-charge", pts: [
-      P("Production quantity of the last entered day", "As per plan", (D) => info(n(D.prod_qty) + " pcs · " + dmy(D.prod_day)), "mmd", "go=dash"),
-      DP("prod_idle_h"),
-      DP("idle_now"),
-      DP("present_pct", "Manpower present today (% of active)"),
-      P("Material or tool shortage for today", "No line stopped", null, "rmp", ""),
-      P("Safety incidents / near misses yesterday", "0", null, "", "")] },
-    { id: "d-sales", f: "D", dept: "Sales & despatch", name: "Daily sales & despatch review", when: "Mon–Sat, 11:00 AM", chair: "Sales in-charge", pts: [
-      P("Invoices made on the last working day", "As per schedule", (D) => info(n(D.inv_yday) + " invoices · " + dmy(D.yday)), "inv", ""),
-      DP("sales_yday"),
-      DP("desp_pct"),
-      P("Today's customer schedule vs stock ready", "100 % covered", null, "sales", "go=daily"),
-      P("ASN (Advance Shipping Notice), e-invoice and e-way bill done", "100 %", null, "inv", "")] },
-    { id: "d-bd", f: "D", dept: "Maintenance & breakdowns", name: "Daily breakdown review", when: "Mon–Sat, 9:45 AM", chair: "Maintenance head", pts: [
-      P("Breakdowns in the last 24 hours", "0", (D) => lo(D.bd_24h, 0), "mnt", ""),
-      DP("bd_open"),
-      P("Spares needed for open breakdowns", "Ordered", null, "mnt", "")] },
-    { id: "d-qip", f: "D", dept: "Quality — in-process", name: "Daily in-process quality review", when: "Mon–Sat, 10:00 AM", chair: "QA (Quality Assurance) head", pts: [
-      DP("rej_qty"),
-      P("Top defects this month (Pareto)", "Action on each", (D) => info((D.rej_top || []).map((x) => x.d + " " + n(x.q)).join(" · ") || "None"), "rej", ""),
-      DP("cal_overdue"),
-      P("First-piece approvals and SPC (Statistical Process Control) charts", "All OK", null, "spc", "")] },
-    { id: "d-qfi", f: "D", dept: "Quality — final", name: "Final inspection review", when: "Mon–Sat, 10:15 AM", chair: "QA head", pts: [
-      P("Lots inspected and passed yesterday", "100 % of despatch lots", null, "", ""),
-      P("Defects found at final inspection", "0", null, "rej", ""),
-      P("Packing and labelling checks", "All OK", null, "", "")] },
-    // ----- weekly -----
-    { id: "w-ops", f: "W", dept: "All departments", name: "Weekly operations review", when: "Monday, 3:00 PM", chair: "CEO / GM", pts: [
-      DP("sales_mtd"), DP("desp_pct"),
-      DP("tsk_overdue"),
-      DP("cmp_open"),
-      P("Top 3 problems and actions", "Owner and date", null, "tsk", "go=all")] },
-    { id: "w-npd", f: "W", dept: "NPD (New Product Development)", name: "NPD / APQP review", when: "Thursday, 3:00 PM", chair: "NPD head", pts: [
-      DP("apqp_open"),
-      P("Samples and PPAP (Production Part Approval Process) due", "On time", null, "ppap", ""),
-      P("Tooling and fixtures for new parts", "Ready on time", null, "tlp", "")] },
-    { id: "w-ppc", f: "W", dept: "PPC (Production Planning & Control)", name: "Weekly production plan review", when: "Saturday, 11:00 AM", chair: "PPC head", pts: [
-      P("This month's sales plan value", "Plan ready", (D) => info(inr(D.plan_mtd)), "sales", "go=plan"),
-      P("Next week's plan vs customer schedule", "100 % covered", null, "ppl", ""),
-      P("Machine loading / capacity", "≤ 85 %", null, "mlp", ""),
-      P("Raw material available for the plan", "No shortage", null, "rmp", "")] },
-    { id: "w-qin", f: "W", dept: "Quality — incoming", name: "Incoming inspection review", when: "Monday, 11:00 AM", chair: "QA head", pts: [
-      P("Goods received (GRN – Goods Receipt Note) this month", "All inspected", (D) => info(n(D.grn_mtd) + " GRNs"), "dcg", ""),
-      DP("sup_cmp_open"),
-      P("Material on hold at incoming", "Decision in 48 h", null, "", "")] },
-    { id: "w-qcu", f: "W", dept: "Quality — customer", name: "Customer quality review", when: "Monday, 4:00 PM", chair: "QA head", pts: [
-      DP("cmp_open"),
-      DP("cmp_late"),
-      P("All 8D (8 Disciplines) reports open", "Closed on time", (D) => info(n(D.d8_open)), "d8", ""),
-      P("Customer PPM (parts per million) vs target", "Below target", null, "kpi", "")] },
-    { id: "w-hr", f: "W", dept: "HR (Human Resources)", name: "Weekly HR review", when: "Wednesday, 3:00 PM", chair: "HR head", pts: [
-      P("Absenteeism today", "≤ 5 %", (D) => lo(D.staff_active ? 100 - pct(D.punched_today, D.staff_active) : null, 5, D.staff_active ? (100 - pct(D.punched_today, D.staff_active)) + " %" : "–"), "hrms", "go=dash"),
-      P("People left this month", "Retention up 5 %", (D) => info(n(D.left_mtd) + " left · " + n(D.joined_mtd) + " joined"), "hrms", "go=dash"),
-      P("Employees inactive (not punching)", "Follow up each", (D) => info(n(D.inactive)), "hrms", ""),
-      P("Overtime hours and training done", "Within limit / plan", null, "hrms", "")] },
-    { id: "w-5s", f: "W", dept: "Safety & 5S", name: "5S and safety walk", when: "Saturday, 10:00 AM", chair: "Unit in-charge", pts: [
-      P("5S (Sort, Set in order, Shine, Standardise, Sustain) in each area", "≥ 80 %", null, "aud", ""),
-      P("Unsafe acts / conditions and accidents", "0", null, "", ""),
-      P("Fire, first aid and PPE (Personal Protective Equipment) checks", "All OK", null, "", "")] },
-    // ----- monthly -----
+  const R = [   // the same 27 reviews, points, timings and chairpersons as the Esbee Review Calendar 2027 Excel
     { id: "m-mkt", f: "M", dept: "Marketing", name: "Marketing & new business review", when: "1st Saturday", chair: "Managing Director", pts: [
-      DP("leads_open", "Enquiries being followed up (CRM – Customer Relationship Management)"),
-      DP("rfq_mtd"),
-      DP("quotes_mtd"), DP("quotes_won"),
-      P("Customer visits done", "As per plan", null, "", "")] },
+      DP("rfq_mtd", "Enquiries / RFQs (Requests for Quotation) received"), DP("quotes_won", "Quotations sent and won (hit rate)"),
+      P("New customers added", "As per plan", null, "crm", ""), P("Customer visits done", "As per plan", null, "crm", "")] },
+    { id: "d-sales", f: "D", dept: "Sales", name: "Daily sales & despatch review", when: "Mon–Sat, 11:00 AM", chair: "Sales in-charge", pts: [
+      P("Today's schedule vs stock ready", "100 % covered", null, "sales", "go=daily"), DP("sales_yday", "Yesterday's despatch vs schedule"),
+      P("Invoices, e-invoice, e-way bill, ASN (Advance Shipping Notice) done", "100 %", (D) => info(n(D.inv_yday) + " invoices · " + dmy(D.yday)), "inv", "")] },
     { id: "m-sales", f: "M", dept: "Sales", name: "Monthly sales review", when: "5th of the month", chair: "CEO / GM", pts: [
-      DP("sales_mtd"),
-      DP("desp_pct"),
-      P("Invoices this month", "–", (D) => info(n(D.inv_mtd)), "inv", ""),
-      P("Money to receive (overdue)", "Within credit days", null, "pnl", "")] },
+      DP("sales_mtd", "Sales vs ₹3 Cr target"), P("Customer-wise sales and lost sales", "No lost sales", null, "sales", "go=dash"),
+      DP("desp_pct", "On-time delivery % (despatch vs plan)"), P("Money to receive (overdue)", "Within credit days", null, "pnl", "")] },
+    { id: "w-npd", f: "W", dept: "NPD (New Product Development)", name: "NPD / APQP review", when: "Thursday, 3:00 PM", chair: "NPD head", pts: [
+      DP("apqp_open", "Each new part: APQP (Advanced Product Quality Planning) stage vs plan"), P("Samples / PPAP (Production Part Approval Process) due", "On time", null, "ppap", ""),
+      P("Tooling and fixture status", "Ready on time", null, "tlp", ""), P("Delays and help needed", "Decision taken", null, "tsk", "go=all")] },
     { id: "m-pur", f: "M", dept: "Purchase & suppliers", name: "Purchase & supplier review", when: "10th of the month", chair: "Purchase head", pts: [
-      DP("po_open"),
-      DP("dc_overdue"),
-      P("Rate contracts expiring in 30 days", "Renewed in time", (D) => lo(D.rc_expiring, 0), "ops", "ops"),
-      P("Supplier on-time delivery", "≥ 95 %", null, "dcg", "")] },
+      P("Supplier on-time delivery %", "≥ 95 %", null, "dcg", ""), DP("po_open", "Pending purchase orders"), DP("dc_overdue", "Job-work material not returned"),
+      P("Rate contracts expiring", "Renewed in time", (D) => lo(D.rc_expiring, 0, n(D.rc_expiring) + " in 30 days"), "ops", "ops"), P("Purchase cost vs budget", "Within budget", null, "bud", "")] },
+    { id: "w-ppc", f: "W", dept: "PPC (Production Planning & Control)", name: "Weekly production plan review", when: "Saturday, 11:00 AM", chair: "PPC head", pts: [
+      P("Next week's plan vs customer schedule", "100 % covered", (D) => info(inr(D.plan_mtd) + " plan this month"), "ppl", ""), P("Machine loading / capacity", "≤ 85 %", null, "mlp", ""),
+      P("Raw material and tools available for the plan", "No shortage", null, "rmp", ""), P("Stock vs minimum levels", "Above minimum", null, "rmp", "")] },
     { id: "m-store", f: "M", dept: "Stores & inventory", name: "Stores & inventory review", when: "3rd of the month", chair: "Stores in-charge", pts: [
-      P("Raw material stock (in / out ledger)", "Within min–max", null, "rmp", ""),
-      P("Job-work material at suppliers", "Within 30 days", null, "jwk", ""),
-      P("Physical stock vs system stock", "Matching", null, "mmd", ""),
-      P("Slow-moving / dead stock", "Action on each", null, "", "")] },
+      P("Raw material, WIP (Work In Progress) and finished stock", "Within min–max", null, "rmp", ""), P("Slow-moving / dead stock", "Action on each", null, "mmd", ""),
+      P("Physical stock vs system stock", "Matching", null, "mmd", ""), P("Shortages", "0", null, "rmp", "")] },
+    { id: "d-prod", f: "D", dept: "Production", name: "Daily production review", when: "Mon–Sat, 9:30 AM", chair: "Unit in-charge", pts: [
+      P("Yesterday's plan vs actual quantity", "As per plan", (D) => info(n(D.prod_qty) + " pcs · " + dmy(D.prod_day)), "mmd", "go=dash"), P("OEE (Overall Equipment Effectiveness) of key machines", "≥ 75 %", null, "kpi", ""),
+      DP("idle_now", "Idle machines and reason"), DP("present_pct", "Manpower present"), P("Material / tool shortage today", "No line stopped", null, "rmp", "")] },
     { id: "m-prod", f: "M", dept: "Production", name: "Monthly production review", when: "4th of the month", chair: "CEO / GM", pts: [
-      P("Production quantity this month", "As per plan", (D) => info(n(D.prod_mtd) + " pcs"), "mmd", "go=dash"),
-      P("OEE (Overall Equipment Effectiveness)", "≥ 75 %", null, "kpi", ""),
-      P("Productivity and overtime hours", "Improving", null, "hrms", "")] },
+      P("Month's plan vs actual", "As per plan", (D) => info(n(D.prod_mtd) + " pcs this month"), "mmd", "go=dash"), P("OEE trend", "Improving", null, "kpi", ""),
+      P("Productivity (pieces per person)", "Improving", null, "mmd", ""), P("Overtime hours", "Within limit", null, "hrms", "")] },
+    { id: "d-bd", f: "D", dept: "Maintenance & breakdowns", name: "Daily breakdown review", when: "Mon–Sat, 9:45 AM", chair: "Maintenance head", pts: [
+      P("Breakdowns in the last 24 hours", "0", (D) => lo(D.bd_24h, 0), "mnt", ""), DP("bd_open", "Machines still down and expected time"), P("Spares needed", "Ordered", null, "mnt", "")] },
     { id: "m-mnt", f: "M", dept: "Maintenance & breakdowns", name: "Monthly maintenance review", when: "6th of the month", chair: "Maintenance head", pts: [
-      P("Breakdowns this month", "≤ 5", (D) => lo(D.bd_mtd, 5), "mnt", ""),
-      DP("pm_overdue"),
-      P("MTTR (Mean Time To Repair) / MTBF (Mean Time Between Failures)", "MTTR ≤ 3 h", null, "kpi", ""),
-      P("Repeat breakdowns", "Root cause found", null, "mnt", "")] },
+      DP("pm_overdue", "Preventive maintenance plan vs done"), P("MTTR (Mean Time To Repair), MTBF (Mean Time Between Failures)", "MTTR ≤ 3 h", null, "kpi", ""),
+      P("Repeat breakdowns", "Root cause found", (D) => info(n(D.bd_mtd) + " breakdowns this month"), "mnt", ""), P("Maintenance cost", "Within budget", null, "bud", "")] },
     { id: "m-tool", f: "M", dept: "Tool room & tooling", name: "Tooling review", when: "6th of the month", chair: "Tool room in-charge", pts: [
-      P("Tool life vs standard and tool cost per piece", "Within standard", null, "tlp", ""),
-      P("Consumables plan vs actual", "Within ± 5 %", null, "csp", ""),
-      P("Fixtures and tools due for repair", "Done in time", null, "tlp", "")] },
+      P("Tool life vs standard", "Within standard", null, "tlp", ""), P("Tool cost per piece", "Within standard", null, "tlp", ""),
+      P("Fixtures and tools due for repair", "Done in time", null, "tlp", ""), P("New tools / fixtures status", "On time", null, "tlp", "")] },
+    { id: "w-qin", f: "W", dept: "Quality — incoming", name: "Incoming inspection review", when: "Monday, 11:00 AM", chair: "QA (Quality Assurance) head", pts: [
+      P("Lots received and rejected", "All inspected", (D) => info(n(D.grn_mtd) + " GRNs (Goods Receipt Notes) this month"), "dcg", ""), DP("sup_cmp_open", "Supplier-wise rejections"),
+      P("Material on hold", "Decision in 48 h", null, "rej", "")] },
+    { id: "d-qip", f: "D", dept: "Quality — in-process", name: "Daily in-process quality review", when: "Mon–Sat, 10:00 AM", chair: "QA head", pts: [
+      DP("rej_qty", "Rejection and rework by part / machine"), P("First-piece approvals done", "100 %", null, "", ""),
+      P("SPC (Statistical Process Control) charts out of control", "Reaction plan started", null, "spc", ""), P("Patrol inspection findings", "Closed", null, "", "")] },
+    { id: "d-qfi", f: "D", dept: "Quality — final", name: "Final inspection review", when: "Mon–Sat, 10:15 AM", chair: "QA head", pts: [
+      P("Lots inspected and passed", "100 % of despatch lots", null, "", ""), P("Defects found at final inspection", "0", null, "rej", ""), P("Packing and labelling checks", "All OK", null, "", "")] },
     { id: "m-qsup", f: "M", dept: "Quality — supplier", name: "Supplier quality review", when: "10th of the month", chair: "QA head", pts: [
-      DP("sup_cmp_open"),
-      P("Supplier PPM and audits plan vs done", "Below target / 100 %", null, "aud", "")] },
+      P("Supplier PPM (parts per million rejected)", "Below target", null, "kpi", ""), DP("sup_cmp_open", "Supplier complaints and 8D replies"), P("Supplier audits plan vs done", "100 %", null, "aud", "")] },
+    { id: "w-qcu", f: "W", dept: "Quality — customer", name: "Customer quality review", when: "Monday, 4:00 PM", chair: "QA head", pts: [
+      DP("cmp_open", "Customer complaints this week"), DP("cmp_late", "8D (8 Disciplines) reports open / overdue"), P("Customer PPM vs target", "Below target", null, "kpi", ""),
+      P("Customer scorecards / portals", "Green rating", null, "", "")] },
     { id: "m-cal", f: "M", dept: "Quality — calibration", name: "Calibration & MSA review", when: "15th of the month", chair: "QA head", pts: [
-      DP("cal_overdue"),
-      P("Gauges due in the next 30 days", "Planned", (D) => info(n(D.cal_due30)), "calib", ""),
+      DP("cal_overdue", "Gauges due / overdue"), P("Gauges out for calibration", "Back within 15 days", (D) => info(n(D.cal_due30) + " due in 30 days"), "calib", ""),
       P("MSA (Measurement System Analysis) studies due", "Done on time", null, "msa", "")] },
     { id: "m-copq", f: "M", dept: "Quality — cost", name: "Cost of poor quality review", when: "5th of the month", chair: "CEO / GM", pts: [
-      DP("rej_mtd_cost"),
-      P("Top defects (Pareto)", "Action on each", (D) => info((D.rej_top || []).map((x) => x.d + " " + n(x.q)).join(" · ") || "None"), "rej", "")] },
+      DP("rej_mtd_cost", "Scrap, rework and customer return cost"), P("Top 5 defects (Pareto)", "Action on each", (D) => info((D.rej_top || []).map((x) => x.d + " " + n(x.q)).join(" · ") || "None"), "rej", ""),
+      P("Actions on the top defects", "Owner and date", null, "tsk", "go=all")] },
     { id: "m-qms", f: "M", dept: "QMS (Quality Management System)", name: "QMS & audit review", when: "20th of the month", chair: "Management representative", pts: [
-      P("Audit findings open", "Closed on time", (D) => info(n(D.nc_open)), "aud", ""),
-      DP("nc_late"),
-      P("4M (Man, Machine, Material, Method) changes approved", "All before use", null, "qms", ""),
-      P("Control plans / PFMEA updated after changes", "Updated", null, "pd", "")] },
+      P("Internal audit plan vs done", "100 %", null, "aud", ""), DP("nc_late", "Audit findings open"),
+      P("4M (Man, Machine, Material, Method) changes approved", "All before use", null, "qms", ""), P("Documents / control plans updated", "Updated", null, "pd", "")] },
+    { id: "w-hr", f: "W", dept: "HR (Human Resources)", name: "Weekly HR review", when: "Wednesday, 3:00 PM", chair: "HR head", pts: [
+      DP("present_pct", "Absenteeism % (target −5 %)"), P("People left / joined (retention)", "Retention up 5 %", (D) => info(n(D.left_mtd) + " left · " + n(D.joined_mtd) + " joined"), "hrms", "go=dash"),
+      P("Overtime hours", "Within limit", null, "hrms", ""), P("Training done vs plan", "100 %", null, "hrms", "")] },
+    { id: "w-5s", f: "W", dept: "Safety & 5S", name: "5S and safety walk", when: "Saturday, 10:00 AM", chair: "Unit in-charge", pts: [
+      P("5S (Sort, Set in order, Shine, Standardise, Sustain) in each area", "≥ 80 %", null, "aud", ""), P("Unsafe acts / conditions, accidents", "0", null, "", ""), P("Fire and first-aid checks", "All OK", null, "", "")] },
     { id: "m-fin", f: "M", dept: "Finance & budget", name: "Monthly budget & finance review", when: "7th of the month", chair: "Managing Director", pts: [
-      DP("sales_mtd"),
-      P("Expense budget vs actual", "Actual ≤ budget (−2 %)", null, "bud", ""),
-      P("Profit and loss", "Improving", null, "pnl", "")] },
+      P("Expense budget vs actual (raw material, consumables, tools, power)", "Actual ≤ budget", null, "bud", ""), P("Profit and loss", "Improving", (D) => info(inr(D.sales_mtd) + " sales this month"), "pnl", ""),
+      P("Money to receive and to pay", "Within credit days", null, "pnl", ""), P("Spend −2 % target", "−2 %", null, "bud", "")] },
     { id: "m-it", f: "M", dept: "IT & digital", name: "Digital systems review", when: "25th of the month", chair: "Rajavelu R", pts: [
-      P("Open tasks in ActionTrack", "Moving every week", (D) => info(n(D.tsk_open)), "tsk", "go=dash"),
-      P("Machines connected (IoT – Internet of Things) and cameras online", "As per plan", null, "cctv", ""),
-      P("Data entered on time in every app", "Daily", null, "", "")] },
+      P("KMR apps used by every department", "Daily", null, "", ""), P("Machines connected (IoT, Internet of Things)", "As per plan", null, "mmd", ""),
+      P("Cameras online", "All", null, "cctv", ""), P("Data entry on time", "Daily", null, "", "")] },
     { id: "m-tgt", f: "M", dept: "All departments", name: "Monthly targets review", when: "Last Saturday", chair: "CEO / GM", pts: [
-      P("Targets due this month: assigned / completed / pending", "Pending 0 by month end", (D) => { const t = D.tgt_month || {}; return [n(t.a) + " / " + n(t.c) + " / " + n(t.p), t.p ? "bad" : "ok"]; }, "tsk", "go=dash"),
-      DP("tsk_overdue")] },
-    // ----- quarterly -----
+      P("Each person's targets: assigned / completed / pending (ActionTrack dashboard)", "Pending 0 by month end", (D) => { const t = D.tgt_month || {}; return [n(t.a) + " / " + n(t.c) + " / " + n(t.p), t.p ? "bad" : "ok"]; }, "tsk", "go=dash"),
+      DP("tsk_overdue", "Overdue targets and new dates")] },
     { id: "q-mr", f: "Q", dept: "Top management", name: "Management review", when: "First week of Jan, Apr, Jul, Oct", chair: "Managing Director", pts: [
-      DP("sales_mtd"),
-      DP("cmp_open"), DP("rej_mtd_cost"), DP("quotes_won"),
-      P("Audit findings open", "0", (D) => lo(D.nc_open, 0), "aud", ""),
-      P("Quality objectives and KPIs met", "All", null, "kpi", ""),
-      P("Risks, resources and decisions (IATF 16949 clause 9.3)", "Recorded", null, "cpl", "")] },
-    { id: "q-cust", f: "Q", dept: "Quality — customer", name: "Customer scorecard review", when: "First week of Jan, Apr, Jul, Oct", chair: "CEO / GM", pts: [
-      P("Customer scorecards (Bosch, SEG, Advik …)", "Green rating", null, "kpi", ""),
-      P("Customer portal issues and escalations", "0", null, "d8", "")] },
-    { id: "q-risk", f: "Q", dept: "Top management", name: "Risk & contingency review", when: "First week of Jan, Apr, Jul, Oct", chair: "CEO / GM", pts: [
-      P("Contingency plans tested", "All tested", null, "cpl", ""),
-      P("PFMEA high-risk items", "Actions closed", null, "pd", "")] },
-    // ----- half-yearly and yearly -----
-    { id: "h-aud", f: "H", dept: "QMS (Quality Management System)", name: "Internal audit review", when: "First week of Jan and Jul", chair: "Management representative", pts: [
-      P("Audit findings open", "0", (D) => lo(D.nc_open, 0), "aud", ""),
-      P("Process and product audits plan vs done", "100 %", null, "aud", "")] },
+      P("Summary of all the reviews above", "All held", null, "", ""), DP("cmp_open", "Customer satisfaction"), DP("sales_mtd", "Objectives and targets met?"),
+      P("Risks, resources, decisions (IATF 16949 clause 9.3)", "Recorded", null, "cpl", "")] },
     { id: "y-bp", f: "Y", dept: "Top management", name: "Yearly business plan review", when: "First week of January", chair: "Managing Director", pts: [
-      P("Last year's results vs targets", "Reviewed", null, "mrv", ""),
-      P("This year's targets (₹42 Cr) and budget", "Approved", null, "bud", ""),
-      P("Training and investment plan", "Approved", null, "hrms", "")] }];
+      P("Last year's results vs targets", "Reviewed", null, "mrv", ""), P("This year's targets (₹42 Cr) and budget", "Approved", null, "bud", ""), P("Training and investment plan", "Approved", null, "hrms", "")] }];
 
   const S = { D: {}, held: [], points: [], open: null };
   const lastOf = (id) => S.held.filter((h) => h.data.rid === id).sort((a, b) => String(b.data.date).localeCompare(String(a.data.date)))[0];
