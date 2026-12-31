@@ -201,12 +201,14 @@
     const od = list.filter((r) => ["od", "ns"].includes(status(r).k)).length;
     $("#view").innerHTML = `<div class="kpis"><div class="kpi" style="--c:var(--b2)"><span>Reviews</span><b>${list.length}</b></div><div class="kpi" style="--c:var(--r)"><span>Overdue / not held</span><b>${od}</b></div><div class="kpi" style="--c:var(--g)"><span>Done</span><b>${list.filter((r) => status(r).k === "ok").length}</b></div></div>
       <p class="note">After the review, write <b>what was reviewed</b> and any <b>action</b>, check the date, and press <b>Save</b>. Tap a figure to open the screen behind it. Red = off target.</p>
-      <div class="sc rvt" style="max-height:none"><table><thead><tr><th>Sl no</th><th>Department</th><th>Review</th><th>When</th><th>Chaired by</th><th style="min-width:340px">What to check (live figures)</th><th>Last held</th><th>Next due</th><th>Status</th>${QP.canEdit ? '<th style="min-width:260px">What we reviewed / decisions</th><th style="min-width:170px">Action → ActionTrack (optional)</th><th>Review date</th><th></th>' : '<th>Last notes</th>'}</tr></thead><tbody>
+      <div class="sc rvt" style="max-height:none"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:44px"><col style="width:13%"><col style="width:16%"><col><col style="width:12%">${QP.canEdit ? '<col style="width:24%">' : '<col style="width:20%">'}</colgroup><thead><tr><th>Sl no</th><th>Department</th><th>Review</th><th>What to check (live figures)</th><th>Status</th><th>${QP.canEdit ? "Write what we reviewed" : "Last notes"}</th></tr></thead><tbody>
       ${list.map((r, i) => { const s = status(r), h = lastOf(r.id);
-        return `<tr id="rv-${r.id}"><td>${i + 1}</td><td>${esc(r.dept)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.when)}</td><td>${esc(r.chair)}</td><td>${pointsCell(r)}</td>
-          <td>${s.last ? dmy(s.last) : "–"}</td><td>${dmy(s.due)}</td><td><span class="st ${s.k}">${s.t}</span></td>
-          ${QP.canEdit ? `<td><textarea data-nt="${r.id}" rows="3" placeholder="What was reviewed, gaps found, decisions…">${""}</textarea>${h && h.data.remarks ? `<div class="mut" style="font-size:11.5px">Last time: ${esc(h.data.remarks).slice(0, 160)}</div>` : ""}</td>
-          <td><input data-ac="${r.id}" placeholder="Action to do (goes to ActionTrack)" style="width:100%"></td><td><input type="date" data-dt="${r.id}" value="${today()}"></td><td><button class="btn s" data-save="${r.id}">Save</button></td>`
+        return `<tr id="rv-${r.id}"><td>${i + 1}</td><td>${esc(r.dept)}</td><td><b>${esc(r.name)}</b><div class="mut" style="font-size:12px">🕘 ${esc(r.when)}<br>👤 ${esc(r.chair)}</div></td><td>${pointsCell(r)}</td>
+          <td><span class="st ${s.k}">${s.t}</span><div style="font-size:12px;margin-top:4px">Last: <b>${s.last ? dmy(s.last) : "–"}</b><br>Next: <b>${dmy(s.due)}</b></div></td>
+          ${QP.canEdit ? `<td><textarea data-nt="${r.id}" rows="3" placeholder="What was reviewed, gaps found, decisions…"></textarea>
+            <input data-ac="${r.id}" placeholder="Action (optional) → goes to ActionTrack" style="margin-top:4px">
+            <div style="display:flex;gap:6px;margin-top:4px;align-items:center"><input type="date" data-dt="${r.id}" value="${today()}" style="flex:1"><button class="btn s" data-save="${r.id}">Save</button></div>
+            ${h && h.data.remarks ? `<div class="mut" style="font-size:11.5px;margin-top:3px">Last time: ${esc(h.data.remarks).slice(0, 140)}</div>` : ""}</td>`
           : `<td>${h ? esc(h.data.remarks || "") : "–"}</td>`}</tr>`; }).join("")}</tbody></table></div>`;
   }
   async function saveRec(id) {
