@@ -185,12 +185,46 @@
         <div class="card"><h3>Open tasks by priority</h3><div class="bars">${["urgent", "high", "normal", "low"].map((x) => `<div class="bl"><span>${PR[x]}</span><div><i class="${x === "urgent" ? "r" : ""}" style="width:${Math.max(pr[x] ? 3 : 0, (pr[x] / prMax) * 100)}%"></i></div><b>${pr[x]}</b></div>`).join("")}</div></div>
         <div class="card"><h3>Where tasks come from</h3><div class="bars">${D.by_source.map((s) => `<div class="bl"><span>${esc(SRC[s.app] || s.app)}</span><div><i style="width:${(s.n / Math.max(1, ...D.by_source.map((x) => x.n))) * 100}%"></i></div><b>${s.n}</b></div>`).join("") || '<div class="mut">No open tasks.</div>'}</div></div>
         <div class="card"><h3>Last 14 days — created and finished</h3><div class="trend">${D.trend.map((x) => `<div title="${esc(x.d)}: ${x.created} created, ${x.done} done"><i style="height:${(x.created / maxT) * 70}px"></i><i class="d" style="height:${(x.done / maxT) * 70}px"></i><small>${x.d.slice(8)}</small></div>`).join("")}</div><div class="note mut"><span style="color:var(--b1)">■</span> created &nbsp; <span style="color:var(--g)">■</span> done</div></div></div>
-      ${D.late.length ? `<div class="card"><h3>Overdue tasks</h3>${D.late.map((t) => card(t, team ? "all" : "mine")).join("")}</div>` : '<div class="empty">Nothing is overdue. 🎉</div>'}`;
+      ${D.late.length ? `<div class="card"><h3>Overdue tasks</h3>${D.late.map((t) => card(t, team ? "all" : "mine")).join("")}</div>` : '<div class="empty">Nothing is overdue. 🎉</div>'}
+      <div class="card" id="piv"><h3>Person and month — assigned, completed, pending</h3><div class="mut">Loading…</div></div>`;
+    drawPivot(team);
     el.onclick = async (e) => {
       const sc = e.target.closest("[data-sc]"); if (sc) { S.dash = sc.dataset.sc; drawDash(); return; }
       const kp = e.target.closest(".kpi"); if (kp) { location.hash = "#go=" + (team ? "all" : "mine"); return; }
       const w = e.target.closest("[data-who]"); if (w) { S.f.who = w.dataset.who; location.hash = "#go=all"; return; }
+      if (e.target.closest("#piv")) return;
       const row = e.target.closest("[data-id]"); if (row) { S.tasks = D.late; openTask(row.dataset.id); }
+    };
+  }
+
+  /* person x month pivot (by due date), like an Excel pivot table: tap a number to see those tasks */
+  async function drawPivot(team) {
+    const box = $("#piv"); if (!box) return;
+    let all; try { all = await call("kmr_tsk_list", { p: A({ scope: team ? "all" : "mine", status: "all" }) }); } catch (e) { box.innerHTML = `<h3>Person and month</h3><div class="mut">${esc(e.message)}</div>`; return; }
+    all = (all || []).filter((t) => t.status !== "cancelled");
+    const MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const mk = (t) => (t.due ? String(t.due).slice(0, 7) : "~"), ml = (m) => (m === "~" ? "No due date" : MN[+m.slice(5, 7) - 1] + " " + m.slice(0, 4));
+    const P = {}; all.forEach((t) => { const who = t.assignee || t.assignee_name || "-"; const p = (P[who] = P[who] || { name: t.assignee_name || who, m: {} }); (p.m[mk(t)] = p.m[mk(t)] || []).push(t); });
+    const isDone = (t) => t.status === "done";
+    const keyOf = {}; let kn = 0; const put = (list) => { const k = "k" + kn++; keyOf[k] = list; return k; };
+    const cell = (list, kind) => { const l = kind === "a" ? list : kind === "c" ? list.filter(isDone) : list.filter((t) => !isDone(t)); return l.length ? `<a href="#" data-pk="${put(l)}" style="font-weight:700">${l.length}</a>` : '<span class="mut">0</span>'; };
+    let sl = 0, rows = ""; const grand = [];
+    const people = Object.values(P).sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    people.forEach((p) => {
+      const ms = Object.keys(p.m).sort(), tot = [].concat(...ms.map((m) => p.m[m])); grand.push(...tot);
+      rows += `<tr style="background:#eef2ff"><td style="text-align:center">${++sl}</td><td><b>${esc(p.name)}</b></td><td><b>All months</b></td><td style="text-align:center">${cell(tot, "a")}</td><td style="text-align:center">${cell(tot, "c")}</td><td style="text-align:center">${cell(tot, "p")}</td></tr>`;
+      ms.forEach((m) => { const l = p.m[m]; rows += `<tr><td style="text-align:center">${++sl}</td><td></td><td>${esc(ml(m))}</td><td style="text-align:center">${cell(l, "a")}</td><td style="text-align:center">${cell(l, "c")}</td><td style="text-align:center">${cell(l, "p")}</td></tr>`; });
+    });
+    box.innerHTML = `<h3>Person and month — assigned, completed, pending</h3><div class="mut" style="margin-bottom:6px">Month = the task's due date. Tap a number to see those tasks.</div>
+      ${people.length ? `<div style="overflow:auto;max-height:520px"><table style="width:100%;border-collapse:collapse"><thead style="position:sticky;top:0;background:#fff;z-index:1"><tr><th>Sl no</th><th style="text-align:left">Person</th><th style="text-align:left">Month</th><th>Assigned</th><th>Completed</th><th>Pending</th></tr></thead>
+      <tbody>${rows}</tbody><tfoot><tr style="background:#f1f5f9"><td></td><td colspan="2"><b>Grand total</b></td><td style="text-align:center">${cell(grand, "a")}</td><td style="text-align:center">${cell(grand, "c")}</td><td style="text-align:center">${cell(grand, "p")}</td></tr></tfoot></table></div>` : '<div class="mut">No tasks yet.</div>'}`;
+    box.onclick = (e) => {
+      const a = e.target.closest("[data-pk]"); if (!a) return; e.preventDefault(); e.stopPropagation();
+      const list = (keyOf[a.dataset.pk] || []).slice().sort((x, y) => String(x.due || "9999").localeCompare(String(y.due || "9999")));
+      S.tasks = list;
+      open(`<div class="row"><b style="font-size:17px;flex:1">${list.length} task${list.length === 1 ? "" : "s"}</b><button class="btn o s" id="px">Close</button></div><div id="pl">${list.map((t) => card(t, team ? "all" : "mine")).join("")}</div>`);
+      $("#px").onclick = closeM;
+      $("#pl").onclick = (ev) => { const r = ev.target.closest("[data-id]"); if (r && !ev.target.closest("[data-ck]")) openTask(r.dataset.id); };
     };
   }
 
