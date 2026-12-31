@@ -22,30 +22,74 @@
   const info = (txt) => [txt, "in"];
   const P = (text, target, live, app, hash) => ({ text, target, live, app, hash });   // live = (D) => [text, state] or null (checked by hand)
 
+  /* ---------- company goals and the department drivers that make them (policy deployment) ----------
+     Every driver has a live value, a target (editable on the Targets & links tab) and the review where it is checked.
+     Review points that use a driver show the same figure and the same target, so correcting a department point moves its goal. */
+  const pctOf = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+  const GOALS = [
+    { g: "sales", name: "Sales", icon: "₹", unit: "Sales this month vs target" },
+    { g: "quality", name: "Quality", icon: "✔", unit: "Customer complaints, rejection cost, audits" },
+    { g: "newbiz", name: "New business", icon: "★", unit: "Enquiries, quotations, new parts" }];
+  const DRV = [
+    // sales
+    { k: "sales_mtd", g: "sales", top: 1, dept: "Sales", name: "Sales this month (ERP net sales)", val: (D) => D.sales_mtd, fmt: inr, dir: "hi", def: 30000000, tfmt: inr, app: "inv", rv: "m-sales" },
+    { k: "desp_pct", g: "sales", dept: "Sales & despatch", name: "Despatch vs sales plan (month to date)", val: (D) => pctOf(D.desp_mtd, D.plan_mtd), fmt: (v) => (v == null ? "–" : v + " %"), dir: "hi", def: 100, tfmt: (v) => v + " %", app: "sales", hash: "go=dash", rv: "d-sales" },
+    { k: "sales_yday", g: "sales", dept: "Sales & despatch", name: "Sales of the last working day", val: (D) => D.sales_yday, fmt: inr, dir: "hi", def: 1000000, tfmt: inr, app: "inv", rv: "d-sales" },
+    { k: "prod_idle_h", g: "sales", dept: "Production", name: "Idle hours (last entered day)", val: (D) => D.prod_idle_h, fmt: (v) => n(v) + " h", dir: "lo", def: 20, tfmt: (v) => v + " h", app: "mmd", hash: "go=dash", rv: "d-prod" },
+    { k: "idle_now", g: "sales", dept: "Production", name: "Machines idle right now", val: (D) => D.idle_now, fmt: n, dir: "lo", def: 0, tfmt: n, app: "idl", rv: "d-prod" },
+    { k: "present_pct", g: "sales", dept: "HR (Human Resources)", name: "Manpower present today", val: (D) => pctOf(D.punched_today, D.staff_active), fmt: (v) => (v == null ? "–" : v + " %"), dir: "hi", def: 95, tfmt: (v) => v + " %", app: "hrms", hash: "go=dash", rv: "d-prod" },
+    { k: "bd_open", g: "sales", dept: "Maintenance", name: "Machines under breakdown", val: (D) => D.bd_open, fmt: n, dir: "lo", def: 0, tfmt: n, app: "mnt", rv: "d-bd" },
+    { k: "pm_overdue", g: "sales", dept: "Maintenance", name: "Preventive maintenance overdue", val: (D) => D.pm_overdue, fmt: n, dir: "lo", def: 0, tfmt: n, app: "mnt", rv: "m-mnt" },
+    { k: "po_open", g: "sales", dept: "Purchase", name: "Purchase orders open (last 90 days)", val: (D) => D.po_open, fmt: n, dir: "lo", def: 500, tfmt: n, app: "dcg", rv: "m-pur" },
+    { k: "dc_overdue", g: "sales", dept: "Purchase", name: "Delivery challans past return date", val: (D) => D.dc_overdue, fmt: n, dir: "lo", def: 0, tfmt: n, app: "dcg", rv: "m-pur" },
+    { k: "tsk_overdue", g: "sales", dept: "All departments", name: "Overdue actions in ActionTrack", val: (D) => D.tsk_overdue, fmt: n, dir: "lo", def: 0, tfmt: n, app: "tsk", hash: "go=dash", rv: "w-ops" },
+    // quality
+    { k: "cmp_open", g: "quality", top: 1, dept: "Quality — customer", name: "Customer complaints open", val: (D) => D.cmp_open, fmt: n, dir: "lo", def: 0, tfmt: n, app: "d8", rv: "w-qcu" },
+    { k: "cmp_late", g: "quality", dept: "Quality — customer", name: "Customer complaints past due date", val: (D) => D.cmp_late, fmt: n, dir: "lo", def: 0, tfmt: n, app: "d8", rv: "w-qcu" },
+    { k: "rej_mtd_cost", g: "quality", dept: "Quality — cost", name: "Rejection and rework cost this month", val: (D) => D.rej_mtd_cost, fmt: inr, dir: "lo", def: 200000, tfmt: inr, app: "rej", rv: "m-copq" },
+    { k: "rej_qty", g: "quality", dept: "Quality — in-process", name: "Rejection quantity (last entered day)", val: (D) => D.rej_qty, fmt: (v) => n(v) + " pcs", dir: "lo", def: 100, tfmt: (v) => v + " pcs", app: "rej", rv: "d-qip" },
+    { k: "cal_overdue", g: "quality", dept: "Quality — calibration", name: "Gauges in use overdue for calibration", val: (D) => D.cal_overdue, fmt: n, dir: "lo", def: 0, tfmt: n, app: "calib", rv: "m-cal" },
+    { k: "sup_cmp_open", g: "quality", dept: "Quality — supplier", name: "Supplier complaints open", val: (D) => D.sup_cmp_open, fmt: n, dir: "lo", def: 0, tfmt: n, app: "d8", rv: "m-qsup" },
+    { k: "nc_late", g: "quality", dept: "QMS (Quality Management System)", name: "Audit findings past due date", val: (D) => D.nc_late, fmt: n, dir: "lo", def: 0, tfmt: n, app: "aud", rv: "m-qms" },
+    // new business
+    { k: "quotes_won", g: "newbiz", top: 1, dept: "Marketing", name: "Quotations won (last 3 months)", val: (D) => D.quotes_won, fmt: n, dir: "hi", def: 3, tfmt: n, app: "crm", rv: "m-mkt" },
+    { k: "rfq_mtd", g: "newbiz", dept: "Marketing", name: "RFQs (Requests for Quotation) received this month", val: (D) => D.rfq_mtd, fmt: n, dir: "hi", def: 5, tfmt: n, app: "crm", rv: "m-mkt" },
+    { k: "quotes_mtd", g: "newbiz", dept: "Marketing", name: "Quotations sent this month", val: (D) => D.quotes_mtd, fmt: n, dir: "hi", def: 5, tfmt: n, app: "crm", rv: "m-mkt" },
+    { k: "leads_open", g: "newbiz", dept: "Marketing", name: "Enquiries being followed up", val: (D) => D.leads_open, fmt: n, dir: "hi", def: 10, tfmt: n, app: "crm", rv: "m-mkt" },
+    { k: "apqp_open", g: "newbiz", dept: "NPD (New Product Development)", name: "New part projects running (APQP)", val: (D) => D.apqp_open, fmt: n, dir: "hi", def: 2, tfmt: n, app: "apqp", rv: "w-npd" }];
+  const TG = {};   // targets typed by the company (Targets & links tab); falls back to the default
+  const tgt = (d) => (TG[d.k] != null && TG[d.k] !== "" ? +TG[d.k] : d.def);
+  function dv(k) { const d = DRV.find((x) => x.k === k); if (!d) return null; let v = null; try { v = d.val(S.D); } catch (e) { v = null; } const t = tgt(d);
+    const ok = v == null ? null : d.dir === "lo" ? v <= t : v >= t; return { d, v, t, ok, txt: d.fmt(v), ttxt: (d.dir === "lo" ? "≤ " : "≥ ") + d.tfmt(t) }; }
+  // a review point driven by a company goal driver: same live figure and same target everywhere
+  const DP = (k, text, app, hash) => { const d = DRV.find((x) => x.k === k);
+    return { k, text: text || d.name, get target() { const r = dv(k); return r ? r.ttxt : ""; }, live: () => { const r = dv(k); return r ? [r.txt, r.ok == null ? "in" : r.ok ? "ok" : "bad"] : null; }, app: app || d.app, hash: hash != null ? hash : d.hash || "" }; };
+  const goalOfK = (k) => { const d = DRV.find((x) => x.k === k); return d ? d.g : null; };
+
   /* ---------- the reviews: frequency, department, check points mapped to live data ---------- */
   const R = [
     // ----- daily -----
     { id: "d-prod", f: "D", dept: "Production", name: "Daily production review", when: "Mon–Sat, 9:30 AM", chair: "Unit in-charge", pts: [
       P("Production quantity of the last entered day", "As per plan", (D) => info(n(D.prod_qty) + " pcs · " + dmy(D.prod_day)), "mmd", "go=dash"),
-      P("Idle hours of the last entered day", "≤ 20 h", (D) => lo(D.prod_idle_h, 20, n(D.prod_idle_h) + " h"), "mmd", "go=dash"),
-      P("Machines idle right now", "0", (D) => lo(D.idle_now, 0), "idl", ""),
-      P("Manpower present today", "≥ 95 % of active", (D) => hi(pct(D.punched_today, D.staff_active), 95, n(D.punched_today) + " of " + n(D.staff_active) + " (" + (pct(D.punched_today, D.staff_active) ?? "–") + " %)"), "hrms", "go=dash"),
+      DP("prod_idle_h"),
+      DP("idle_now"),
+      DP("present_pct", "Manpower present today (% of active)"),
       P("Material or tool shortage for today", "No line stopped", null, "rmp", ""),
       P("Safety incidents / near misses yesterday", "0", null, "", "")] },
     { id: "d-sales", f: "D", dept: "Sales & despatch", name: "Daily sales & despatch review", when: "Mon–Sat, 11:00 AM", chair: "Sales in-charge", pts: [
       P("Invoices made on the last working day", "As per schedule", (D) => info(n(D.inv_yday) + " invoices · " + dmy(D.yday)), "inv", ""),
-      P("Sales value of the last working day", "≥ ₹10 lakh / day", (D) => hi(D.sales_yday, 1000000, inr(D.sales_yday)), "inv", ""),
-      P("Month to date: despatch vs plan", "≥ 100 % by month end", (D) => hi(pct(D.desp_mtd, D.plan_mtd), 100, inr(D.desp_mtd) + " of " + inr(D.plan_mtd) + " (" + (pct(D.desp_mtd, D.plan_mtd) ?? "–") + " %)"), "sales", "go=dash"),
+      DP("sales_yday"),
+      DP("desp_pct"),
       P("Today's customer schedule vs stock ready", "100 % covered", null, "sales", "go=daily"),
       P("ASN (Advance Shipping Notice), e-invoice and e-way bill done", "100 %", null, "inv", "")] },
     { id: "d-bd", f: "D", dept: "Maintenance & breakdowns", name: "Daily breakdown review", when: "Mon–Sat, 9:45 AM", chair: "Maintenance head", pts: [
       P("Breakdowns in the last 24 hours", "0", (D) => lo(D.bd_24h, 0), "mnt", ""),
-      P("Machines still under breakdown", "0", (D) => lo(D.bd_open, 0), "mnt", ""),
+      DP("bd_open"),
       P("Spares needed for open breakdowns", "Ordered", null, "mnt", "")] },
     { id: "d-qip", f: "D", dept: "Quality — in-process", name: "Daily in-process quality review", when: "Mon–Sat, 10:00 AM", chair: "QA (Quality Assurance) head", pts: [
-      P("Rejection quantity of the last entered day", "Below part target", (D) => info(n(D.rej_qty) + " pcs · " + dmy(D.rej_day)), "rej", ""),
+      DP("rej_qty"),
       P("Top defects this month (Pareto)", "Action on each", (D) => info((D.rej_top || []).map((x) => x.d + " " + n(x.q)).join(" · ") || "None"), "rej", ""),
-      P("Gauges in use overdue for calibration", "0", (D) => lo(D.cal_overdue, 0), "calib", ""),
+      DP("cal_overdue"),
       P("First-piece approvals and SPC (Statistical Process Control) charts", "All OK", null, "spc", "")] },
     { id: "d-qfi", f: "D", dept: "Quality — final", name: "Final inspection review", when: "Mon–Sat, 10:15 AM", chair: "QA head", pts: [
       P("Lots inspected and passed yesterday", "100 % of despatch lots", null, "", ""),
@@ -53,12 +97,12 @@
       P("Packing and labelling checks", "All OK", null, "", "")] },
     // ----- weekly -----
     { id: "w-ops", f: "W", dept: "All departments", name: "Weekly operations review", when: "Monday, 3:00 PM", chair: "CEO / GM", pts: [
-      P("Month to date sales vs plan", "On track", (D) => hi(pct(D.desp_mtd, D.plan_mtd), 100, inr(D.desp_mtd) + " (" + (pct(D.desp_mtd, D.plan_mtd) ?? "–") + " % of plan)"), "sales", "go=dash"),
-      P("Overdue tasks in ActionTrack", "0", (D) => lo(D.tsk_overdue, 0, n(D.tsk_overdue) + " of " + n(D.tsk_open) + " open"), "tsk", "go=dash"),
-      P("Customer complaints open", "0", (D) => lo(D.cmp_open, 0), "d8", ""),
+      DP("sales_mtd"), DP("desp_pct"),
+      DP("tsk_overdue"),
+      DP("cmp_open"),
       P("Top 3 problems and actions", "Owner and date", null, "tsk", "go=all")] },
     { id: "w-npd", f: "W", dept: "NPD (New Product Development)", name: "NPD / APQP review", when: "Thursday, 3:00 PM", chair: "NPD head", pts: [
-      P("New part projects open (APQP – Advanced Product Quality Planning)", "As per plan", (D) => info(n(D.apqp_open) + " projects"), "apqp", ""),
+      DP("apqp_open"),
       P("Samples and PPAP (Production Part Approval Process) due", "On time", null, "ppap", ""),
       P("Tooling and fixtures for new parts", "Ready on time", null, "tlp", "")] },
     { id: "w-ppc", f: "W", dept: "PPC (Production Planning & Control)", name: "Weekly production plan review", when: "Saturday, 11:00 AM", chair: "PPC head", pts: [
@@ -68,11 +112,11 @@
       P("Raw material available for the plan", "No shortage", null, "rmp", "")] },
     { id: "w-qin", f: "W", dept: "Quality — incoming", name: "Incoming inspection review", when: "Monday, 11:00 AM", chair: "QA head", pts: [
       P("Goods received (GRN – Goods Receipt Note) this month", "All inspected", (D) => info(n(D.grn_mtd) + " GRNs"), "dcg", ""),
-      P("Supplier complaints open", "0", (D) => lo(D.sup_cmp_open, 0), "d8", ""),
+      DP("sup_cmp_open"),
       P("Material on hold at incoming", "Decision in 48 h", null, "", "")] },
     { id: "w-qcu", f: "W", dept: "Quality — customer", name: "Customer quality review", when: "Monday, 4:00 PM", chair: "QA head", pts: [
-      P("Customer complaints open", "0", (D) => lo(D.cmp_open, 0), "d8", ""),
-      P("Customer complaints past due date", "0", (D) => lo(D.cmp_late, 0), "d8", ""),
+      DP("cmp_open"),
+      DP("cmp_late"),
       P("All 8D (8 Disciplines) reports open", "Closed on time", (D) => info(n(D.d8_open)), "d8", ""),
       P("Customer PPM (parts per million) vs target", "Below target", null, "kpi", "")] },
     { id: "w-hr", f: "W", dept: "HR (Human Resources)", name: "Weekly HR review", when: "Wednesday, 3:00 PM", chair: "HR head", pts: [
@@ -86,18 +130,18 @@
       P("Fire, first aid and PPE (Personal Protective Equipment) checks", "All OK", null, "", "")] },
     // ----- monthly -----
     { id: "m-mkt", f: "M", dept: "Marketing", name: "Marketing & new business review", when: "1st Saturday", chair: "Managing Director", pts: [
-      P("Enquiries open (CRM – Customer Relationship Management)", "Followed up", (D) => info(n(D.leads_open)), "crm", ""),
-      P("RFQs (Requests for Quotation) received this month", "Growing", (D) => info(n(D.rfq_mtd)), "crm", ""),
-      P("Quotations sent this month / won in 3 months", "Hit rate ≥ 30 %", (D) => info(n(D.quotes_mtd) + " sent · " + n(D.quotes_won) + " won"), "crm", ""),
+      DP("leads_open", "Enquiries being followed up (CRM – Customer Relationship Management)"),
+      DP("rfq_mtd"),
+      DP("quotes_mtd"), DP("quotes_won"),
       P("Customer visits done", "As per plan", null, "", "")] },
     { id: "m-sales", f: "M", dept: "Sales", name: "Monthly sales review", when: "5th of the month", chair: "CEO / GM", pts: [
-      P("Sales this month (ERP net sales)", "≥ ₹3 Cr per month", (D) => hi(D.sales_mtd, 30000000, inr(D.sales_mtd)), "sales", "go=dash"),
-      P("Despatch vs plan value", "≥ 100 %", (D) => hi(pct(D.desp_mtd, D.plan_mtd), 100, (pct(D.desp_mtd, D.plan_mtd) ?? "–") + " %"), "sales", "go=dash"),
+      DP("sales_mtd"),
+      DP("desp_pct"),
       P("Invoices this month", "–", (D) => info(n(D.inv_mtd)), "inv", ""),
       P("Money to receive (overdue)", "Within credit days", null, "pnl", "")] },
     { id: "m-pur", f: "M", dept: "Purchase & suppliers", name: "Purchase & supplier review", when: "10th of the month", chair: "Purchase head", pts: [
-      P("Purchase orders open (last 90 days)", "Received on time", (D) => info(n(D.po_open)), "dcg", ""),
-      P("Delivery challans past their return date", "0", (D) => lo(D.dc_overdue, 0), "dcg", ""),
+      DP("po_open"),
+      DP("dc_overdue"),
       P("Rate contracts expiring in 30 days", "Renewed in time", (D) => lo(D.rc_expiring, 0), "ops", "ops"),
       P("Supplier on-time delivery", "≥ 95 %", null, "dcg", "")] },
     { id: "m-store", f: "M", dept: "Stores & inventory", name: "Stores & inventory review", when: "3rd of the month", chair: "Stores in-charge", pts: [
@@ -111,7 +155,7 @@
       P("Productivity and overtime hours", "Improving", null, "hrms", "")] },
     { id: "m-mnt", f: "M", dept: "Maintenance & breakdowns", name: "Monthly maintenance review", when: "6th of the month", chair: "Maintenance head", pts: [
       P("Breakdowns this month", "≤ 5", (D) => lo(D.bd_mtd, 5), "mnt", ""),
-      P("Preventive maintenance overdue", "0", (D) => lo(D.pm_overdue, 0), "mnt", ""),
+      DP("pm_overdue"),
       P("MTTR (Mean Time To Repair) / MTBF (Mean Time Between Failures)", "MTTR ≤ 3 h", null, "kpi", ""),
       P("Repeat breakdowns", "Root cause found", null, "mnt", "")] },
     { id: "m-tool", f: "M", dept: "Tool room & tooling", name: "Tooling review", when: "6th of the month", chair: "Tool room in-charge", pts: [
@@ -119,22 +163,22 @@
       P("Consumables plan vs actual", "Within ± 5 %", null, "csp", ""),
       P("Fixtures and tools due for repair", "Done in time", null, "tlp", "")] },
     { id: "m-qsup", f: "M", dept: "Quality — supplier", name: "Supplier quality review", when: "10th of the month", chair: "QA head", pts: [
-      P("Supplier complaints open", "0", (D) => lo(D.sup_cmp_open, 0), "d8", ""),
+      DP("sup_cmp_open"),
       P("Supplier PPM and audits plan vs done", "Below target / 100 %", null, "aud", "")] },
     { id: "m-cal", f: "M", dept: "Quality — calibration", name: "Calibration & MSA review", when: "15th of the month", chair: "QA head", pts: [
-      P("Gauges in use overdue", "0", (D) => lo(D.cal_overdue, 0), "calib", ""),
+      DP("cal_overdue"),
       P("Gauges due in the next 30 days", "Planned", (D) => info(n(D.cal_due30)), "calib", ""),
       P("MSA (Measurement System Analysis) studies due", "Done on time", null, "msa", "")] },
     { id: "m-copq", f: "M", dept: "Quality — cost", name: "Cost of poor quality review", when: "5th of the month", chair: "CEO / GM", pts: [
-      P("Rejection and rework cost this month", "≤ ₹2 lakh", (D) => lo(D.rej_mtd_cost, 200000, inr(D.rej_mtd_cost)), "rej", ""),
+      DP("rej_mtd_cost"),
       P("Top defects (Pareto)", "Action on each", (D) => info((D.rej_top || []).map((x) => x.d + " " + n(x.q)).join(" · ") || "None"), "rej", "")] },
     { id: "m-qms", f: "M", dept: "QMS (Quality Management System)", name: "QMS & audit review", when: "20th of the month", chair: "Management representative", pts: [
       P("Audit findings open", "Closed on time", (D) => info(n(D.nc_open)), "aud", ""),
-      P("Audit findings past due", "0", (D) => lo(D.nc_late, 0), "aud", ""),
+      DP("nc_late"),
       P("4M (Man, Machine, Material, Method) changes approved", "All before use", null, "qms", ""),
       P("Control plans / PFMEA updated after changes", "Updated", null, "pd", "")] },
     { id: "m-fin", f: "M", dept: "Finance & budget", name: "Monthly budget & finance review", when: "7th of the month", chair: "Managing Director", pts: [
-      P("Sales this month", "≥ ₹3 Cr", (D) => hi(D.sales_mtd, 30000000, inr(D.sales_mtd)), "inv", ""),
+      DP("sales_mtd"),
       P("Expense budget vs actual", "Actual ≤ budget (−2 %)", null, "bud", ""),
       P("Profit and loss", "Improving", null, "pnl", "")] },
     { id: "m-it", f: "M", dept: "IT & digital", name: "Digital systems review", when: "25th of the month", chair: "Rajavelu R", pts: [
@@ -143,11 +187,11 @@
       P("Data entered on time in every app", "Daily", null, "", "")] },
     { id: "m-tgt", f: "M", dept: "All departments", name: "Monthly targets review", when: "Last Saturday", chair: "CEO / GM", pts: [
       P("Targets due this month: assigned / completed / pending", "Pending 0 by month end", (D) => { const t = D.tgt_month || {}; return [n(t.a) + " / " + n(t.c) + " / " + n(t.p), t.p ? "bad" : "ok"]; }, "tsk", "go=dash"),
-      P("Overdue tasks", "0", (D) => lo(D.tsk_overdue, 0), "tsk", "go=dash")] },
+      DP("tsk_overdue")] },
     // ----- quarterly -----
     { id: "q-mr", f: "Q", dept: "Top management", name: "Management review", when: "First week of Jan, Apr, Jul, Oct", chair: "Managing Director", pts: [
-      P("Sales vs target", "≥ 100 %", (D) => hi(pct(D.desp_mtd, D.plan_mtd), 100, inr(D.sales_mtd) + " this month"), "mrv", ""),
-      P("Customer complaints open", "0", (D) => lo(D.cmp_open, 0), "d8", ""),
+      DP("sales_mtd"),
+      DP("cmp_open"), DP("rej_mtd_cost"), DP("quotes_won"),
       P("Audit findings open", "0", (D) => lo(D.nc_open, 0), "aud", ""),
       P("Quality objectives and KPIs met", "All", null, "kpi", ""),
       P("Risks, resources and decisions (IATF 16949 clause 9.3)", "Recorded", null, "cpl", "")] },
@@ -181,8 +225,42 @@
   async function loadAll() {
     S.D = QP.DEMO ? demo() : (await call("kmr_rvc_data")) || {};
     if (!QP.DEMO) { S.held = (await call("kmr_qms_list", { p_app: "rvc", p_kind: "held" })) || []; S.points = ((await call("kmr_qms_list", { p_app: "rvc", p_kind: "point" })) || []).filter((x) => !x.data.removed); }
+    if (!QP.DEMO) { const t = ((await call("kmr_qms_list", { p_app: "rvc", p_kind: "target" })) || []).pop(); S.tgRec = t || null; Object.keys(TG).forEach((k) => delete TG[k]); if (t) Object.assign(TG, t.data.t || {}); }
   }
   function demo() { return { today: new Date().toISOString().slice(0, 10), yday: "", prod_qty: 31447, prod_idle_h: 27.9, idle_now: 3, staff_active: 147, punched_today: 113, inv_yday: 11, sales_yday: 657904, desp_mtd: 27066088, plan_mtd: 32681857, sales_mtd: 27066088, bd_24h: 1, bd_open: 1, rej_qty: 79, rej_top: [{ d: "Plating problem", q: 2204 }], cal_overdue: 4, tsk_overdue: 4, tsk_open: 59, cmp_open: 9, cmp_late: 6, d8_open: 9 }; }
+
+  /* ---------- goal strip (top of every tab) and the Targets & links tab ---------- */
+  function goalState(g) { const ds = DRV.filter((d) => d.g === g).map((d) => dv(d.k)); const top = ds.find((x) => x.d.top); return { top, ds, off: ds.filter((x) => x.ok === false) }; }
+  function goalStrip() {
+    return `<div class="goals">${GOALS.map((G) => { const st = goalState(G.g), t = st.top;
+      return `<a href="#" class="goal ${t && t.ok === false ? "bad" : "ok"}" data-go="tree"><span class="gi">${G.icon}</span><span><b>${G.name}</b><br><span class="big">${t ? esc(t.txt) : "–"}</span> <span class="mut">target ${t ? esc(t.ttxt) : ""}</span><br>
+        <span class="${st.off.length ? "lv-bad" : "lv-ok"}">${st.off.length ? st.off.length + " department point" + (st.off.length > 1 ? "s" : "") + " pulling it down" : "All department points on target"}</span></span></a>`; }).join("")}</div>`;
+  }
+  const goalsOfReview = (r) => [...new Set(r.pts.map((p) => p.k && goalOfK(p.k)).filter(Boolean))];
+  const GN = { sales: "Sales", quality: "Quality", newbiz: "New business" };
+  function drawTree() {
+    const td = today(), dleft = (() => { const d = new Date(td + "T00:00:00Z"), e = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)); let c = 0; for (let x = new Date(d); x <= e; x.setUTCDate(x.getUTCDate() + 1)) if (x.getUTCDay() !== 0) c++; return c; })();
+    const sm = dv("sales_mtd"), need = sm ? Math.max(sm.t - (sm.v || 0), 0) : 0;
+    $("#view").innerHTML = goalStrip() + `<div class="warn">How it links: the company goals (<b>Sales</b>, <b>Quality</b>, <b>New business</b>) are stepped down to department points. Each point below is checked in the review shown against it. When a department corrects its point in the review, its figure turns green here and the goal above moves with it.${QP.canEdit ? " Change a target in the yellow box and press <b>Save targets</b> — the same target is used in every review." : ""}</div>
+      ${GOALS.map((G) => { const st = goalState(G.g);
+        return `<div class="card"><h2>${G.icon} ${G.name} <span class="mut" style="font-size:13px;font-weight:400">· ${esc(G.unit)}</span></h2>
+        ${G.g === "sales" && sm ? `<p class="note">Sales gap this month: <b class="${need ? "lv-bad" : "lv-ok"}">${inr(need)}</b>${need ? " · needed per remaining working day (" + dleft + " days): <b>" + inr(need / Math.max(dleft, 1)) + "</b>" : " · target reached"} · Yearly target ₹42 Cr.</p>` : ""}
+        <div class="sc"><table><thead><tr><th>Sl no</th><th>Department</th><th>Department point (driver)</th><th>Live figure (tap to open)</th><th>Target</th><th>Status</th><th>Checked in review</th></tr></thead><tbody>
+        ${st.ds.map((x, i) => { const r = R.find((y) => y.id === x.d.rv), url = href(x.d.app, x.d.hash);
+          return `<tr class="${x.ok === false ? "bad" : ""}"><td>${i + 1}</td><td>${esc(x.d.dept)}</td><td><b>${esc(x.d.name)}</b>${x.d.top ? ' <span class="tag">goal</span>' : ""}</td>
+          <td class="live"><a href="${esc(url)}" class="lv-${x.ok == null ? "in" : x.ok ? "ok" : "bad"}">${esc(x.txt)} ↗</a></td>
+          <td>${QP.canEdit ? `${x.d.dir === "lo" ? "≤" : "≥"} <input class="tgin" data-tg="${x.d.k}" value="${esc(String(x.t))}" inputmode="decimal">` : esc(x.ttxt)}</td>
+          <td>${x.ok == null ? '<span class="st ns">No data</span>' : x.ok ? '<span class="st ok">On target</span>' : '<span class="st od">Off target</span>'}</td>
+          <td>${r ? `<a href="#" data-open="${r.id}"><span class="fq ${r.f}">${FQ[r.f]}</span> ${esc(r.name)}</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>`; }).join("")}
+      ${QP.canEdit ? '<p><button class="btn" id="savetg">Save targets</button> <span class="mut">Money in rupees (for example 30000000 = ₹3 Cr); percentages as numbers.</span></p>' : ""}`;
+    const b = $("#savetg"); if (b) b.onclick = saveTargets;
+  }
+  async function saveTargets() {
+    const t = {}; document.querySelectorAll("[data-tg]").forEach((i) => { const v = i.value.trim().replace(/,/g, ""); if (v !== "" && !isNaN(+v)) t[i.dataset.tg] = +v; });
+    if (QP.DEMO) { Object.assign(TG, t); drawTree(); return say("Targets changed for this sample view only.", true); }
+    try { await call("kmr_qms_save", { p_app: "rvc", p_kind: "target", p: S.tgRec ? { id: S.tgRec.id, why: "Targets updated", ref: "RVC-TARGETS", data: { t } } : { ref: "RVC-TARGETS", data: { t } } });
+      await loadAll(); drawTree(); say("Targets saved. Every review now uses these targets.", true); } catch (e) { say(e.message); }
+  }
 
   /* ---------- one simple table per tab, one row per review (like the Excel) ---------- */
   const extra = (id) => S.points.filter((x) => x.data.rid === id);
@@ -191,7 +269,7 @@
       const lv = liveOf(p), url = href(p.app, p.hash), cls = lv ? "lv-" + lv[1] : "";
       const fig = lv ? (url ? `<a href="${esc(url)}" class="${cls}" title="Open the screen behind this figure">${esc(lv[0])} ↗</a>` : `<b class="${cls}">${esc(lv[0])}</b>`)
                      : (url ? `<a href="${esc(url)}" title="Open the app to check">open ↗</a>` : "");
-      return `<li class="${lv && lv[1] === "bad" ? "bad" : ""}">${esc(p.text)}${fig ? " — " + fig : ""} <span class="mut">(target: ${esc(p.target)})</span></li>`;
+      return `<li class="${lv && lv[1] === "bad" ? "bad" : ""}">${esc(p.text)}${fig ? " — " + fig : ""} <span class="mut">(target: ${esc(p.target)})</span>${p.k ? ` <span class="gchip ${goalOfK(p.k)}">${GN[goalOfK(p.k)]}</span>` : ""}</li>`;
     });
     const own = extra(r.id).map((x) => `<li>${esc(x.data.text)}${x.data.target ? ` <span class="mut">(target: ${esc(x.data.target)})</span>` : ""}${QP.canEdit ? ` <a href="#" data-delpt="${x.id}" title="Remove this point" style="color:#b91c1c;text-decoration:none">✕</a>` : ""}</li>`);
     return `<ol class="pts">${base.concat(own).join("")}</ol>` + (QP.canEdit ? `<div class="addpt"><input data-npt="${r.id}" placeholder="Add a check point…"><input data-ntg="${r.id}" placeholder="Target" style="width:90px"><button class="btn o s" data-addpt="${r.id}">+ Add</button></div>` : "");
@@ -199,11 +277,11 @@
   function drawFreq(fs) {
     const list = R.filter((r) => fs.includes(r.f));
     const od = list.filter((r) => ["od", "ns"].includes(status(r).k)).length;
-    $("#view").innerHTML = `<div class="kpis"><div class="kpi" style="--c:var(--b2)"><span>Reviews</span><b>${list.length}</b></div><div class="kpi" style="--c:var(--r)"><span>Overdue / not held</span><b>${od}</b></div><div class="kpi" style="--c:var(--g)"><span>Done</span><b>${list.filter((r) => status(r).k === "ok").length}</b></div></div>
+    $("#view").innerHTML = goalStrip() + `<div class="kpis"><div class="kpi" style="--c:var(--b2)"><span>Reviews</span><b>${list.length}</b></div><div class="kpi" style="--c:var(--r)"><span>Overdue / not held</span><b>${od}</b></div><div class="kpi" style="--c:var(--g)"><span>Done</span><b>${list.filter((r) => status(r).k === "ok").length}</b></div></div>
       <p class="note">After the review, write <b>what was reviewed</b> and any <b>action</b>, check the date, and press <b>Save</b>. Tap a figure to open the screen behind it. Red = off target.</p>
       <div class="sc rvt" style="max-height:none"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:44px"><col style="width:13%"><col style="width:16%"><col><col style="width:12%">${QP.canEdit ? '<col style="width:24%">' : '<col style="width:20%">'}</colgroup><thead><tr><th>Sl no</th><th>Department</th><th>Review</th><th>What to check (live figures)</th><th>Status</th><th>${QP.canEdit ? "Write what we reviewed" : "Last notes"}</th></tr></thead><tbody>
       ${list.map((r, i) => { const s = status(r), h = lastOf(r.id);
-        return `<tr id="rv-${r.id}"><td>${i + 1}</td><td>${esc(r.dept)}</td><td><b>${esc(r.name)}</b><div class="mut" style="font-size:12px">🕘 ${esc(r.when)}<br>👤 ${esc(r.chair)}</div></td><td>${pointsCell(r)}</td>
+        return `<tr id="rv-${r.id}"><td>${i + 1}</td><td>${esc(r.dept)}</td><td><b>${esc(r.name)}</b><div class="mut" style="font-size:12px">🕘 ${esc(r.when)}<br>👤 ${esc(r.chair)}</div>${goalsOfReview(r).map((g) => `<span class="gchip ${g}">→ ${GN[g]}</span>`).join(" ")}</td><td>${pointsCell(r)}</td>
           <td><span class="st ${s.k}">${s.t}</span><div style="font-size:12px;margin-top:4px">Last: <b>${s.last ? dmy(s.last) : "–"}</b><br>Next: <b>${dmy(s.due)}</b></div></td>
           ${QP.canEdit ? `<td><textarea data-nt="${r.id}" rows="3" placeholder="What was reviewed, gaps found, decisions…"></textarea>
             <input data-ac="${r.id}" placeholder="Action (optional) → goes to ActionTrack" style="margin-top:4px">
@@ -252,7 +330,7 @@
     const reds = []; R.forEach((r) => r.pts.forEach((p) => { const l = liveOf(p); if (l && l[1] === "bad") reds.push([r, p, l]); }));
     const late = R.filter((r) => ["od", "ns", "dt"].includes(status(r).k));
     const m0 = today().slice(0, 7), heldM = S.held.filter((h) => String(h.data.date).slice(0, 7) === m0).length;
-    $("#view").innerHTML = `<div class="kpis"><div class="kpi" style="--c:var(--b2)"><span>Reviews in the calendar</span><b>${R.length}</b></div><div class="kpi" style="--c:var(--r)"><span>Overdue / not held</span><b>${R.filter((r) => ["od", "ns"].includes(status(r).k)).length}</b></div>
+    $("#view").innerHTML = goalStrip() + `<div class="kpis"><div class="kpi" style="--c:var(--b2)"><span>Reviews in the calendar</span><b>${R.length}</b></div><div class="kpi" style="--c:var(--r)"><span>Overdue / not held</span><b>${R.filter((r) => ["od", "ns"].includes(status(r).k)).length}</b></div>
       <div class="kpi" style="--c:var(--a)"><span>Due today</span><b>${R.filter((r) => status(r).k === "dt").length}</b></div><div class="kpi" style="--c:var(--g)"><span>Reviews held this month</span><b>${heldM}</b></div><div class="kpi" style="--c:var(--r)"><span>Live check points off target</span><b>${reds.length}</b></div></div>
       <div class="grid"><div class="card"><h2>By frequency</h2><p class="note">Tap a row to open those reviews.</p><table><thead><tr><th>Sl no</th><th>Frequency</th><th class="n">Reviews</th><th class="n">Done</th><th class="n">Due today</th><th class="n">Overdue / not held</th></tr></thead><tbody>
         ${by.map((x, i) => `<tr style="cursor:pointer" data-go="${x.f === "H" ? "Y" : x.f}"><td>${i + 1}</td><td><span class="fq ${x.f}">${FQ[x.f]}</span></td><td class="n">${x.n}</td><td class="n">${x.ok}</td><td class="n">${x.dt}</td><td class="n" style="color:${x.od ? "#b91c1c" : "inherit"};font-weight:800">${x.od}</td></tr>`).join("")}</tbody></table></div>
@@ -280,6 +358,9 @@
     sl.push(`<section class="slide card"><h2>Review calendar summary · ${esc(QP.ctx && QP.ctx.company || "")}</h2><div class="std">Standards: IATF 16949 9.1.3, 9.3.1.1, 9.3.2.1 · ISO 9001 9.1.3, 9.3</div>
       <div class="kpis" style="margin-top:12px">${Object.keys(FQ).map((f) => { const l = R.filter((r) => r.f === f); return l.length ? `<div class="kpi" style="--c:var(--b2)"><span>${FQ[f]} reviews</span><b>${l.length}</b><i>${l.filter((r) => ["od", "ns"].includes(status(r).k)).length} overdue / not held</i></div>` : ""; }).join("")}</div>
       <h3>Live check points off target — KPI gaps that need an action plan</h3><table><thead><tr><th>Sl no</th><th>Review</th><th>KPI gap (check point)</th><th>Live figure</th><th>Target</th></tr></thead><tbody>${reds.map(([r, p, l], i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(p.text)}</td><td class="lv-bad"><b>${esc(l[0])}</b></td><td>${esc(p.target)}</td></tr>`).join("") || '<tr><td colspan="5">All on target.</td></tr>'}</tbody></table></section>`);
+    GOALS.forEach((G) => { const st = goalState(G.g);
+      sl.push(`<section class="slide card"><h2>${G.icon} ${G.name} — goal and the department points behind it</h2><div class="std">Standards: IATF 16949 6.2.2 (quality objectives), 9.1.3, 9.3.2.1 · ISO 9001 6.2</div>
+        <table style="margin-top:10px"><thead><tr><th>Sl no</th><th>Department</th><th>Point (KPI)</th><th>Live</th><th>Target</th><th>Status</th><th>Action plan needed for KPI gap</th></tr></thead><tbody>${st.ds.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.d.dept)}</td><td>${esc(x.d.name)}</td><td class="lv-${x.ok == null ? "in" : x.ok ? "ok" : "bad"}"><b>${esc(x.txt)}</b></td><td>${esc(x.ttxt)}</td><td>${x.ok == null ? "No data" : x.ok ? "On target" : "Off target"}</td><td>${x.ok === false ? "Yes — gap on " + esc(x.d.name) : ""}</td></tr>`).join("")}</tbody></table></section>`); });
     Object.keys(FQ).forEach((f) => { const l = R.filter((r) => r.f === f); if (!l.length) return;
       sl.push(`<section class="slide card"><h2>${FQ[f]} reviews</h2><div class="std">Standards: ${STD[f]}</div><table style="margin-top:10px"><thead><tr><th>Sl no</th><th>Department</th><th>Review</th><th>Live figures</th><th>Last held</th><th>Status</th></tr></thead><tbody>
         ${l.map((r, i) => { const s = status(r); return `<tr><td>${i + 1}</td><td>${esc(r.dept)}</td><td><b>${esc(r.name)}</b></td><td style="font-size:12.5px">${r.pts.map((p) => { const lv = liveOf(p); return lv ? `<span class="lv-${lv[1]}">${esc(p.text)}: <b>${esc(lv[0])}</b></span>` : ""; }).filter(Boolean).join("<br>") || "Checked by hand"}</td><td>${s.last ? dmy(s.last) : "–"}</td><td><span class="st ${s.k}">${s.t}</span></td></tr>`; }).join("")}</tbody></table></section>`); });
@@ -297,7 +378,7 @@
     document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.t === T));
     $("#stdhost").hidden = T !== "std"; $("#view").hidden = T === "std";
     if (T === "std") { const h = $("#stdhost"); if (!h.dataset.d && window.KMRStd) { KMRStd.draw(h, "rvc"); h.dataset.d = 1; } }
-    else if (T === "dash") drawDash(); else if (T === "hist") drawHist(); else if (T === "Y") drawFreq(["H", "Y"]); else drawFreq([T]);
+    else if (T === "dash") drawDash(); else if (T === "tree") drawTree(); else if (T === "hist") drawHist(); else if (T === "Y") drawFreq(["H", "Y"]); else drawFreq([T]);
     try { history.replaceState(null, "", "#go=" + T); } catch (e) { /* ignore */ }
   }
   function tab(t) { if (t === "pres") { present(); return; } T = t; S.open = null; route(); window.scrollTo(0, 0); }
@@ -317,7 +398,7 @@
       await loadAll();
       $("#ref").textContent = "RVC-" + today().replace(/-/g, "");
       const g = ((location.hash.match(/go=(\w+)/) || [])[1]) || "std";
-      tab(["std", "dash", "D", "W", "M", "Q", "Y", "hist"].includes(g) ? g : "std");
+      tab(["std", "dash", "tree", "D", "W", "M", "Q", "Y", "hist"].includes(g) ? g : "std");
     } catch (e) { say(e.message); }
   })();
 })();
