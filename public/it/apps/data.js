@@ -9,6 +9,7 @@
     aud: { name: "Internal Audit", color: "#0F766E", what: "Audit programme with system, process, product and supplier audits, checklists with ratings, findings, actions with owner and due date, effectiveness checks, scores and an activity log." },
     crm: { name: "CRM & RFQ", color: "#BE185D", what: "Customers and suppliers with contacts, leads, follow-ups, RFQs with parts and costing sheets, supplier prices and numbered quotations with revisions." },
     spc: { name: "SPC Charts", color: "#0891B2", what: "Control charts with the readings behind them, signals with cause and action notes, and the latest capability result." },
+    rvc: { name: "Review Calendar", color: "#1E40AF", what: "Department reviews (daily to yearly) with live check points and the record of every review held." },
     kpi: { name: "KPI Tracker", color: "#0F766E", what: "Customer satisfaction and internal performance KPIs for 12 months with targets and action plans linked to ActionTrack." },
     cpl: { name: "Organization Context & Contingency", color: "#B91C1C", what: "Issues, interested parties, SWOT, risks and contingency plans on one screen, with live facts from the other KMR apps." },
     ppc: { name: "PPC", color: "#4C1D95", what: "Production planning and control: one run from the sales schedule gives every plan." },
