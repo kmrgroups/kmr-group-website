@@ -282,10 +282,10 @@
     let sl = 0;
     const body = groups.map((f) => { const list = R.filter((r) => r.f === f); if (!list.length) return "";
       const god = list.filter((r) => ["od", "ns"].includes(status(r).k)).length;
-      return `<tr class="grp" id="grp-${f}"><td colspan="${ed ? 11 : 10}" style="background:${FBG[f]};color:${FCOL[f]}"><b>${FQ[f].toUpperCase()} REVIEWS</b> · ${list.length} review${list.length > 1 ? "s" : ""}${god ? ` · <span class="lv-bad">${god} overdue / not held</span>` : " · all up to date"}</td></tr>` +
+      return `<tr class="grp" id="grp-${f}"><td colspan="9" style="background:${FBG[f]};color:${FCOL[f]}"><b>${FQ[f].toUpperCase()} REVIEWS</b> · ${list.length} review${list.length > 1 ? "s" : ""}${god ? ` · <span class="lv-bad">${god} overdue / not held</span>` : " · all up to date"}</td></tr>` +
         list.map((r) => { const s = status(r), h = lastOf(r.id); sl++;
           return `<tr id="rv-${r.id}"><td>${sl}</td><td>${esc(r.dept)}</td><td><b>${esc(r.name)}</b><div>${goalsOfReview(r).map((g) => `<span class="gchip ${g}">→ ${GN[g]}</span>`).join(" ")}</div></td>
-            <td><span class="fq ${r.f}">${FQ[r.f]}</span></td><td>${esc(r.when)}</td><td>${esc(r.chair)}</td><td>${pointsCell(r)}</td>
+            <td>${esc(r.when)}<div class="mut" style="margin-top:3px">👤 ${esc(r.chair)}</div></td><td>${pointsCell(r)}</td>
             <td>${s.last ? dmy(s.last) : "–"}</td><td>${dmy(s.due)}</td><td><span class="st ${s.k}">${s.t}</span></td>
             ${ed ? `<td><textarea data-nt="${r.id}" rows="3" placeholder="What we reviewed, decisions…"></textarea><input data-ac="${r.id}" placeholder="Action → ActionTrack (optional)" style="margin-top:3px">
               <div style="display:flex;gap:4px;margin-top:3px"><input type="date" data-dt="${r.id}" value="${today()}" style="flex:1;min-width:0"><button class="btn s" data-save="${r.id}">Save</button></div>
@@ -293,8 +293,8 @@
     $("#view").innerHTML = goalStrip() + `<div class="card" style="padding:10px 12px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>Review calendar 2027</b><span class="mut">· ${all.length} reviews · <span class="${od ? "lv-bad" : "lv-ok"}">${od} overdue / not held</span></span><span style="flex:1"></span>
         ${groups.map((f) => `<a href="#" class="fq ${f}" data-jump="${f}" style="text-decoration:none">${FQ[f]}</a>`).join(" ")}</div>
         <p class="note" style="margin:6px 0 0">After each review: write <b>what we reviewed</b> (and an action if needed), check the date, press <b>Save</b>. Next due and Status fill in by themselves. Tap a figure to open the screen behind it · red = off target.</p></div>
-      <div class="sc rvt" style="max-height:none"><table class="xl" style="table-layout:fixed;width:100%"><colgroup><col style="width:38px"><col style="width:9%"><col style="width:11%"><col style="width:72px"><col style="width:8%"><col style="width:8%"><col><col style="width:74px"><col style="width:74px"><col style="width:80px">${ed ? '<col style="width:19%">' : '<col style="width:15%">'}</colgroup>
-      <thead><tr><th>Sl no</th><th>Department</th><th>Review</th><th>How often</th><th>When</th><th>Chaired by</th><th>What to check (live figures)</th><th>Last held</th><th>Next due</th><th>Status</th><th>${ed ? "Remarks / actions" : "Last remarks"}</th></tr></thead><tbody>${body}</tbody></table></div>`;
+      <div class="sc rvt" style="max-height:none"><table class="xl" style="table-layout:fixed;width:100%"><colgroup><col style="width:34px"><col style="width:9%"><col style="width:12%"><col style="width:10%"><col><col style="width:66px"><col style="width:66px"><col style="width:72px">${ed ? '<col style="width:19%">' : '<col style="width:15%">'}</colgroup>
+      <thead><tr><th>Sl no</th><th>Department</th><th>Review</th><th>When / chaired by</th><th>What to check (live figures)</th><th>Last held</th><th>Next due</th><th>Status</th><th>${ed ? "Remarks / actions" : "Last remarks"}</th></tr></thead><tbody>${body}</tbody></table></div>`;
     if (jump) { const g = document.getElementById("grp-" + jump); if (g) setTimeout(() => g.scrollIntoView({ block: "start" }), 50); }
   }
   async function saveRec(id) {
