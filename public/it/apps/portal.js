@@ -125,8 +125,8 @@
           <label class="f">New password again<div class="in"><input name="pw2" type="password" autocomplete="new-password" minlength="8"></div></label>
           </div>
           <div class="msg" id="rm"></div>
-          <button class="btn block" type="submit">Set the new password and sign in</button>
-          <div class="links"><button id="rback" type="button">Back to sign in</button></div>
+          <button class="btn block" type="submit" id="rgo">Set the new password and sign in</button>
+          <div class="links"><button id="rback" type="button">Back to sign in</button> · <button id="rcancel" type="button">Cancel a waiting request</button></div>
         </form>
       </div></section></div>`;
     window.KMR_SCENE && window.KMR_SCENE($("#vis"));
@@ -146,16 +146,17 @@
     };
     // forgot password: a 6-digit code by e-mail, then a new password - all on this screen
     const rf = $("#rf"), rm = $("#rm"), show = (reset) => { f.hidden = reset; $("#forgot").parentNode.hidden = reset; rf.hidden = !reset; };
-    const modeFor = () => { const isMail = rf.email.value.includes("@"); $("#rsend").hidden = !isMail; $("#rcode").hidden = !isMail && !REQ(); rf.code.closest("label").hidden = !!REQ(); };
+    const vis = (el, on) => { el.style.display = on ? "" : "none"; };   // buttons have their own display, so "hidden" alone does not hide them
+    const modeFor = () => { const isMail = rf.email.value.includes("@"), q = REQ(); vis($("#rsend"), isMail && !q); vis($("#rask"), !q); vis($("#rcode"), isMail || false); vis(rf.code.closest("label"), !q); vis($("#rgo"), isMail); };
     const REQ = () => { try { return JSON.parse(localStorage.getItem("kmr-pwreq") || "null"); } catch (e) { return null; } };
     let poll = null;
     const waitApproval = () => {
-      const q = REQ(); if (!q) return; clearInterval(poll); rf.email.value = q.login; $("#rsend").hidden = true; $("#rask").hidden = true; $("#rcode").hidden = true;
+      const q = REQ(); if (!q) return; clearInterval(poll); rf.email.value = q.login; vis($("#rsend"), false); vis($("#rask"), false); vis($("#rcode"), false); vis($("#rgo"), false);
       rm.className = "msg ok"; rm.textContent = `Request sent for ${q.login}. Your administrator gets an e-mail. Keep this screen open — the new-password boxes appear here as soon as they approve.`;
       const check = async () => {
         const { data } = await sb.rpc("kmr_pw_request_status", { p_id: q.id, p_token: q.token });
-        if (data === "approved") { clearInterval(poll); $("#rcode").hidden = false; rf.code.closest("label").hidden = true; rm.className = "msg ok"; rm.textContent = "Approved. Type your new password twice and press the button (within 30 minutes)."; rf.pw1.focus(); }
-        else if (data === "rejected" || data === "expired" || data === "used") { clearInterval(poll); localStorage.removeItem("kmr-pwreq"); $("#rask").hidden = false; modeFor(); rm.className = "msg"; rm.textContent = data === "rejected" ? "Your administrator did not approve it. Please speak to them." : "This request has expired. Ask again."; }
+        if (data === "approved") { clearInterval(poll); vis($("#rcode"), true); vis(rf.code.closest("label"), false); vis($("#rgo"), true); rm.className = "msg ok"; rm.textContent = "Approved. Type your new password twice and press the button (within 30 minutes)."; rf.pw1.focus(); }
+        else if (data === "rejected" || data === "expired" || data === "used") { clearInterval(poll); localStorage.removeItem("kmr-pwreq"); modeFor(); rm.className = "msg"; rm.textContent = data === "rejected" ? "Your administrator did not approve it. Please speak to them." : "This request has expired. Ask again."; }
       };
       check(); poll = setInterval(check, 8000);
     };
@@ -172,6 +173,7 @@
     };
     if (REQ() && Date.now() - REQ().at < 2 * 864e5) setTimeout(() => $("#forgot").click(), 0);
     $("#rback").onclick = () => { clearInterval(poll); show(false); };
+    $("#rcancel") && ($("#rcancel").onclick = () => { clearInterval(poll); localStorage.removeItem("kmr-pwreq"); rm.textContent = ""; modeFor(); });
     rf.querySelector(".eye").onclick = () => { const t = rf.pw1.type === "password" ? "text" : "password"; rf.pw1.type = t; rf.pw2.type = t; };
     $("#rsend").onclick = async () => {
       const email = rf.email.value.trim(); rm.className = "msg"; if (!email) { rm.textContent = "Enter your e-mail first."; return; }
