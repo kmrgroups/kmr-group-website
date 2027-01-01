@@ -22,7 +22,7 @@
   const taskBtn = (o) => (canTask() ? `<button class="btn o s noprint" data-task="${taskPool.push(Object.assign({ source_app: "dwm", source_label: "DWM adherence", source_url: `/it/dwm.html?kmr=1&co=${encodeURIComponent(QP.slug || "")}#go=dash` }, o)) - 1}">→ Task</button>` : "");
   const fix1 = (v) => (v == null ? "—" : v.toFixed(1) + "%");
 
-  let M = today().slice(0, 7), emps = [], empId = "", doc = null, canEdit = false, canStruct = false, manage = false, ctx = null, local = DEMO, view = "std", sel = null, adding = false, staffLoaded = false, deptF = "";
+  let M = today().slice(0, 7), emps = [], empId = "", doc = null, canEdit = false, canStruct = false, manage = false, viewAll = false, ctx = null, local = DEMO, view = "std", sel = null, adding = false, staffLoaded = false, deptF = "";
   const pend = {}; let saveT = null;
   const sheetKey = (id = empId, m = M) => "dwm:" + m + ":" + id;
   const curEmp = () => emps.find((e) => e.id === empId) || null;
@@ -65,7 +65,7 @@
 
   async function loadStaff() {
     if (staffLoaded) return; const s = await getDoc("staff"); emps = ((s && s.emps) || []).map((e) => { const x = Object.assign({}, e); delete x.own; Object.defineProperty(x, "own", { value: !!e.own, enumerable: false }); return x; }); staffLoaded = true;
-    manage = DEMO || local ? ctx.role === "admin" : !!(s && s.manage);   // company administrators and KMR keep the employee list; nobody opens another person's sheet
+    viewAll = !!(s && s.viewall); manage = DEMO || local ? ctx.role === "admin" : !!(s && s.manage);   // company administrators and KMR keep the employee list; nobody opens another person's sheet
     if (!empId) { try { empId = localStorage.getItem(lk("last")) || ""; } catch (e) { empId = ""; } }
     if (!emps.some((e) => e.id === empId)) empId = (emps.find(own) || emps[0] || {}).id || "";
   }
@@ -73,7 +73,7 @@
     d = Object.assign(D.emptyDoc(), d || {}); d.acts = d.acts || []; d.log = d.log || {}; d.off = d.off || [0]; d.acts.forEach((a) => { a.id = a.id || D.newId(); a.wd = a.wd || []; a.dates = a.dates || []; a.cells = a.cells || OFF.repeat(31); });
     return d;
   }
-  const own = (e) => !!e && (DEMO || local || e.own);   // each DWM is private: only the person whose Login is on the row sees it
+  const mine = (e) => !!e && (DEMO || local || e.own), own = (e) => mine(e) || (!!e && viewAll);   // each DWM is private: only the person whose Login is on the row sees it
   async function loadSheet() { doc = empId && own(curEmp()) ? normalise(await getDoc(sheetKey())) : null; }
 
   /* ================= the employee's sheet ================= */
@@ -146,13 +146,13 @@
     if (manage && (adding || !emps.length)) await loadHrm();
     if (!manage && !emps.length) { $("#sheet").innerHTML = `<p class="mut">Your login is not linked to a DWM sheet yet. Ask your administrator to add you here with your e-mail or user name in the <b>Login</b> box.</p>`; return; }
     if (emps.length && !own(curEmp())) { const e = curEmp();
-      $("#sheet").innerHTML = (adding ? addForm() : "") + `<div class="emp noprint"><label>Employee <select id="emp" class="sel">${emps.map((x) => `<option value="${x.id}" ${x.id === empId ? "selected" : ""}>${esc(x.name || "(no name)")}${x.desig ? " · " + esc(x.desig) : ""}${own(x) ? " (you)" : ""}</option>`).join("")}</select></label>
+      $("#sheet").innerHTML = (adding ? addForm() : "") + `<div class="emp noprint"><label>Employee <select id="emp" class="sel">${emps.map((x) => `<option value="${x.id}" ${x.id === empId ? "selected" : ""}>${esc(x.name || "(no name)")}${x.desig ? " · " + esc(x.desig) : ""}${mine(x) ? " (you)" : ""}</option>`).join("")}</select></label>
         ${manage ? `<button class="btn o s" id="emp_add">＋ Add employee</button><button class="btn o s" id="emp_del">Remove employee</button>` : ""}</div>
         <div class="card" style="max-width:720px;margin-top:10px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff"><h3 style="margin:0 0 6px">🔒 ${esc(e.name || "This person")}'s DWM is private</h3>
         <p class="mut" style="margin:0 0 12px">Each person's Daily Work Management sheet, its marks and its adherence figures can be seen only by that person, when they sign in with their own login (desktop or KMR Mobile › My daily work).</p>
         ${manage ? `<label style="display:block;font-weight:700;margin-bottom:6px">Their login (e-mail or user name) <input class="cell" id="f_login" value="${esc(e.login || "")}" placeholder="e-mail or user name" autocapitalize="none" style="display:block;width:100%;max-width:360px;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:8px"></label><p class="mut" style="font-size:12px;margin:4px 0 0">${e.login ? "Saved as you type. They see this sheet after they sign in." : "<b>No login yet</b> — nobody can see this sheet until you type their e-mail or user name here."}</p>` : ""}</div>`;
       return; }
-    canEdit = canStruct = true;   // the person's own sheet: they plan and mark it
+    canEdit = canStruct = mine(curEmp());   // the person's own sheet: they plan and mark it; the developer admin and Sahana only view others
     if (!emps.length) { $("#sheet").innerHTML = `<h3 style="margin:4px 0">Daily Work Management</h3><p class="mut">Add the first employee — each employee gets an empty monthly DWM sheet of their own.</p>` + addForm(); return; }
     const keep = $("#xs"), sx = keep ? keep.scrollLeft : 0, sy = keep ? keep.scrollTop : 0, wy = window.scrollY;
     prevHas = false; if (canStruct && !doc.acts.length) { try { const p = await getDoc(sheetKey(empId, prevMonth(M))); prevHas = !!(p && p.acts && p.acts.length); } catch (e) { prevHas = false; } }
