@@ -131,8 +131,17 @@
           <td><input data-lg="${esc(k)}" data-f="reason" value="${esc(L.reason || "")}"${dis}></td><td><input data-lg="${esc(k)}" data-f="approver" value="${esc(L.approver || "")}"${v === "E" ? "" : " disabled"}${dis}></td>
           <td><input type="date" data-lg="${esc(k)}" data-f="due" value="${esc(L.due || "")}"${dis}></td><td><input data-lg="${esc(k)}" data-f="ref" value="${esc(L.ref || "")}"${dis}></td><td>${taskBtn({ title: (v === "X" ? "Missed review: " : "Concession review: ") + (a.activity || "(no name)") + " on " + pad(d) + "-" + M.slice(5) + "-" + M.slice(0, 4), detail: "DWM of " + (em.name || "") + ". Reason: " + (L.reason || "not recorded"), who: em.name || "", due: L.due || addD(3), priority: v === "X" ? "high" : "normal", source_ref: empId + ":" + a.id + ":" + M + "-" + pad(d) })}</td></tr>`; }).join("")}</tbody></table></div>`;
   }
-  const addForm = () => `<div class="emp noprint" id="addbox" style="background:#f1f7fb;border:1px solid var(--line);border-radius:10px;padding:10px"><b>New employee</b><input id="ne_name" placeholder="Name *"><input id="ne_des" placeholder="Designation (e.g. Plant Head)"><input id="ne_dep" placeholder="Department"><button class="btn s" id="ne_ok">Add</button>${emps.length ? '<button class="btn o s" id="ne_no">Cancel</button>' : ""}</div>`;
+  /* the staff list of the plant's HRM: the New employee form picks a person from it (people already in DWM are left out) */
+  let hrm = null;
+  async function loadHrm() { if (hrm || local || DEMO) return; try { hrm = (await QP.call("kmr_dwm_staff", {})) || []; } catch (e) { hrm = []; } }
+  const addForm = () => {
+    const have = new Set(emps.map((e) => e.hrm).filter(Boolean)), haveN = new Set(emps.map((e) => String(e.name || "").trim().toLowerCase()));
+    const list = (hrm || []).filter((s) => !have.has(s.code) && !haveN.has(String(s.name || "").trim().toLowerCase()));
+    const pick = hrm && hrm.length ? `<select id="ne_pick" class="sel" style="min-width:260px"><option value="">Choose from the staff list…</option>${list.map((s) => `<option value="${esc(s.code)}">${esc(s.name)} · ${esc(s.code)}</option>`).join("")}<option value="__other">Not in the list — type the name</option></select>` : "";
+    return `<div class="emp noprint" id="addbox" style="background:#f1f7fb;border:1px solid var(--line);border-radius:10px;padding:10px"><b>New employee</b>${pick}<input id="ne_name" placeholder="Name *"${pick ? " readonly" : ""}><input id="ne_des" placeholder="Designation (e.g. Plant Head)"><input id="ne_dep" placeholder="Department"><button class="btn s" id="ne_ok">Add</button>${emps.length ? '<button class="btn o s" id="ne_no">Cancel</button>' : ""}</div>`;
+  };
   async function drawSheet() {
+    if (canStruct && (adding || !emps.length)) await loadHrm();
     if (!canStruct && !emps.length) { $("#sheet").innerHTML = `<p class="mut">No employee has a DWM yet. An administrator adds the employees here.</p>`; return; }
     if (!emps.length) { $("#sheet").innerHTML = `<h3 style="margin:4px 0">Daily Work Management</h3><p class="mut">Add the first employee — each employee gets an empty monthly DWM sheet of their own.</p>` + addForm(); return; }
     const keep = $("#xs"), sx = keep ? keep.scrollLeft : 0, sy = keep ? keep.scrollTop : 0, wy = window.scrollY;
@@ -195,6 +204,11 @@
     try {
       if (t.id === "mon" && t.value) { M = t.value; sel = null; await go(view); }
       else if (t.id === "emp") { await flush(); empId = t.value; try { localStorage.setItem(lk("last"), empId); } catch (x) { /* ignore */ } sel = null; await go("sheet"); }
+      else if (t.id === "ne_pick") {
+        const s = (hrm || []).find((z) => z.code === t.value), nm = $("#ne_name"), ds = $("#ne_des"), dp = $("#ne_dep");
+        if (s) { nm.value = s.name; nm.readOnly = true; if (!ds.value) ds.value = s.desig || ""; if (!dp.value) dp.value = s.dept || ""; }
+        else { nm.value = ""; nm.readOnly = t.value !== "__other"; if (t.value === "__other") nm.focus(); }
+      }
       else if (t.id === "dept_f") { deptF = t.value; await drawDash(); }
       else if (t.id === "tgt") { doc.target = Math.max(1, Math.min(100, +t.value || 98)); qSheet(); drawSheet(); }
       else if (t.dataset && t.dataset.off !== undefined) { const w = +t.dataset.off; doc.off = t.checked ? [...new Set([...doc.off, w])] : doc.off.filter((x) => x !== w); doc.acts.forEach(replan); qSheet(); drawSheet(); }
@@ -211,11 +225,13 @@
       else if (b.id === "addact") { const a = D.newAct(); a.id = D.newId(); a.resp = (curEmp() || {}).desig || ""; doc.acts.push(a); qSheet(); await drawSheet(); const inp = $(`[data-ac="${doc.acts.length - 1}"][data-f="activity"]`); if (inp) { inp.focus(); inp.scrollIntoView({ block: "nearest" }); } }
       else if (b.id === "cp_prev") { const p = normalise(await getDoc(sheetKey(empId, prevMonth(M)))); doc.acts = p.acts.map((a) => { const x = clone(a); x.id = D.newId(); x.cells = OFF.repeat(31); if (x.mode === "dates") x.dates = x.dates.filter((d) => d <= D.dim(M)); replan(x); return x; }); doc.off = p.off; doc.target = p.target; doc.section = p.section; doc.reviewed = p.reviewed; doc.approved = p.approved; qSheet(); await drawSheet(); say("Copied and planned for " + monthName(M) + ".", true); }
       else if (b.dataset.rm !== undefined) { const a = doc.acts[+b.dataset.rm], used = Array.from(a.cells).some((c) => c === "C" || c === "X" || c === "E"); if (used && !confirm("This activity has completed / missed / concession entries. Delete it with all its entries?")) return; doc.acts.splice(+b.dataset.rm, 1); sel = null; qSheet(); await drawSheet(); }
-      else if (b.id === "emp_add") { adding = true; await drawSheet(); const i = $("#ne_name"); if (i) i.focus(); }
+      else if (b.id === "emp_add") { adding = true; await loadHrm(); await drawSheet(); const i = $("#ne_name"); if (i) i.focus(); }
       else if (b.id === "ne_no") { adding = false; await drawSheet(); }
       else if (b.id === "ne_ok") {
+        const pk = $("#ne_pick") ? $("#ne_pick").value : "";
+        if ($("#ne_pick") && !pk) { say("Choose the employee from the staff list."); return; }
         const name = $("#ne_name").value.trim(); if (!name) { say("Type the employee’s name."); return; }
-        const x = { id: D.newId(), name, desig: $("#ne_des").value.trim(), dept: $("#ne_dep").value.trim() }; emps.push(x); empId = x.id; adding = false; await putDoc("staff", { emps }); say("Employee added.", true); await go("sheet");
+        const x = { id: D.newId(), name, desig: $("#ne_des").value.trim(), dept: $("#ne_dep").value.trim() }; if (pk && pk !== "__other") x.hrm = pk; emps.push(x); empId = x.id; adding = false; await putDoc("staff", { emps }); say("Employee added.", true); await go("sheet");
       }
       else if (b.id === "emp_del") { const x = curEmp(); if (!x || !confirm("Remove " + x.name + " and ALL their DWM sheets (every month)? This cannot be undone.")) return; await flush(); await delEmpDocs(x.id); emps = emps.filter((y) => y.id !== x.id); empId = emps[0] ? emps[0].id : ""; await putDoc("staff", { emps }); say("Employee removed.", true); await go("sheet"); }
       else if (b.dataset.task !== undefined) { if (window.KMRTask && taskPool[+b.dataset.task]) KMRTask.assign([taskPool[+b.dataset.task]]); }
