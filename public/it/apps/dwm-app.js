@@ -22,7 +22,7 @@
   const taskBtn = (o) => (canTask() ? `<button class="btn o s noprint" data-task="${taskPool.push(Object.assign({ source_app: "dwm", source_label: "DWM adherence", source_url: `/it/dwm.html?kmr=1&co=${encodeURIComponent(QP.slug || "")}#go=dash` }, o)) - 1}">→ Task</button>` : "");
   const fix1 = (v) => (v == null ? "—" : v.toFixed(1) + "%");
 
-  let M = today().slice(0, 7), emps = [], empId = "", doc = null, canEdit = false, canStruct = false, manage = false, viewAll = false, ctx = null, local = DEMO, view = "std", sel = null, adding = false, staffLoaded = false, deptF = "";
+  let M = today().slice(0, 7), emps = [], empId = "", doc = null, canEdit = false, canStruct = false, manage = false, viewAll = false, editAll = false, ctx = null, local = DEMO, view = "std", sel = null, adding = false, staffLoaded = false, deptF = "";
   const pend = {}; let saveT = null;
   const sheetKey = (id = empId, m = M) => "dwm:" + m + ":" + id;
   const curEmp = () => emps.find((e) => e.id === empId) || null;
@@ -65,7 +65,7 @@
 
   async function loadStaff() {
     if (staffLoaded) return; const s = await getDoc("staff"); emps = ((s && s.emps) || []).map((e) => { const x = Object.assign({}, e); delete x.own; Object.defineProperty(x, "own", { value: !!e.own, enumerable: false }); return x; }); staffLoaded = true;
-    viewAll = !!(s && s.viewall); manage = DEMO || local ? ctx.role === "admin" : !!(s && s.manage);   // company administrators and KMR keep the employee list; nobody opens another person's sheet
+    viewAll = !!(s && s.viewall); editAll = !!(s && s.editall); manage = DEMO || local ? ctx.role === "admin" : !!(s && s.manage);   // company administrators and KMR keep the employee list; nobody opens another person's sheet
     if (!empId) { try { empId = localStorage.getItem(lk("last")) || ""; } catch (e) { empId = ""; } }
     if (!emps.some((e) => e.id === empId)) empId = (emps.find(own) || emps[0] || {}).id || "";
   }
@@ -152,7 +152,7 @@
         <p class="mut" style="margin:0 0 12px">Each person's Daily Work Management sheet, its marks and its adherence figures can be seen only by that person, when they sign in with their own login (desktop or KMR Mobile › My daily work).</p>
         ${manage ? `<label style="display:block;font-weight:700;margin-bottom:6px">Their login (e-mail or user name) <input class="cell" id="f_login" value="${esc(e.login || "")}" placeholder="e-mail or user name" autocapitalize="none" style="display:block;width:100%;max-width:360px;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:8px"></label><p class="mut" style="font-size:12px;margin:4px 0 0">${e.login ? "Saved as you type. They see this sheet after they sign in." : "<b>No login yet</b> — nobody can see this sheet until you type their e-mail or user name here."}</p>` : ""}</div>`;
       return; }
-    canEdit = canStruct = mine(curEmp());   // the person's own sheet: they plan and mark it; the developer admin and Sahana only view others
+    canEdit = canStruct = mine(curEmp()) || editAll;   // the person's own sheet: they plan and mark it; the developer admin and Sahana only view others
     if (!emps.length) { $("#sheet").innerHTML = `<h3 style="margin:4px 0">Daily Work Management</h3><p class="mut">Add the first employee — each employee gets an empty monthly DWM sheet of their own.</p>` + addForm(); return; }
     const keep = $("#xs"), sx = keep ? keep.scrollLeft : 0, sy = keep ? keep.scrollTop : 0, wy = window.scrollY;
     prevHas = false; if (canStruct && !doc.acts.length) { try { const p = await getDoc(sheetKey(empId, prevMonth(M))); prevHas = !!(p && p.acts && p.acts.length); } catch (e) { prevHas = false; } }
