@@ -1,0 +1,144 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="/it/apps/sso.js"></script><script src="/it/company-config.js"></script>
+<link rel="manifest" href="/it/m.webmanifest"><link rel="apple-touch-icon" href="/it/m-icon-180.png"><link rel="icon" href="/it/m-icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0c1a3a">
+<title>My daily work (DWM) · KMR Mobile</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#174b80;--ok:#16a34a;--bad:#dc2626;--amb:#d97706}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;gap:10px;align-items:center;padding:12px 14px;background:#0c1a3a;color:#fff;position:sticky;top:0;z-index:20}
+header h1{font-size:17px;margin:0}header small{opacity:.8;display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clogo{width:40px;height:40px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;flex:none}.clogo img{max-width:34px;max-height:34px;object-fit:contain}
+.who{font-size:12px;text-align:right;line-height:1.3}.who button{background:none;border:1px solid #ffffff66;color:#fff;border-radius:8px;padding:3px 8px;font-size:12px;margin-top:3px}
+main{padding:12px;max-width:720px;margin:auto}
+.bar{display:flex;gap:8px;align-items:center;margin:4px 0 10px}.bar button{flex:none;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:20px}
+.bar input{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);padding:0 10px;font:inherit;font-weight:700;background:#fff}
+select.emp{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);padding:0 10px;font:inherit;background:#fff;margin-bottom:8px}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.sum div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}.sum b{display:block;font-size:22px}.sum span{font-size:11px;color:var(--mut)}
+.sum .g b{color:var(--ok)}.sum .r b{color:var(--bad)}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:.3px;color:var(--b1);margin:16px 2px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-left:6px solid #94a3b8;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0f172a12}
+.card.C{border-left-color:var(--ok)}.card.X{border-left-color:var(--bad)}.card.E{border-left-color:var(--amb)}.card.O{border-left-color:var(--b1)}
+.top{display:flex;gap:8px;align-items:flex-start}.tm{flex:none;background:#e0ecff;color:var(--b1);border-radius:8px;padding:2px 7px;font-size:13px;font-weight:800}
+.nm{flex:1;font-weight:800;line-height:1.3}.ch{font-size:12px;color:var(--mut);margin-top:2px}
+.st{flex:none;font-size:12px;font-weight:800;border-radius:20px;padding:3px 9px;background:#eef2f7}.st.C{background:#dcfce7;color:#166534}.st.X{background:#fee2e2;color:#991b1b}.st.E{background:#fef3c7;color:#92400e}
+details{margin:8px 0 0}summary{font-size:13px;color:var(--b1);font-weight:700;cursor:pointer}details div{white-space:pre-line;font-size:13px;color:#334155;margin-top:4px;line-height:1.45}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.acts button{height:48px;border-radius:12px;border:2px solid var(--line);background:#fff;font:inherit;font-weight:800;font-size:15px}
+.acts .c.on,.acts .c:active{background:var(--ok);border-color:var(--ok);color:#fff}.acts .x.on{background:var(--bad);border-color:var(--bad);color:#fff}.acts .e.on{background:var(--amb);border-color:var(--amb);color:#fff}
+.why{margin-top:8px;display:grid;gap:6px}.why input{height:42px;border-radius:10px;border:1px solid var(--line);padding:0 10px;font:inherit;font-size:14px}.why button{height:42px;border-radius:10px;border:0;background:var(--b1);color:#fff;font-weight:800;font:inherit}
+.undo{background:none;border:0;color:var(--mut);font-size:12px;text-decoration:underline;margin-top:6px;padding:0}
+.msg{padding:12px;border-radius:12px;margin-bottom:10px;background:#fee2e2;color:#991b1b;font-weight:600}.msg.ok{background:#dcfce7;color:#166534}
+.mut{color:var(--mut)}.back{display:inline-block;margin:2px 0 8px;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;font-weight:700;font-size:14px}
+footer{font-size:11px;color:var(--mut);text-align:center;margin:18px 0}
+.old{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}.old span{flex:1;font-size:14px}.old small{display:block;color:var(--mut)}.old button{height:40px;border-radius:10px;border:2px solid var(--line);background:#fff;font-weight:800;padding:0 10px}
+</style></head><body>
+<header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>My daily work</h1><small><span id="co"></span> · <span id="role"></span></small></div><div class="who" id="who"></div></header>
+<main><a class="back" id="back" href="/it/m.html">← Mobile screens</a><div id="msg"></div><div id="app"><p class="mut">Loading…</p></div>
+<footer>DWM (Daily Work Management) · C = completed · X = missed · E = concession (allowed delay) · each mark is saved with your name and time.<br>Target and adherence as set on the DWM sheet · KMR Apps · Format KMR/DWM/F-02 · Rev 00</footer></main>
+<script>
+/* sample data for ?demo=1: this month's sheet of one employee */
+window.QP_DEMO = (function () {
+  const m = new Date().toISOString().slice(0, 7), n = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
+  const cells = (f) => Array.from({ length: 31 }, (_, i) => (i < n && f(new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, i + 1)) ? "O" : "–")).join("");
+  const doc = { target: 98, off: [0], acts: [
+    { id: "a1", activity: "Daily production review (Production)", pts: "1. Yesterday's plan vs actual quantity\n2. OEE (Overall Equipment Effectiveness) of key machines\n3. Idle machines and reason", resp: "Chaired by Unit in-charge", dur: "9:30 AM", mode: "daily", cells: cells((d) => d.getDay() !== 0) },
+    { id: "a2", activity: "Daily breakdown review (Maintenance & breakdowns)", pts: "1. Breakdowns in the last 24 hours\n2. Machines still down and expected time\n3. Spares needed", resp: "Chaired by Maintenance head", dur: "9:45 AM", mode: "daily", cells: cells((d) => d.getDay() !== 0) },
+    { id: "a3", activity: "Daily sales & despatch review (Sales)", pts: "1. Today's schedule vs stock ready\n2. Yesterday's despatch vs schedule", resp: "Chaired by Sales in-charge", dur: "11:00 AM", mode: "daily", cells: cells((d) => d.getDay() !== 0) },
+    { id: "a4", activity: "Customer quality review (Quality — customer)", pts: "1. Customer complaints this week\n2. 8D reports open / overdue", resp: "Chaired by QA head", dur: "4:00 PM", mode: "weekly", cells: cells((d) => d.getDay() === 1) }], log: {} };
+  const emps = [{ id: "demo01", name: "Rajavelu R", desig: "Chief Operating Officer", dept: "Top Management", login: "demo" }];
+  return {
+    kmr_dwm_context: () => ({ role: "editor", company: "Demo Engineering (sample data)" }),
+    kmr_dwm_my: () => ({ role: "editor", me: "demo", emps, docs: { demo01: doc } }),
+    kmr_dwm_mark: (a) => { const x = doc.acts.find((q) => q.id === a.p_act), c = Array.from(x.cells); c[a.p_day - 1] = a.p_state; x.cells = c.join(""); if (a.p_log) doc.log[a.p_act + ":" + a.p_day] = Object.assign(doc.log[a.p_act + ":" + a.p_day] || {}, a.p_log); return doc; },
+  };
+})();
+</script>
+<script src="/it/apps/qp-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  const { $, esc } = QP;
+  const OFF = "–", pad = (n) => String(n).padStart(2, "0");
+  const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const NAME = { O: "Planned", C: "Completed", X: "Missed", E: "Concession" };
+  let day = todayISO(), M = day.slice(0, 7), data = null, empId = "", openWhy = null;
+  const say = (t, ok) => { $("#msg").innerHTML = t ? `<div class="msg${ok ? " ok" : ""}">${esc(t)}</div>` : ""; if (t && ok) setTimeout(() => { if ($("#msg").textContent === t) $("#msg").innerHTML = ""; }, 2500); };
+  const cell = (a, d) => Array.from(a.cells || "")[d - 1] || OFF;
+  const mins = (s) => { const m = String(s || "").match(/(\d{1,2}):(\d{2})\s*([AP])M/i); return m ? ((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : 24 * 60; };
+  const dmy = (iso) => iso.slice(8, 10) + "-" + iso.slice(5, 7) + "-" + iso.slice(0, 4);
+
+  async function load() {
+    data = await QP.call("kmr_dwm_my", { p_month: M });
+    const emps = data.emps || [];
+    if (!emps.some((e) => e.id === empId)) { const mine = emps.find((e) => String(e.login || "").toLowerCase() && [data.me, data.me.split("@")[0]].includes(String(e.login).toLowerCase())); empId = (mine || emps[0] || {}).id || ""; }
+    draw();
+  }
+  function draw() {
+    const emps = data.emps || [], e = emps.find((x) => x.id === empId), doc = e && data.docs[e.id];
+    if (!emps.length) { $("#app").innerHTML = `<div class="msg">Your login is not linked to a DWM (Daily Work Management) sheet yet. Ask your administrator to type your e-mail or user name in the <b>Login</b> box of your sheet in the DWM app.</div>`; return; }
+    const d = +day.slice(8), n = new Date(+M.slice(0, 4), +M.slice(5, 7), 0).getDate(), td = todayISO();
+    let h = emps.length > 1 ? `<select class="emp" id="emp">${emps.map((x) => `<option value="${esc(x.id)}" ${x.id === empId ? "selected" : ""}>${esc(x.name)}${x.desig ? " · " + esc(x.desig) : ""}</option>`).join("")}</select>` : `<p style="margin:0 0 6px"><b>${esc(e.name)}</b>${e.desig ? " · " + esc(e.desig) : ""}</p>`;
+    h += `<div class="bar"><button id="pv" aria-label="Previous day">‹</button><input type="date" id="dt" value="${day}"><button id="nx" aria-label="Next day">›</button></div>`;
+    h += `<p class="mut" style="margin:-4px 2px 10px;font-size:13px">${WD[new Date(day + "T00:00:00").getDay()]}${day === td ? " · today" : ""}</p>`;
+    if (!doc || !(doc.acts || []).length) { $("#app").innerHTML = h + `<div class="msg">There is no DWM sheet for ${esc(new Date(M + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" }))} yet. Ask your administrator to add it in the DWM app.</div>`; bind(); return; }
+    // month adherence up to today (the same rule as the DWM sheet: completed ÷ planned)
+    const upto = td.slice(0, 7) === M ? +td.slice(8) : td > M ? n : 0; let plan = 0, done = 0, open = 0;
+    doc.acts.forEach((a) => { for (let k = 1; k <= upto; k++) { const c = cell(a, k); if ("OCXE".includes(c)) { plan++; if (c === "C") done++; if (c === "O" && k < upto) open++; } } });
+    const pct = plan ? (done / plan) * 100 : null, tgt = +doc.target || 98;
+    h += `<div class="sum"><div class="${pct == null ? "" : pct >= tgt ? "g" : "r"}"><b>${pct == null ? "—" : pct.toFixed(1) + "%"}</b><span>Adherence this month (target ${tgt}%)</span></div><div><b>${done}/${plan}</b><span>Completed / planned to date</span></div><div class="${open ? "r" : "g"}"><b>${open}</b><span>Still open from earlier days</span></div></div>`;
+    const list = doc.acts.filter((a) => d <= n && "OCXE".includes(cell(a, d))).sort((a, b) => mins(a.dur) - mins(b.dur));
+    h += `<h2>Reviews on ${dmy(day)} (${list.length})</h2>`;
+    if (!list.length) h += `<p class="mut">No review is planned on this day.</p>`;
+    list.forEach((a) => {
+      const c = cell(a, d), L = (doc.log || {})[a.id + ":" + d] || {}, fut = day > td, w = openWhy === a.id + ":" + d;
+      h += `<div class="card ${c}"><div class="top"><span class="tm">${esc(a.dur || "")}</span><div class="nm">${esc(a.activity || "(no name)")}<div class="ch">${esc(a.resp || "")}</div></div><span class="st ${c}">${NAME[c]}</span></div>
+        ${a.pts ? `<details><summary>What to check</summary><div>${esc(a.pts)}</div></details>` : ""}
+        ${(c === "X" || c === "E") && (L.reason || L.approver) ? `<p class="mut" style="font-size:13px;margin:6px 0 0">${esc(L.reason || "")}${L.approver ? " · approved by " + esc(L.approver) : ""}${L.due ? " · new date " + esc(dmy(L.due)) : ""}</p>` : ""}
+        <div class="acts"><button class="c${c === "C" ? " on" : ""}" data-set="C" data-a="${esc(a.id)}"${fut ? " disabled title='A future review cannot be marked completed'" : ""}>✓ Done</button><button class="x${c === "X" ? " on" : ""}" data-set="X" data-a="${esc(a.id)}">✕ Missed</button><button class="e${c === "E" ? " on" : ""}" data-set="E" data-a="${esc(a.id)}">⏸ Concession</button></div>
+        ${w ? `<div class="why"><input id="w_r" placeholder="${wState === "E" ? "Reason for the delay" : "Why was it missed?"}" value="${esc(L.reason || "")}">${wState === "E" ? `<input id="w_a" placeholder="Approved by (name)" value="${esc(L.approver || "")}"><input id="w_d" type="date" value="${esc(L.due || "")}" aria-label="New date">` : ""}<button data-save="${esc(a.id)}">Save ${wState === "E" ? "concession" : "missed"}</button></div>` : ""}
+        ${c !== "O" ? `<button class="undo" data-set="O" data-a="${esc(a.id)}">Undo — back to planned</button>` : ""}</div>`;
+    });
+    // earlier days of this month still open
+    const old = []; doc.acts.forEach((a) => { for (let k = 1; k < Math.min(upto, n + 1); k++) if (cell(a, k) === "O" && !(M + "-" + pad(k) === day)) old.push({ a, k }); });
+    if (old.length) { h += `<h2>Still open from earlier days (${old.length})</h2><p class="mut" style="font-size:13px;margin:-4px 2px 8px">Mark each one: done (if it was held), or missed.</p>`;
+      old.sort((p, q) => q.k - p.k).slice(0, 40).forEach(({ a, k }) => { h += `<div class="old"><span>${esc(a.activity || "")}<small>${dmy(M + "-" + pad(k))} · ${esc(a.dur || "")}</small></span><button data-old="C" data-a="${esc(a.id)}" data-k="${k}" style="color:var(--ok)">✓</button><button data-old="X" data-a="${esc(a.id)}" data-k="${k}" style="color:var(--bad)">✕</button></div>`; }); }
+    $("#app").innerHTML = h; bind();
+  }
+  let wState = "X";
+  async function mark(act, k, st, log) {
+    try { const doc = await QP.call("kmr_dwm_mark", { p_month: M, p_emp: empId, p_act: act, p_day: k, p_state: st, p_log: log || null }); data.docs[empId] = doc; openWhy = null; draw(); say(st === "C" ? "Marked completed ✓" : st === "O" ? "Back to planned." : "Saved.", true); }
+    catch (e) { say(e.message); }
+  }
+  function bind() {
+    const go = async (iso) => { day = iso; openWhy = null; if (iso.slice(0, 7) !== M) { M = iso.slice(0, 7); $("#app").innerHTML = '<p class="mut">Loading…</p>'; await load(); } else draw(); };
+    const step = (n) => { const t = new Date(day + "T12:00:00"); t.setDate(t.getDate() + n); go(t.toISOString().slice(0, 10)); };
+    if ($("#pv")) $("#pv").onclick = () => step(-1); if ($("#nx")) $("#nx").onclick = () => step(1);
+    if ($("#dt")) $("#dt").onchange = (e) => e.target.value && go(e.target.value);
+    if ($("#emp")) $("#emp").onchange = (e) => { empId = e.target.value; draw(); };
+    document.querySelectorAll("[data-set]").forEach((b) => (b.onclick = () => {
+      const st = b.dataset.set, k = +day.slice(8);
+      if (st === "X" || st === "E") { wState = st; openWhy = b.dataset.a + ":" + k; draw(); const i = $("#w_r"); if (i) i.focus(); return; }
+      mark(b.dataset.a, k, st);
+    }));
+    document.querySelectorAll("[data-save]").forEach((b) => (b.onclick = () => {
+      const r = ($("#w_r") || {}).value || ""; if (!r.trim()) { say("Type the reason first."); return; }
+      if (wState === "E" && !(($("#w_a") || {}).value || "").trim()) { say("A concession needs the name of the person who approved it."); return; }
+      mark(b.dataset.save, +day.slice(8), wState, wState === "E" ? { reason: r.trim(), approver: $("#w_a").value.trim(), due: $("#w_d").value || "" } : { reason: r.trim() });
+    }));
+    document.querySelectorAll("[data-old]").forEach((b) => (b.onclick = () => {
+      if (b.dataset.old === "X") { const r = prompt("Why was it missed?"); if (!r || !r.trim()) return; mark(b.dataset.a, +b.dataset.k, "X", { reason: r.trim() }); }
+      else mark(b.dataset.a, +b.dataset.k, "C");
+    }));
+  }
+  (async () => {
+    try {
+      const ctx = await QP.init("dwm", "kmr_dwm_context"); if (!ctx) return;
+      const back = $("#back"); back.href = "/it/m.html?co=" + encodeURIComponent(QP.slug || "");
+      if (QP.sb) { const s = (await QP.sb.auth.getSession()).data.session, em = (s && s.user.email) || "";
+        $("#who").innerHTML = `${esc(/@u\.kmr-groups\.com$/.test(em) ? em.split("@")[0] : em)}<br><button id="so">Sign out</button>`;
+        $("#so").onclick = async () => { await QP.sb.auth.signOut(); location.href = "/it/apps.html"; }; }
+      else $("#who").innerHTML = "Sample data";
+      await load();
+    } catch (e) { $("#app").innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+  })();
+})();
+</script></body></html>

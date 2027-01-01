@@ -24,12 +24,12 @@ main{padding:12px;max-width:720px;margin:auto}
 </style></head><body>
 <header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>KMR Mobile</h1><small><span id="co"></span> · <span id="role"></span></small></div></header>
 <main><div id="msg"></div><div id="app"><p class="mut">Loading…</p></div>
-<footer>Only the screens and units you are allowed to use are shown.<br>KMR Apps · Format KMR/MOB/F-01 · Rev 02</footer></main>
+<footer>Only the screens and units you are allowed to use are shown.<br>KMR Apps · Format KMR/MOB/F-01 · Rev 03</footer></main>
 <script>
 /* the unit: from the address, else the last one used on this phone */
 (function () { const u = new URL(location.href); if (!u.searchParams.get("co")) { try { const p = JSON.parse(localStorage.getItem("kmr-portal") || "null"); if (p && p.slug) { u.searchParams.set("co", p.slug); history.replaceState(null, "", u); } } catch (e) {} } })();
 </script>
-<script src="/it/apps/qp-core.js"></script>
+<script src="/it/apps/qp-core.js"></script><script src="/it/apps/kmr-passkey.js?v=20270101a"></script>
 <script>
 (function () {
   "use strict";
@@ -40,6 +40,7 @@ main{padding:12px;max-width:720px;margin:auto}
     { c: "jwk", t: "Job work in & out", s: "Send out and receive back", p: "/it/jobwork.html", col: "#7c3aed" },
     { c: "hrms", t: "Shift schedule", s: "Plan who works which shift", p: "/it/hrm-shift.html", col: "#0d9488" },
     { c: "rvc", t: "Review Calendar", s: "Today's reviews with live figures", p: "/it/revcal.html", h: "cal", col: "#1e40af" },
+    { c: "dwm", t: "My daily work (DWM)", s: "Mark today's reviews done, missed or concession", p: "/it/dwm-me.html", col: "#174b80" },
     { c: "rej", t: "Rejection & rework entry", s: "Scrap, rework or hold - choose on the screen", p: "/it/rejection.html", h: "ent", col: "#dc2626" },
     { c: "idl", t: "Machine idle", s: "Machine stoppage and reasons", p: "/it/idle.html", col: "#ea580c" },
   ];
@@ -68,12 +69,25 @@ main{padding:12px;max-width:720px;margin:auto}
       const cards = list.map((a) => `<a class="app" href="${esc(href(a))}"><i style="background:${a.col}">${esc(a.t.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase())}</i><b>${esc(a.t)}</b><span>${esc(a.s)}</span></a>`);
       if (waOk) cards.unshift(`<a class="app" href="#wa"><i style="background:#16a34a">WA</i><b>WhatsApp reports</b><span>Send unit, invoice, rejection, attendance and idle machine reports to your WhatsApp groups</span></a>`);
       $("#app").innerHTML = `${unitsRow}${cards.length ? `<p class="step">Mobile screens</p><div class="grid">${cards.join("")}</div>` : waOk === null ? '<p class="mut">Loading…</p>' : '<div class="msg">No mobile screen is open for you in this unit.</div>'}`;
+      pkCard();
     }
     document.querySelectorAll("[data-u]").forEach((b) => (b.onclick = () => {
       cur = b.dataset.u; const x = units.find((y) => y.slug === cur);
       try { const old = JSON.parse(localStorage.getItem("kmr-portal") || "{}"); localStorage.setItem("kmr-portal", JSON.stringify({ ...old, slug: cur, name: x ? x.name : old.name })); } catch (e) {}
       const url = new URL(location.href); url.searchParams.set("co", cur); history.replaceState(null, "", url); draw();
     }));
+  }
+  /* ---- fingerprint / Face ID: offered once on this phone, until it is turned on ---- */
+  async function pkCard() {
+    const P = window.KMRPasskey; if (!P || P.saved() || !(await P.available())) return;
+    try { if (localStorage.getItem("kmr-pk-later") && Date.now() - +localStorage.getItem("kmr-pk-later") < 7 * 864e5) return; } catch (e) { /* ignore */ }
+    const box = document.createElement("div"); box.className = "wa"; box.id = "pkCard";
+    box.innerHTML = '<h3>Sign in with fingerprint / Face ID</h3><p class="mut" style="margin:2px 0 10px;font-size:14px">Next time open KMR Mobile with your fingerprint or face instead of typing the password.</p><button class="wabtn" id="pkOn" style="background:#174b80">Turn on for this phone</button><p style="text-align:center;margin:8px 0 0"><button class="ghostb" id="pkLater">Later</button></p><div id="pkM"></div>';
+    const app = $("#app"); if ($("#pkCard")) return; app.prepend(box);
+    $("#pkLater").onclick = () => { try { localStorage.setItem("kmr-pk-later", String(Date.now())); } catch (e) { /* ignore */ } box.remove(); };
+    $("#pkOn").onclick = async () => { const m = $("#pkM"); m.innerHTML = '<p class="mut">Follow your phone\'s fingerprint / Face ID prompt…</p>';
+      try { const l = await P.enable(QP.sb); box.innerHTML = '<div class="msg ok">Fingerprint / Face ID is on for ' + esc(l) + '. Next time press \u201cSign in with fingerprint / Face ID\u201d.</div>'; }
+      catch (e) { m.innerHTML = '<div class="msg">' + esc(e.message) + '</div>'; } };
   }
   /* ---- WhatsApp reports: the 9:30 unit report and invoice report of this unit, sent to WhatsApp groups with one tap (allowed logins only) ---- */
   const NAMES = { evening: ["Unit report", "Sales value, dispatch, stock sheets"], sales: ["Invoice report", "Product wise sales report"], rejection: ["Rejection report", "Last updated entries: scrap, rework and hold"],

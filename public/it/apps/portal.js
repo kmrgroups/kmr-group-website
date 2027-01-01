@@ -106,20 +106,24 @@
       <section class="panel"><div class="form">
         <div class="co">${logo(brand)}<div>${esc(brand.name)}<small>${SLUG ? "Your KMR apps" : "KMR Group of Companies"}</small></div></div>
         <h1>Welcome</h1><p class="sub">Sign in once — the same login opens every app your company uses.</p>
+        <div id="pkBox" hidden><button class="btn block" type="button" id="pkGo" style="margin-bottom:10px">🔒 Sign in with fingerprint / Face ID</button><p class="sub" id="pkWho" style="margin:-4px 0 12px;font-size:13px"></p><div class="msg" id="pkMsg"></div><p class="sub" style="text-align:center;margin:0 0 10px">— or use your password —</p></div>
         <form id="lf">
-          <label class="f">Email<div class="in"><input name="email" type="email" autocomplete="username" required></div></label>
+          <label class="f">E-mail or user name<div class="in"><input name="email" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required placeholder="name@company.com or your user name"></div></label>
           <label class="f">Password<div class="in"><input name="password" type="password" autocomplete="current-password" required><button type="button" class="eye" aria-label="Show password">👁</button></div></label>
           <div class="msg" id="lm">${esc(note || "")}</div>
           <button class="btn block" type="submit">Sign in</button>
         </form>
-        <div class="links"><button id="forgot" type="button">Forgot password? Reset it with a code sent to your e-mail</button></div>
+        <div class="links"><button id="forgot" type="button">Forgot password?</button></div>
         <form id="rf" hidden>
-          <p class="sub" style="margin:6px 0 10px"><b>Reset your password</b> — we e-mail you a 6-digit code (valid 10 minutes).</p>
-          <label class="f">Email<div class="in"><input name="email" type="email" autocomplete="username" required></div></label>
+          <p class="sub" style="margin:6px 0 10px"><b>Reset your password.</b> With an e-mail: we send you a 6-digit code (valid 10 minutes). With a user name (or no access to your e-mail): your administrator approves it.</p>
+          <label class="f">E-mail or user name<div class="in"><input name="email" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required></div></label>
           <button class="btn block" type="button" id="rsend">Send the code to my e-mail</button>
+          <button class="btn block ghost" type="button" id="rask" style="margin-top:8px">Ask my administrator to approve a new password</button>
+          <div id="rcode">
           <label class="f" style="margin-top:12px">Code from the e-mail<div class="in"><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digits"></div></label>
           <label class="f">New password (at least 8 characters)<div class="in"><input name="pw1" type="password" autocomplete="new-password" minlength="8"><button type="button" class="eye" aria-label="Show password">👁</button></div></label>
           <label class="f">New password again<div class="in"><input name="pw2" type="password" autocomplete="new-password" minlength="8"></div></label>
+          </div>
           <div class="msg" id="rm"></div>
           <button class="btn block" type="submit">Set the new password and sign in</button>
           <div class="links"><button id="rback" type="button">Back to sign in</button></div>
@@ -127,17 +131,47 @@
       </div></section></div>`;
     window.KMR_SCENE && window.KMR_SCENE($("#vis"));
     const f = $("#lf"), msg = $("#lm");
+    const LOGIN = (v) => { v = String(v || "").trim().toLowerCase(); return !v || v.includes("@") ? v : v + "@u.kmr-groups.com"; };   // a user name is kept as <name>@u.kmr-groups.com (never receives mail)
+    // fingerprint / Face ID, when this phone has it turned on
+    (async () => { const P = window.KMRPasskey, sv = P && P.saved(); if (!sv || !(await P.available())) return;
+      $("#pkBox").hidden = false; $("#pkWho").textContent = "For " + sv.login + " on this phone.";
+      $("#pkGo").onclick = async () => { const pm = $("#pkMsg"); pm.className = "msg"; pm.textContent = "Waiting for your fingerprint / Face ID…";
+        try { await P.signIn(sb); start(); } catch (e) { pm.textContent = e.message; } }; })();
     f.querySelector(".eye").onclick = () => { const i = f.password; i.type = i.type === "password" ? "text" : "password"; };
     f.onsubmit = async (e) => {
       e.preventDefault(); msg.className = "msg"; msg.textContent = "Signing in…";
-      const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
-      if (error) { msg.textContent = /Invalid login/i.test(error.message) ? "Wrong email or password." : error.message; return; }
+      const { error } = await sb.auth.signInWithPassword({ email: LOGIN(f.email.value), password: f.password.value });
+      if (error) { msg.textContent = /Invalid login/i.test(error.message) ? "Wrong e-mail / user name or password." : error.message; return; }
       start();
     };
     // forgot password: a 6-digit code by e-mail, then a new password - all on this screen
     const rf = $("#rf"), rm = $("#rm"), show = (reset) => { f.hidden = reset; $("#forgot").parentNode.hidden = reset; rf.hidden = !reset; };
-    $("#forgot").onclick = () => { rf.email.value = f.email.value.trim(); show(true); rm.textContent = ""; };
-    $("#rback").onclick = () => show(false);
+    const modeFor = () => { const isMail = rf.email.value.includes("@"); $("#rsend").hidden = !isMail; $("#rcode").hidden = !isMail && !REQ(); rf.code.closest("label").hidden = !!REQ(); };
+    const REQ = () => { try { return JSON.parse(localStorage.getItem("kmr-pwreq") || "null"); } catch (e) { return null; } };
+    let poll = null;
+    const waitApproval = () => {
+      const q = REQ(); if (!q) return; clearInterval(poll); rf.email.value = q.login; $("#rsend").hidden = true; $("#rask").hidden = true; $("#rcode").hidden = true;
+      rm.className = "msg ok"; rm.textContent = `Request sent for ${q.login}. Your administrator gets an e-mail. Keep this screen open — the new-password boxes appear here as soon as they approve.`;
+      const check = async () => {
+        const { data } = await sb.rpc("kmr_pw_request_status", { p_id: q.id, p_token: q.token });
+        if (data === "approved") { clearInterval(poll); $("#rcode").hidden = false; rf.code.closest("label").hidden = true; rm.className = "msg ok"; rm.textContent = "Approved. Type your new password twice and press the button (within 30 minutes)."; rf.pw1.focus(); }
+        else if (data === "rejected" || data === "expired" || data === "used") { clearInterval(poll); localStorage.removeItem("kmr-pwreq"); $("#rask").hidden = false; modeFor(); rm.className = "msg"; rm.textContent = data === "rejected" ? "Your administrator did not approve it. Please speak to them." : "This request has expired. Ask again."; }
+      };
+      check(); poll = setInterval(check, 8000);
+    };
+    $("#forgot").onclick = () => { rf.email.value = f.email.value.trim(); show(true); rm.textContent = ""; modeFor(); if (REQ()) waitApproval(); };
+    rf.email.oninput = modeFor;
+    $("#rask").onclick = async () => {
+      const login = rf.email.value.trim().toLowerCase(); rm.className = "msg"; if (!login) { rm.textContent = "Type your e-mail or user name first."; return; }
+      $("#rask").disabled = true; rm.textContent = "Sending the request…";
+      try { const r = await fetch("/it/console/api/auth/pw-request", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ login }) }); const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(j.error || "Could not send the request. Please try again.");
+        localStorage.setItem("kmr-pwreq", JSON.stringify({ id: j.id, token: j.token, login, at: Date.now() })); waitApproval();
+      } catch (e) { rm.textContent = e.message; }
+      $("#rask").disabled = false;
+    };
+    if (REQ() && Date.now() - REQ().at < 2 * 864e5) setTimeout(() => $("#forgot").click(), 0);
+    $("#rback").onclick = () => { clearInterval(poll); show(false); };
     rf.querySelector(".eye").onclick = () => { const t = rf.pw1.type === "password" ? "text" : "password"; rf.pw1.type = t; rf.pw2.type = t; };
     $("#rsend").onclick = async () => {
       const email = rf.email.value.trim(); rm.className = "msg"; if (!email) { rm.textContent = "Enter your e-mail first."; return; }
@@ -150,13 +184,14 @@
     };
     rf.onsubmit = async (e) => {
       e.preventDefault(); rm.className = "msg";
-      const email = rf.email.value.trim(), code = rf.code.value.trim();
-      if (!/^\d{6}$/.test(code)) { rm.textContent = "Type the 6-digit code from the e-mail."; return; }
+      const email = LOGIN(rf.email.value), code = rf.code.value.trim(), q = REQ();
+      if (!q && !/^\d{6}$/.test(code)) { rm.textContent = "Type the 6-digit code from the e-mail."; return; }
       if (rf.pw1.value.length < 8) { rm.textContent = "The new password must have at least 8 characters."; return; }
       if (rf.pw1.value !== rf.pw2.value) { rm.textContent = "The two new passwords are not the same."; return; }
       rm.textContent = "Saving…";
-      const { data, error } = await sb.rpc("kmr_pw_reset_otp", { p_email: email, p_code: code, p_password: rf.pw1.value });
+      const { data, error } = q ? await sb.rpc("kmr_pw_request_finish", { p_id: q.id, p_token: q.token, p_password: rf.pw1.value }) : await sb.rpc("kmr_pw_reset_otp", { p_email: email, p_code: code, p_password: rf.pw1.value });
       if (error || !data || !data.ok) { rm.textContent = (data && data.error) || (error && error.message) || "Could not reset the password."; return; }
+      if (q) localStorage.removeItem("kmr-pwreq");
       rm.className = "msg ok"; rm.textContent = "Password changed. Signing you in…";
       const si = await sb.auth.signInWithPassword({ email, password: rf.pw1.value });
       if (si.error) { show(false); f.email.value = email; msg.className = "msg ok"; msg.textContent = "Password changed. Sign in with the new password."; return; }
@@ -264,8 +299,10 @@
     $("#out").onclick = async () => { await sb.auth.signOut(); try { localStorage.removeItem("kmr-portal"); } catch (e) {} loginView(); };
     $("#drn").onclick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); digitalNotice(); };
     $("#pw").onclick = () => {
-      dialog("Change password", `<label class="f">New password<div class="in"><input id="np1" type="password" minlength="8" autocomplete="new-password"></div></label><label class="f">Repeat new password<div class="in"><input id="np2" type="password" minlength="8" autocomplete="new-password"></div></label><span class="msg" id="npm"></span>`,
+      dialog("Change password", `<label class="f">New password<div class="in"><input id="np1" type="password" minlength="8" autocomplete="new-password"></div></label><label class="f">Repeat new password<div class="in"><input id="np2" type="password" minlength="8" autocomplete="new-password"></div></label><span class="msg" id="npm"></span><div id="pkSet" hidden style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><b>Fingerprint / Face ID</b><p style="margin:4px 0 8px;color:var(--muted);font-size:13px">Sign in on this phone with your fingerprint or Face ID instead of typing the password.</p><button class="btn ghost" id="pkOn" type="button">Turn on for this device</button> <span class="msg" id="pkm"></span></div>`,
         `<button class="btn" id="npSave">Save password</button>`);
+      (async () => { const P = window.KMRPasskey; if (!P || !(await P.available())) return; $("#pkSet").hidden = false; if (P.saved()) { $("#pkOn").textContent = "Set it up again on this device"; $("#pkm").className = "msg ok"; $("#pkm").textContent = "On for " + P.saved().login; }
+        $("#pkOn").onclick = async () => { const pm = $("#pkm"); pm.className = "msg"; pm.textContent = "Follow your phone's fingerprint / Face ID prompt…"; try { const l = await P.enable(sb); pm.className = "msg ok"; pm.textContent = "Done. Next time press \u201cSign in with fingerprint / Face ID\u201d (" + l + ")."; } catch (e) { pm.textContent = e.message; } }; })();
       $("#npSave").onclick = async () => {
         const a = $("#np1").value, b = $("#np2").value, m = $("#npm");
         if (a.length < 8) { m.textContent = "Use at least 8 characters."; return; }
@@ -939,46 +976,51 @@
   async function usersView(note) {
     setView("users");
     const m = mainEl(); m.innerHTML = adminHead("Users & access", "One list for all your KMR apps. Choose what each person may do in each app.") + `<p class="msg">Loading…</p>`; bindBack();
-    const [{ data: list, error }, { data: c }] = await Promise.all([sb.rpc("kmr_admin_users", { p_slug: SLUG }), sb.rpc("kmr_admin_company", { p_slug: SLUG })]);
+    const [{ data: list, error }, { data: c }, { data: reqs }] = await Promise.all([sb.rpc("kmr_admin_users", { p_slug: SLUG }), sb.rpc("kmr_admin_company", { p_slug: SLUG }), sb.rpc("kmr_admin_pw_requests", { p_slug: SLUG })]);
     if (error) { m.querySelector(".msg").textContent = error.message; return; }
     const tools = [...((c && c.tools) || []), { code: "ops", name: "Operations Master" }].filter((t) => t.code !== "pnl" || DEV);   // Profit & Loss is set by KMR only, so company administrators do not see it here
     const label = (code, v) => (ROLE_OPTS.other.find((o) => o[0] === v) || ["", "—"])[1];
     m.innerHTML = adminHead("Users & access", "One list for all your KMR apps. Choose what each person may do in each app.") + `
       ${note ? `<div class="card" style="border-color:#1E7B4A;background:#E7F8EF;margin-bottom:14px">${note}</div>` : ""}
-      <p><button class="btn" id="addU">+ Add a person</button></p>
+      ${(reqs || []).length ? `<div class="card" style="border-color:#B45309;background:#FFF7E6;margin-bottom:14px"><b>Password requests waiting for your approval</b><p style="margin:4px 0 8px;color:var(--muted);font-size:13px">These people pressed "Forgot password". Approve only if you know it is really them (for example, they asked you in person or by phone). After you approve, they set the new password on their own screen within 30 minutes.</p>
+        ${reqs.map((q) => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)"><span style="flex:1;min-width:200px"><b>${esc(q.name || q.login)}</b> · ${esc(q.login)}<br><small style="color:var(--muted)">Asked ${esc(new Date(q.at).toLocaleString("en-IN"))}</small></span><button class="btn" data-pwok="${esc(q.id)}" style="height:34px">Approve</button><button class="btn ghost" data-pwno="${esc(q.id)}" style="height:34px;color:#B00E28">Reject</button></div>`).join("")}</div>` : ""}
+      <p><button class="btn" id="addU">+ Add a person</button> <small style="color:var(--muted)">People without an e-mail get a <b>user name</b> and password. Administrators and KMR can set a new password for anyone in this list.</small></p>
       <style>.ua-tbl [data-sno]{position:sticky;left:0;z-index:3;background:#fff;min-width:52px;max-width:52px;box-sizing:border-box}.ua-tbl thead [data-sno],.ua-tbl thead .ua-p{background:#F5F7FB;z-index:4}.ua-tbl .ua-p{position:sticky;left:52px;z-index:3;background:#fff;min-width:200px;max-width:200px;box-sizing:border-box;box-shadow:2px 0 0 var(--line)}@media(max-width:700px){.ua-tbl .ua-p{position:static;box-shadow:none}}</style>
       <div class="card" style="padding:0;overflow:auto"><table class="ua-tbl" style="width:100%;border-collapse:collapse;font-size:14px">
         <thead><tr style="background:#F5F7FB;text-align:left"><th class="ua-p" style="padding:10px 12px">Person</th>${tools.map((t) => `<th style="padding:10px 12px">${esc(t.name)}</th>`).join("")}<th style="padding:10px 12px">Last sign-in</th><th></th></tr></thead>
         <tbody>${(list || []).map((u) => `<tr style="border-top:1px solid var(--line)">
-          <td class="ua-p" style="padding:10px 12px;overflow-wrap:anywhere"><b>${esc(u.name || u.email.split("@")[0])}</b>${u.is_admin ? ' <span class="pill ok">Admin</span>' : ""}<br><small style="color:var(--muted)">${esc(u.email)}</small></td>
+          <td class="ua-p" style="padding:10px 12px;overflow-wrap:anywhere"><b>${esc(u.name || u.email.split("@")[0])}</b>${u.is_admin ? ' <span class="pill ok">Admin</span>' : ""}<br><small style="color:var(--muted)">${u.username ? "User name: " + esc(u.username) : esc(u.email)}</small></td>
           ${tools.map((t) => `<td style="padding:10px 12px">${u.roles && u.roles[t.code] ? `<span class="pill">${esc(label(t.code, u.roles[t.code]))}</span>` : '<small style="color:var(--muted)">No access</small>'}</td>`).join("")}
           <td style="padding:10px 12px"><small>${u.last_sign_in ? esc(new Date(u.last_sign_in).toLocaleDateString()) : u.has_login ? "Never" : "No login yet"}</small></td>
           <td style="padding:10px 12px;white-space:nowrap;text-align:right"><button class="btn ghost" data-edit="${esc(u.email)}" style="height:34px">Edit</button></td></tr>`).join("")}</tbody></table></div>`;
     bindBack();
     const edit = (u) => {
-      const isNew = !u; u = u || { email: "", name: "", is_admin: false, roles: {} };
+      const isNew = !u; u = u || { email: "", name: "", is_admin: false, roles: {} }; const isU = !!u.username;
       dialog(isNew ? "Add a person" : `Edit ${u.name || u.email}`, `
-        <div class="ug"><label class="f">Email<div class="in"><input id="uE" type="email" value="${esc(u.email)}"></div></label>
+        <div class="ug"><label class="f">E-mail<div class="in"><input id="uE" type="email" value="${isU ? "" : esc(u.email)}" placeholder="Leave empty if the person has no e-mail"${isU ? " disabled" : ""}></div></label>
+        <label class="f">User name (for a person without an e-mail)<div class="in"><input id="uU" value="${esc(u.username || "")}" placeholder="e.g. ravi.kumar — letters, numbers, dot, dash" autocapitalize="none"${!isNew ? " disabled" : ""}></div></label>
         <label class="f">Name<div class="in"><input id="uN" value="${esc(u.name || "")}"></div></label>
         ${tools.map((t) => `<label class="f">${esc(t.name)}${t.code === "pnl" && !DEV ? " (given by KMR only)" : ""}<div class="in"><select id="uR_${t.code}"${t.code === "pnl" && !DEV ? " disabled title='Profit & Loss access is given by KMR only'" : ""}>${ROLE_OPTS.other.map((o) => `<option value="${o[0]}" ${((u.roles || {})[t.code] || "") === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select></div></label>`).join("")}
         </div>
         <label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="uA" ${u.is_admin ? "checked" : ""}> Company administrator (Administration pages, users, company details)</label>
-        ${isNew || u.has_login === false ? `<label class="f">Password for a new login<div class="in"><input id="uP" type="text" placeholder="${isNew ? "At least 8 characters — only if this email has no KMR login yet" : "This person has no login yet — set a password (at least 8 characters)"}"></div></label>` : (u.login_owned || DEV ? `<label class="f">New password (optional${DEV && !u.login_owned ? " — developer: sets it without a code" : ""})<div class="in"><input id="uP" type="text" placeholder="Leave empty to keep the current password. If you change the e-mail, this is the password for the new e-mail's login (only if it has none yet)"></div></label>` : `<label class="f">Password (only if you change the e-mail)<div class="in"><input id="uP" type="text" placeholder="Needed only when the new e-mail has no KMR login yet"></div></label>`)}
+        ${isNew || u.has_login === false ? `<label class="f">Password for a new login<div class="in"><input id="uP" type="text" placeholder="${isNew ? "At least 8 characters — only if this email has no KMR login yet" : "This person has no login yet — set a password (at least 8 characters)"}"></div></label>` : `<label class="f">Set a new password (optional)<div class="in"><input id="uP" type="text" placeholder="Leave empty to keep the current password · at least 8 characters"></div></label>`}
         <span class="msg" id="uM"></span>`,
         `<button class="btn" id="uSave">Save</button>${isNew ? "" : `<button class="btn ghost" id="uDel" style="color:#B00E28">Remove from all apps</button>`}`);
       const dl = document.querySelector(".veil .dlg"); if (dl) dl.classList.add("wide");
       $("#uSave").onclick = async () => {
         const msg = $("#uM"); msg.className = "msg"; msg.textContent = "Saving…";
         const roles = {}; tools.forEach((t) => (roles[t.code] = $("#uR_" + t.code).value));
-        const pw = $("#uP") ? $("#uP").value.trim() : "", newE = $("#uE").value.trim(), changed = !isNew && newE.toLowerCase() !== String(u.email).toLowerCase();
+        const pw = $("#uP") ? $("#uP").value.trim() : "", uname = $("#uU").value.trim().toLowerCase(), newE = isU ? u.email : $("#uE").value.trim(), changed = !isNew && !isU && newE.toLowerCase() !== String(u.email).toLowerCase();
+        if (isNew && !newE && !uname) { msg.textContent = "Type an e-mail, or a user name for a person without an e-mail."; return; }
+        if (isNew && !newE && pw.length < 8) { msg.textContent = "Set a password (at least 8 characters) for this user name."; return; }
         if (changed && !confirm(`Change the e-mail from ${u.email} to ${newE}?\n\nThe person will sign in with the new e-mail. Their access moves to it, and ${u.email} is removed from all apps.`)) { msg.textContent = ""; return; }
-        const r = await sb.rpc("kmr_admin_save_user", { p_slug: SLUG, p: { email: newE, name: $("#uN").value.trim(), is_admin: $("#uA").checked, roles, password: isNew || u.has_login === false || changed ? pw : "" } });
+        const r = await sb.rpc("kmr_admin_save_user", { p_slug: SLUG, p: { email: newE, username: newE ? "" : uname, name: $("#uN").value.trim(), is_admin: $("#uA").checked, roles, password: isNew || u.has_login === false || changed ? pw : "" } });
         if (r.error) { msg.textContent = r.error.message; return; }
         if (changed) { const rm = await sb.rpc("kmr_admin_remove_user", { p_slug: SLUG, p_email: u.email }); if (rm.error) { msg.textContent = "The new e-mail was added, but the old one could not be removed: " + rm.error.message; return; } }
-        if (!changed && !isNew && u.has_login !== false && (u.login_owned || DEV) && pw) { const rp = await sb.rpc("kmr_admin_reset_password", { p_slug: SLUG, p_email: u.email, p_password: pw }); if (rp.error) { msg.textContent = rp.error.message; return; } }
+        if (!changed && !isNew && u.has_login !== false && pw) { const rp = await sb.rpc("kmr_admin_reset_password", { p_slug: SLUG, p_email: u.email, p_password: pw }); if (rp.error) { msg.textContent = rp.error.message; return; } }
         document.querySelector(".veil")?.remove();
         const em = esc($("#uE") ? $("#uE").value : u.email);
-        usersView(r.data && r.data.new_login ? `<b>Saved.</b> Send this person the link <b>${esc(location.origin + "/it/app/" + SLUG)}</b>, their email and the password you set. They can change it under "Change password".` : `<b>Saved.</b> Access updated in every app.${isNew ? " This email already had a KMR login — they use their existing password." : ""}`);
+        usersView(r.data && r.data.new_login ? `<b>Saved.</b> Send this person the link <b>${esc(location.origin + "/it/app/" + SLUG)}</b>, their ${newE ? "e-mail" : "user name <b>" + esc(uname) + "</b>"} and the password you set. They can change it under "Change password".` : `<b>Saved.</b> Access updated in every app.${isNew ? " This email already had a KMR login — they use their existing password." : ""}`);
       };
       if ($("#uDel")) $("#uDel").onclick = async () => {
         if (!confirm(`Remove ${u.email} from all your KMR apps?`)) return;
@@ -988,6 +1030,12 @@
       };
     };
     $("#addU").onclick = () => edit(null);
+    document.querySelectorAll("[data-pwok],[data-pwno]").forEach((b) => (b.onclick = async () => {
+      const ok = !!b.dataset.pwok, q = (reqs || []).find((x) => x.id === (b.dataset.pwok || b.dataset.pwno));
+      if (ok && !confirm(`Approve a new password for ${q ? q.name || q.login : "this person"}?\n\nApprove only if you know it is really them.`)) return;
+      const r = await sb.rpc("kmr_admin_pw_decide", { p_slug: SLUG, p_id: q.id, p_ok: ok });
+      usersView(r.error ? esc(r.error.message) : ok ? `<b>Approved.</b> ${esc(q.name || q.login)} can now set a new password on their screen (within 30 minutes).` : "<b>Rejected.</b> The password stays as it is.");
+    }));
     document.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => edit((list || []).find((x) => x.email === b.dataset.edit))));
   }
 

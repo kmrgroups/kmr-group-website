@@ -170,6 +170,8 @@ dcg:[
 ['GST','Section 143 CGST Act','Job work','Goods sent for job work go on a returnable challan; the register shows what has not come back so that it can be received within the period the Act allows.']
 ],
 dwm:[
+['ISO','7.5.3','Control of documented information','Each review can be marked from the phone (KMR Mobile \u203a My daily work) only by the person whose sheet it is (their Login) or by an editor; every mark is kept with who, when, the previous state and the reason for a miss or concession (approver and new date), so the record cannot be changed without trace.'],
+['ISO','7.1.6','Organizational knowledge','The check points of every review (what to check) are kept on the sheet with the review and shown on the phone, so each review is held the same way every time.'],
 ['ISO','5.1.1','Leadership and commitment - general','Each employee\u2019s reviews are planned for every day of the month from their frequency and ticked off (completed, missed or concession) when the review and its record are complete.'],
 ['ISO','5.3','Organizational roles, responsibilities and authorities','Every review has an owner (Responsibility), a frequency (daily, weekly days or specific dates) and a duration, and every employee has a DWM sheet of their own.'],
 ['IATF','5.3.1','Organizational roles, responsibilities and authorities - supplemental','Responsibility for the customer and plant reviews is assigned and reported to the Executive Director on a fixed cadence.'],
