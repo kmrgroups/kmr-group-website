@@ -22,7 +22,7 @@
   const taskBtn = (o) => (canTask() ? `<button class="btn o s noprint" data-task="${taskPool.push(Object.assign({ source_app: "dwm", source_label: "DWM adherence", source_url: `/it/dwm.html?kmr=1&co=${encodeURIComponent(QP.slug || "")}#go=dash` }, o)) - 1}">→ Task</button>` : "");
   const fix1 = (v) => (v == null ? "—" : v.toFixed(1) + "%");
 
-  let M = today().slice(0, 7), emps = [], empId = "", doc = null, canEdit = false, canStruct = false, ctx = null, local = DEMO, view = "std", sel = null, adding = false, staffLoaded = false, deptF = "";
+  let M = today().slice(0, 7), emps = [], empId = "", doc = null, canEdit = false, canStruct = false, manage = false, ctx = null, local = DEMO, view = "std", sel = null, adding = false, staffLoaded = false, deptF = "";
   const pend = {}; let saveT = null;
   const sheetKey = (id = empId, m = M) => "dwm:" + m + ":" + id;
   const curEmp = () => emps.find((e) => e.id === empId) || null;
@@ -64,15 +64,17 @@
   window.addEventListener("beforeunload", () => { try { Object.keys(pend).forEach((k) => localStorage.setItem(lk(k), JSON.stringify(pend[k]))); } catch (e) { /* ignore */ } });
 
   async function loadStaff() {
-    if (staffLoaded) return; const s = await getDoc("staff"); emps = (s && s.emps) || []; staffLoaded = true;
+    if (staffLoaded) return; const s = await getDoc("staff"); emps = ((s && s.emps) || []).map((e) => { const x = Object.assign({}, e); delete x.own; Object.defineProperty(x, "own", { value: !!e.own, enumerable: false }); return x; }); staffLoaded = true;
+    manage = DEMO || local ? ctx.role === "admin" : !!(s && s.manage);   // company administrators and KMR keep the employee list; nobody opens another person's sheet
     if (!empId) { try { empId = localStorage.getItem(lk("last")) || ""; } catch (e) { empId = ""; } }
-    if (!emps.some((e) => e.id === empId)) empId = emps[0] ? emps[0].id : "";
+    if (!emps.some((e) => e.id === empId)) empId = (emps.find(own) || emps[0] || {}).id || "";
   }
   function normalise(d) {
     d = Object.assign(D.emptyDoc(), d || {}); d.acts = d.acts || []; d.log = d.log || {}; d.off = d.off || [0]; d.acts.forEach((a) => { a.id = a.id || D.newId(); a.wd = a.wd || []; a.dates = a.dates || []; a.cells = a.cells || OFF.repeat(31); });
     return d;
   }
-  async function loadSheet() { doc = empId ? normalise(await getDoc(sheetKey())) : null; }
+  const own = (e) => !!e && (DEMO || local || e.own);   // each DWM is private: only the person whose Login is on the row sees it
+  async function loadSheet() { doc = empId && own(curEmp()) ? normalise(await getDoc(sheetKey())) : null; }
 
   /* ================= the employee's sheet ================= */
   const W = { a: 40, b: 330, c: 150, d: 230, e: 90, day: 32, ad: 63, x: 30 };
@@ -90,15 +92,15 @@
     const vw = 'style="position:sticky;left:0;width:var(--vw,900px)"';
     const title = "DAILY WORK MANAGEMENT" + (e.desig ? " – " + e.desig.toUpperCase() : "") + " (ACHIEVE " + tgt + "%)";
     let h = `<div class="emp noprint"><label>Employee <select id="emp" class="sel">${emps.map((x) => `<option value="${x.id}" ${x.id === empId ? "selected" : ""}>${esc(x.name || "(no name)")}${x.desig ? " · " + esc(x.desig) : ""}</option>`).join("")}</select></label>
-      ${canStruct ? `<button class="btn o s" id="emp_add">＋ Add employee</button><button class="btn o s" id="emp_del">Remove employee</button>` : ""}
+      ${manage ? `<button class="btn o s" id="emp_add">＋ Add employee</button><button class="btn o s" id="emp_del">Remove employee</button>` : ""}
       <span style="width:12px"></span><button class="btn o s" id="pv">‹</button><input type="month" id="mon" class="sel" value="${M}"><button class="btn o s" id="nx">›</button>
       <span class="wdoff">Weekly off:</span>${D.WD_ORDER.map((w) => `<label class="wdoff"><input type="checkbox" data-off="${w}" ${doc.off.includes(w) ? "checked" : ""}${ro}> ${D.WD[w]}</label>`).join("")}
       <label class="wdoff">Target <input type="number" id="tgt" min="1" max="100" value="${tgt}" style="width:58px"${ro}> %</label>
       <span id="svst" class="mut" style="font-size:12px"></span><span style="flex:1"></span><button class="btn s" id="prt">⎙ Print / PDF</button></div>
-      <p class="note noprint" style="margin:0 0 8px">${canStruct ? "" : "<b>The table is locked.</b> You can mark the planned days (C completed, X missed, E concession) and record the reasons; only an administrator can change anything else. "}<b>How it works:</b> add a review, choose its frequency and the days are planned automatically — <b>Daily</b> = every day except the weekly-off days, <b>Weekly</b> = the days you tick, <b>Specific dates</b> = the dates you type. Click a day to mark it <b>C</b> completed, <b>X</b> missed or <b>E</b> concession (or type the letter). Everything saves as you type.</p>
+      <p class="note noprint" style="margin:0 0 8px">${canStruct ? "" : "<b>This sheet is private to you.</b> You can mark the planned days (C completed, X missed, E concession) and record the reasons; only an administrator can change anything else. "}<b>How it works:</b> add a review, choose its frequency and the days are planned automatically — <b>Daily</b> = every day except the weekly-off days, <b>Weekly</b> = the days you tick, <b>Specific dates</b> = the dates you type. Click a day to mark it <b>C</b> completed, <b>X</b> missed or <b>E</b> concession (or type the letter). Everything saves as you type.</p>
       <div class="xl no-sno" data-nofilter><div class="xs" id="xs"><table>${col}<tbody>`;
     h += `<tr class="t1"><td colspan="40"><div style="position:sticky;left:0;width:var(--vw,900px);height:76px;line-height:76px;text-align:center"><span id="xlogo" style="position:absolute;left:0;top:0;line-height:0"></span><span id="xtitle">${esc(title)}</span></div></td></tr>`;
-    h += `<tr class="t2"><td colspan="2" class="fa" style="left:0">Name: <input class="cell" id="f_name" style="width:70%;display:inline-block" value="${esc(e.name)}" placeholder="[enter name]"${ro}></td><td colspan="3">Department: <input class="cell" id="f_dept" style="width:38%;display:inline-block" value="${esc(e.dept)}" placeholder="[department]"${ro}> Designation: <input class="cell" id="f_des" style="width:22%;display:inline-block" value="${esc(e.desig)}" placeholder="[designation]"${ro}> <span class="noprint" title="The e-mail or user name this person signs in with. It opens this sheet in KMR Mobile › My daily work, where they mark their own reviews.">Login: <input class="cell" id="f_login" style="width:22%;display:inline-block" value="${esc(e.login || "")}" placeholder="[e-mail or user name]" autocapitalize="none"${ro}></span></td><td colspan="8">Period: ${monthName(M)}</td><td colspan="9">O = Plan &nbsp; C = Completed</td><td colspan="10">X = Missed &nbsp; E = Concession</td><td colspan="8">– = Off / not scheduled</td></tr>`;
+    h += `<tr class="t2"><td colspan="2" class="fa" style="left:0">Name: <input class="cell" id="f_name" style="width:70%;display:inline-block" value="${esc(e.name)}" placeholder="[enter name]"${ro}></td><td colspan="3">Department: <input class="cell" id="f_dept" style="width:38%;display:inline-block" value="${esc(e.dept)}" placeholder="[department]"${ro}> Designation: <input class="cell" id="f_des" style="width:22%;display:inline-block" value="${esc(e.desig)}" placeholder="[designation]"${ro}> <span class="noprint" title="The e-mail or user name this person signs in with. It opens this sheet in KMR Mobile › My daily work, where they mark their own reviews.">Login: <input class="cell" id="f_login" style="width:22%;display:inline-block" value="${esc(e.login || "")}" placeholder="[e-mail or user name]" autocapitalize="none"${manage ? "" : " disabled"}></span></td><td colspan="8">Period: ${monthName(M)}</td><td colspan="9">O = Plan &nbsp; C = Completed</td><td colspan="10">X = Missed &nbsp; E = Concession</td><td colspan="8">– = Off / not scheduled</td></tr>`;
     h += `<tr class="t3"><th class="fa" rowspan="2">Sl #</th><th class="fb" rowspan="2">Activity</th><th rowspan="2">Responsibility</th><th rowspan="2">Frequency</th><th rowspan="2">Time / duration</th>` + Array.from({ length: 31 }, (_, i) => `<th class="c${i + 1 === dayNo ? " cur" : ""}">${i + 1}</th>`).join("") + `<th colspan="3">Adherence</th><th rowspan="2" class="noprint"></th></tr>`;
     h += `<tr class="t4">` + Array.from({ length: 31 }, (_, i) => `<th>${i + 1 <= n ? D.WD[D.dow(M, i + 1)] : OFF}</th>`).join("") + `<th>Plan</th><th>Actual</th><th>%</th></tr>`;
     h += `<tr class="band"><td colspan="40"><div ${vw}><input class="cell w" id="f_sec" style="width:70%" value="${esc(doc.section)}" placeholder="Type the heading of these reviews (e.g. Business leadership and management commitments)"${ro}></div></td></tr>`;
@@ -138,11 +140,19 @@
     const have = new Set(emps.map((e) => e.hrm).filter(Boolean)), haveN = new Set(emps.map((e) => String(e.name || "").trim().toLowerCase()));
     const list = (hrm || []).filter((s) => !have.has(s.code) && !haveN.has(String(s.name || "").trim().toLowerCase()));
     const pick = hrm && hrm.length ? `<select id="ne_pick" class="sel" style="min-width:260px"><option value="">Choose from the staff list…</option>${list.map((s) => `<option value="${esc(s.code)}">${esc(s.name)} · ${esc(s.code)}</option>`).join("")}<option value="__other">Not in the list — type the name</option></select>` : "";
-    return `<div class="emp noprint" id="addbox" style="background:#f1f7fb;border:1px solid var(--line);border-radius:10px;padding:10px"><b>New employee</b>${pick}<input id="ne_name" placeholder="Name *"${pick ? " readonly" : ""}><input id="ne_des" placeholder="Designation (e.g. Plant Head)"><input id="ne_dep" placeholder="Department"><button class="btn s" id="ne_ok">Add</button>${emps.length ? '<button class="btn o s" id="ne_no">Cancel</button>' : ""}</div>`;
+    return `<div class="emp noprint" id="addbox" style="background:#f1f7fb;border:1px solid var(--line);border-radius:10px;padding:10px"><b>New employee</b>${pick}<input id="ne_name" placeholder="Name *"${pick ? " readonly" : ""}><input id="ne_des" placeholder="Designation (e.g. Plant Head)"><input id="ne_login" placeholder="Login: e-mail or user name *" autocapitalize="none"><input id="ne_dep" placeholder="Department"><button class="btn s" id="ne_ok">Add</button>${emps.length ? '<button class="btn o s" id="ne_no">Cancel</button>' : ""}</div>`;
   };
   async function drawSheet() {
-    if (canStruct && (adding || !emps.length)) await loadHrm();
-    if (!canStruct && !emps.length) { $("#sheet").innerHTML = `<p class="mut">No employee has a DWM yet. An administrator adds the employees here.</p>`; return; }
+    if (manage && (adding || !emps.length)) await loadHrm();
+    if (!manage && !emps.length) { $("#sheet").innerHTML = `<p class="mut">Your login is not linked to a DWM sheet yet. Ask your administrator to add you here with your e-mail or user name in the <b>Login</b> box.</p>`; return; }
+    if (emps.length && !own(curEmp())) { const e = curEmp();
+      $("#sheet").innerHTML = (adding ? addForm() : "") + `<div class="emp noprint"><label>Employee <select id="emp" class="sel">${emps.map((x) => `<option value="${x.id}" ${x.id === empId ? "selected" : ""}>${esc(x.name || "(no name)")}${x.desig ? " · " + esc(x.desig) : ""}${own(x) ? " (you)" : ""}</option>`).join("")}</select></label>
+        ${manage ? `<button class="btn o s" id="emp_add">＋ Add employee</button><button class="btn o s" id="emp_del">Remove employee</button>` : ""}</div>
+        <div class="card" style="max-width:720px;margin-top:10px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff"><h3 style="margin:0 0 6px">🔒 ${esc(e.name || "This person")}'s DWM is private</h3>
+        <p class="mut" style="margin:0 0 12px">Each person's Daily Work Management sheet, its marks and its adherence figures can be seen only by that person, when they sign in with their own login (desktop or KMR Mobile › My daily work).</p>
+        ${manage ? `<label style="display:block;font-weight:700;margin-bottom:6px">Their login (e-mail or user name) <input class="cell" id="f_login" value="${esc(e.login || "")}" placeholder="e-mail or user name" autocapitalize="none" style="display:block;width:100%;max-width:360px;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:8px"></label><p class="mut" style="font-size:12px;margin:4px 0 0">${e.login ? "Saved as you type. They see this sheet after they sign in." : "<b>No login yet</b> — nobody can see this sheet until you type their e-mail or user name here."}</p>` : ""}</div>`;
+      return; }
+    canEdit = canStruct = true;   // the person's own sheet: they plan and mark it
     if (!emps.length) { $("#sheet").innerHTML = `<h3 style="margin:4px 0">Daily Work Management</h3><p class="mut">Add the first employee — each employee gets an empty monthly DWM sheet of their own.</p>` + addForm(); return; }
     const keep = $("#xs"), sx = keep ? keep.scrollLeft : 0, sy = keep ? keep.scrollTop : 0, wy = window.scrollY;
     prevHas = false; if (canStruct && !doc.acts.length) { try { const p = await getDoc(sheetKey(empId, prevMonth(M))); prevHas = !!(p && p.acts && p.acts.length); } catch (e) { prevHas = false; } }
@@ -232,7 +242,8 @@
         const pk = $("#ne_pick") ? $("#ne_pick").value : "";
         if ($("#ne_pick") && !pk) { say("Choose the employee from the staff list."); return; }
         const name = $("#ne_name").value.trim(); if (!name) { say("Type the employee’s name."); return; }
-        const x = { id: D.newId(), name, desig: $("#ne_des").value.trim(), dept: $("#ne_dep").value.trim() }; if (pk && pk !== "__other") x.hrm = pk; emps.push(x); empId = x.id; adding = false; await putDoc("staff", { emps }); say("Employee added.", true); await go("sheet");
+        const lg = ($("#ne_login") ? $("#ne_login").value : "").trim().toLowerCase(); if (!lg) { say("Type the person's login (e-mail or user name) — only they will see their DWM."); return; }
+        const x = { id: D.newId(), name, desig: $("#ne_des").value.trim(), dept: $("#ne_dep").value.trim(), login: lg }; if (pk && pk !== "__other") x.hrm = pk; emps.push(x); empId = x.id; adding = false; await putDoc("staff", { emps }); say("Employee added.", true); await go("sheet");
       }
       else if (b.id === "emp_del") { const x = curEmp(); if (!x || !confirm("Remove " + x.name + " and ALL their DWM sheets (every month)? This cannot be undone.")) return; await flush(); await delEmpDocs(x.id); emps = emps.filter((y) => y.id !== x.id); empId = emps[0] ? emps[0].id : ""; await putDoc("staff", { emps }); say("Employee removed.", true); await go("sheet"); }
       else if (b.dataset.task !== undefined) { if (window.KMRTask && taskPool[+b.dataset.task]) KMRTask.assign([taskPool[+b.dataset.task]]); }
@@ -286,7 +297,7 @@
   async function drawDash() {
     await flush(); await loadStaff();
     const el = $("#dash"); if (!emps.length) { el.innerHTML = `<p class="mut">There are no employees yet. Add them in the <b>DWM</b> tab — each employee gets a sheet and their adherence appears here.</p>`; return; }
-    taskPool = []; const docs = await getMonthDocs(M), depts = [...new Set(emps.map((e) => e.dept).filter(Boolean))].sort(), list = emps.filter((e) => !deptF || e.dept === deptF);
+    taskPool = []; const docs = await getMonthDocs(M), depts = [...new Set(emps.map((e) => e.dept).filter(Boolean))].sort(), list = emps.filter((e) => own(e) && (!deptF || e.dept === deptF));
     const S = D.summary(list, docs, M, today(), 98), tg = S.target, T = S.total, withPlan = S.rows.filter((r) => r.T.plan > 0), below = withPlan.filter((r) => r.light === "r" || r.light === "a").length, noSheet = S.rows.filter((r) => !r.T.plan);
     const k = (v, s, c) => `<div class="kpi" style="--c:${c}"><b>${v}</b><span>${s}</span></div>`, lt = (v) => (v == null ? "var(--b1)" : v >= tg ? "var(--g)" : v >= tg - 8 ? "var(--a)" : "var(--r)");
     const sorted = withPlan.slice().sort((a, b) => (a.pctTo ?? a.pct ?? 0) - (b.pctTo ?? b.pct ?? 0));
