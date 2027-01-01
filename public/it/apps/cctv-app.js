@@ -196,7 +196,7 @@
   const TPL = { hik: (u, p, ip, n, q) => `rtsp://${u}:${p}@${ip}:554/Streaming/Channels/${n}0${q}`, dahua: (u, p, ip, n, q) => `rtsp://${u}:${p}@${ip}:554/cam/realmonitor?channel=${n}&subtype=${q === "1" ? 0 : 1}`, cpp: (u, p, ip, n, q) => `rtsp://${u}:${p}@${ip}:554/cam/realmonitor?channel=${n}&subtype=${q === "1" ? 0 : 1}` };
   function drawSetup() {
     const el = $("#setup"), has = !!S.d.base_url;
-    el.innerHTML = `<div class="guide">One time per unit. Do these 3 steps on the always-on PC at the unit (the one on the same network as the recorder). Your camera passwords stay in the file on that PC. They are never saved in KMR.</div>
+    el.innerHTML = `<div id="rec"></div><details><summary style="cursor:pointer;font-weight:700;margin:6px 0">Manual set-up (only if the unit has no KMR ERP bridge PC)</summary><div class="guide">One time per unit. Do these 3 steps on the always-on PC at the unit (the one on the same network as the recorder). Your camera passwords stay in the file on that PC. They are never saved in KMR.</div>
     <h3>Step 1 · Make the set-up file</h3>
     <div class="frm"><div><span class="lbl">Recorder / camera brand</span><select id="sb"><option value="hik">Hikvision (and Hik-OEM)</option><option value="dahua">Dahua</option><option value="cpp">CP Plus</option></select></div>
     <div><span class="lbl">Recorder IP address</span><input id="si" placeholder="192.168.1.64"></div><div><span class="lbl">Recorder user name</span><input id="su" placeholder="admin"></div><div><span class="lbl">Recorder password</span><input id="sp" type="password" autocomplete="off"></div><div><span class="lbl">Number of cameras</span><input id="sn" type="number" min="1" max="64" value="4"></div><div><span class="lbl">Picture quality</span><select id="sq"><option value="1">Clear (main stream)</option><option value="2">Light (sub stream, for slow internet)</option></select></div></div>
@@ -209,7 +209,8 @@
     <h3>Step 3 · Open the secure tunnel and save its address here</h3>
     <p>Install the free <b>Cloudflare Tunnel</b> (cloudflared) on the same PC and point a tunnel address to <code>http://localhost:1984</code>. It needs no router change. Paste the https address it gives you below.</p>
     ${adm() ? `<div class="row"><input class="grow" id="bu" placeholder="https://cctv-unit1.yourdomain.com" value="${esc(S.d.base_url)}"><button class="btn" id="bsv">Save address</button>${has ? `<button class="btn o" id="brt">Change secret key</button>` : ""}</div>` : `<div class="lock mut">Only the administrator can save the tunnel address.</div>`}
-    <p class="mut">Status: ${has ? `<span class="chip g">Address saved</span> <span id="bst">checking…</span>` : `<span class="chip x">Not connected</span>`}</p>`;
+    <p class="mut">Status: ${has ? `<span class="chip g">Address saved</span> <span id="bst">checking…</span>` : `<span class="chip x">Not connected</span>`}</p></details>`;
+    drawRecorders();
     let cfg = ""; const so = $("#so"), dl = $("#sd");
     $("#sg").onclick = () => {
       const n = Math.max(1, Math.min(64, +V("sn") || 1)), u = encodeURIComponent(V("su")), p = encodeURIComponent(V("sp")), ip = V("si").trim();
@@ -223,6 +224,34 @@
     if ($("#bsv")) $("#bsv").onclick = async () => { try { done(await call("kmr_cctv_relay_set", { p_url: V("bu"), p_rotate: false })); say("Address saved.", true); drawSetup(); } catch (e) { say(e.message); } };
     if ($("#brt")) $("#brt").onclick = async () => { if (!confirm("A new secret key stops the old links. You must download the file again and restart go2rtc on the unit PC. Continue?")) return; try { done(await call("kmr_cctv_relay_set", { p_url: S.d.base_url, p_rotate: true })); say("New secret key made. Make the file again (Step 1).", true); drawSetup(); } catch (e) { say(e.message); } };
     if (has) fetch(base() + "/api/streams", { cache: "no-store" }).then((r) => (r.ok ? ($("#bst").textContent = "Relay is reachable ✔") : Promise.reject())).catch(() => { const b = $("#bst"); if (b) b.textContent = "Relay is not reachable yet. Check the unit PC, go2rtc and the tunnel."; });
+  }
+
+  /* ---------- recorders seen by the unit's ERP bridge PC: the login is locked here in the browser with that PC's own key, so only that PC can open it ---------- */
+  async function lockLogin(pub, txt) {
+    const k = await crypto.subtle.importKey("jwk", { kty: "RSA", n: pub.n, e: pub.e, alg: "RSA-OAEP", ext: true }, { name: "RSA-OAEP", hash: "SHA-1" }, false, ["encrypt"]);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "RSA-OAEP" }, k, new TextEncoder().encode(txt)));
+    let b = ""; ct.forEach((x) => (b += String.fromCharCode(x))); return btoa(b);
+  }
+  async function drawRecorders() {
+    const box = $("#rec"); if (!box) return; let d;
+    try { d = await call("kmr_cctv_recorders"); } catch (e) { box.innerHTML = ""; return; }
+    const rs = d.recorders || []; if (!rs.length) { box.innerHTML = ""; return; }
+    const reach = (r) => { const x = r.reach; if (!x) return `<span class="chip x">Not checked yet</span>`; const o = x.open || [];
+      return x.ping || o.length ? `<span class="chip g">Reached ✓</span> <small class="mut">video port ${o.includes(554) ? "open" : "<b style=\"color:#b00e28\">closed — switch on RTSP (Real Time Streaming Protocol) port 554 on the recorder</b>"}</small>` : `<span class="chip x">Not reachable from ${esc(d.pc || "the PC")}</span>`; };
+    const rl = d.relay, live = rl && rl.url;
+    box.innerHTML = `<div class="guide"><b>Automatic set-up through the ERP bridge PC</b> (${esc(d.pc || "unit PC")}${d.pc_ip && d.pc_ip.length ? " · " + esc(d.pc_ip.join(", ")) : ""}${d.seen ? " · checked " + dt(d.seen) : ""}). Type each recorder's login once. It is locked here with that PC's own key, so only that PC can open it — KMR never sees the password. The cameras then appear in Live view by themselves, usually within 30 minutes.</div>
+      <p class="mut">Camera relay: ${live ? `<span class="chip g">Running</span> <small>${esc(rl.note || "")}</small>` : `<span class="chip x">Not running yet</span>`}</p>
+      <table><thead><tr><th>S.No</th><th>Recorder</th><th>Checked from the PC</th><th>Login</th><th>Cameras</th></tr></thead><tbody>${rs.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.label || r.host)}</b><br><small class="mut">${esc(r.host)}</small></td><td>${reach(r)}</td>
+      <td>${r.has_login ? `<span class="chip g">Saved</span> <small class="mut">${esc(r.login_by || "")} · ${dt(r.login_at)}</small><br>` : ""}${adm() ? `<div class="frm" style="margin-top:6px"><div><span class="lbl">Brand</span><select data-rb="${i}"><option value="hik"${r.brand === "hik" || !r.brand ? " selected" : ""}>Hikvision (and Hik-OEM)</option><option value="dahua"${r.brand === "dahua" ? " selected" : ""}>Dahua</option><option value="cpp"${r.brand === "cpp" ? " selected" : ""}>CP Plus</option></select></div><div><span class="lbl">Recorder user name</span><input data-ru="${i}" placeholder="admin" autocomplete="off"></div><div><span class="lbl">Recorder password</span><input data-rp="${i}" type="password" autocomplete="new-password"></div><div><span class="lbl">&nbsp;</span><button class="btn" data-rs="${i}">${r.has_login ? "Change login" : "Save login"}</button></div></div>` : `<small class="mut">Only the administrator can set it.</small>`}</td>
+      <td>${(r.channels || []).length ? esc(r.channels.length + " found") : "—"}</td></tr>`).join("")}</tbody></table>`;
+    box.querySelectorAll("[data-rs]").forEach((b) => (b.onclick = async () => {
+      const i = +b.dataset.rs, r = rs[i], u = box.querySelector(`[data-ru="${i}"]`).value.trim(), pw = box.querySelector(`[data-rp="${i}"]`).value;
+      if (!u || !pw) { say("Type the recorder's user name and password."); return; }
+      if (!d.pub || !d.pub.n) { say("The unit PC has not sent its key yet. Try again in 30 minutes."); return; }
+      try { const enc = await lockLogin(d.pub, JSON.stringify({ u, p: pw })); await call("kmr_cctv_recorder_login", { p_host: r.host, p_enc: enc, p_brand: box.querySelector(`[data-rb="${i}"]`).value });
+        say("Login saved and locked for " + (d.pc || "the unit PC") + ". The cameras appear in Live view by themselves, usually within 30 minutes.", true); drawRecorders(); }
+      catch (e) { say(e.message); }
+    }));
   }
 
   /* ---------- view log ---------- */
