@@ -34,7 +34,7 @@ window.EINV = (() => {
   const typing = () => { const a = document.activeElement; return a && a.id && a.id.startsWith('ei_'); };
   async function top() {
     try { await load(); paintTop(); } catch (e) { say(e.message); }
-    clearInterval(timer); timer = setInterval(async () => { if (!document.getElementById('einv_top') || hashGo() !== 'gov' || !D || D.cfg.mode === 'off') return clearInterval(timer); if (document.hidden || typing()) return; try { await load(); if (!typing()) paintTop(); } catch { /* next time */ } }, 30000);
+    clearInterval(timer); timer = setInterval(async () => { if (!document.getElementById('einv_top') || !D || D.cfg.mode === 'off') return clearInterval(timer); if (document.hidden || typing()) return; try { await load(); if (!typing()) paintTop(); } catch { /* next time */ } }, 30000);
   }
   // Settings
   const sel = (id, v, o) => `<select id="${id}">${o.map(([k, t]) => `<option value="${k}" ${String(v) === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
@@ -81,5 +81,7 @@ window.EINV = (() => {
       await load(); paintTop();
     } catch (x) { say(x.message); } finally { if (b.isConnected) b.disabled = false; }
   });
-  return { top, settings, qr };
+  // the job of one invoice in the current Work mode (off: none)
+  async function job(id) { await load(); if (!D.cfg || D.cfg.mode === 'off') return null; return D.jobs.find((j) => j.inv_id === id && j.mode === D.cfg.mode) || null; }
+  return { top, settings, qr, job };
 })();
