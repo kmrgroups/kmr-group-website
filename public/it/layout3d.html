@@ -1,0 +1,125 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="/it/apps/sso.js"></script><script src="/it/company-config.js"></script>
+<title>Layout 3D Viewer · KMR Apps</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#7c3aed;--b2:#2563eb;--g:#16a34a;--a:#d97706;--r:#dc2626;--nv:#0c1a3a}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--nv);color:#fff;position:sticky;top:0;z-index:40}
+header h1{font-size:18px;margin:0}header small{opacity:.8;font-size:12px}header a{color:#fff;font-size:13px}
+.clogo{width:42px;height:42px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;flex:none}.clogo img{max-width:36px;max-height:36px;object-fit:contain}
+main{width:100%;padding:0 2vw 14px}
+.tabs2{display:flex;gap:4px;flex-wrap:wrap;margin:0 -2vw 12px;padding:8px 2vw 0;border-bottom:2px solid var(--line);position:sticky;top:62px;z-index:35;background:var(--bg)}
+.tabs2 a{padding:9px 14px;font-weight:700;color:var(--mut);text-decoration:none;border-radius:10px 10px 0 0;cursor:pointer}.tabs2 a.on{background:var(--card);color:var(--nv);border:1px solid var(--line);border-bottom:2px solid var(--card);margin-bottom:-2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0}
+.card h2{font-size:16px;margin:0 0 4px}.note{font-size:12.5px;color:var(--mut);margin:0 0 8px}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;color:#fff;background:linear-gradient(90deg,var(--b1),var(--b2));cursor:pointer;font:inherit;font-weight:700}.btn.o{background:var(--card);color:var(--b1);border:2px solid var(--b1)}.btn.s{padding:5px 11px;font-size:13px}.btn.red{background:#dc2626}
+.btn:disabled{opacity:.5;cursor:default}
+#msg .msg{padding:10px 12px;border-radius:12px;margin:10px 0;background:#fee2e2;color:#991b1b;font-weight:600}#msg .msg.ok{background:#dcfce7;color:#166534}
+.wrap{display:grid;grid-template-columns:330px minmax(0,1fr);gap:12px;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.side .card{padding:12px}.side h3{margin:0 0 6px;font-size:14px;color:var(--nv)}
+.side label{display:flex;flex-direction:column;font-size:12.5px;font-weight:700;color:#334155;gap:3px;margin:6px 0}
+.side input,.side select{font:inherit;font-weight:400;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:100%}
+.side input[type=range]{padding:0}.side .row{display:flex;gap:8px}.side .row>*{flex:1}
+.side .ck{flex-direction:row;align-items:center;gap:8px;font-weight:600}.side .ck input{width:auto}
+.drop{border:2px dashed #a78bfa;border-radius:12px;padding:16px;text-align:center;background:#faf5ff;cursor:pointer}
+.drop.on{background:#ede9fe}.drop b{display:block;font-size:15px;color:#5b21b6}
+.chips{display:flex;flex-wrap:wrap;gap:5px}.chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}.chip.on{border-color:var(--b1);background:#ede9fe;color:#4c1d95}
+.vbox{position:relative;height:calc(100vh - 200px);min-height:420px;border-radius:14px;overflow:hidden;background:#0c1a3a;border:1px solid var(--line)}
+.vbox .hint{position:absolute;left:10px;bottom:10px;background:rgba(12,26,58,.78);color:#fff;font-size:12.5px;padding:6px 10px;border-radius:9px;pointer-events:none;max-width:70%}
+.vbox .tools{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;z-index:5}
+.vbox .tools .btn{box-shadow:0 4px 14px #0004}
+.walk{position:absolute;right:12px;bottom:12px;display:none;grid-template-columns:repeat(3,46px);gap:5px;z-index:5}.walk.on{display:grid}.walk button{height:46px;border-radius:10px;border:0;background:rgba(255,255,255,.88);font-size:19px;cursor:pointer}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:#cbd5e1;text-align:center;padding:20px;font-size:15px}
+.l3d-lab{background:rgba(12,26,58,.78);color:#fff;font:600 12px system-ui,sans-serif;padding:2px 7px;border-radius:6px;white-space:nowrap}
+.sc{overflow:auto;max-height:55vh}
+table{border-collapse:collapse;width:100%;font-size:13.5px;table-layout:auto}th,td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{position:sticky;top:0;background:#eef2f7;z-index:2;font-size:12px;text-transform:uppercase;color:#334155}
+td input,td select{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:7px;width:100%;min-width:60px}td input.n{min-width:62px;text-align:right}td input[type=color]{padding:0;height:30px;min-width:40px}
+tr.sel td{background:#f5f3ff}
+.stats{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px}.stats span{background:#f1f5f9;border-radius:8px;padding:3px 8px}
+.std{font-size:11.5px;color:#475569;background:#f1f5f9;border-radius:8px;padding:5px 8px;margin-top:8px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}.shot img{width:100%;display:block}.shot div{padding:8px 10px;font-size:13px}.shot input{font:inherit;width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:7px;margin-top:4px}
+footer{font-size:11.5px;color:var(--mut);text-align:center;margin:16px 0}
+/* presentation: full screen, one picture per slide */
+#pres{position:fixed;inset:0;background:#0b1020;z-index:3000;display:none;color:#fff}#pres.on{display:flex;flex-direction:column}
+#pres .ph{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px 18px 0}#pres img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+#pres .pt{padding:10px 22px 14px;display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}#pres .pt h2{margin:0;font-size:22px;flex:1 1 400px}#pres .pt .s{font-size:13px;opacity:.85;flex:1 1 100%}
+#pres .pn{display:flex;gap:8px;align-items:center}#pres button{border:1px solid #fff6;background:#fff1;color:#fff;border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}
+@media print{header,.tabs2,#msg,.noprint,footer,.vbox .tools{display:none!important}.card{break-inside:avoid;border:0}.shot{break-inside:avoid}body{background:#fff}main{padding:0}.sc{max-height:none;overflow:visible}}
+[hidden]{display:none!important}
+</style></head><body>
+<header><div class="clogo" id="clogo" hidden></div><div style="flex:1;min-width:0"><h1>Layout 3D Viewer · sketch to real 3D view</h1><small><span id="co"></span> · <span id="role"></span> · Layout <span id="ref">not saved yet</span></small></div><a href="#" id="home">← KMR Apps</a></header>
+<main>
+<div class="tabs2" id="tabs"><a data-t="std">Standards alignment</a><a data-t="view">3D layout</a><a data-t="list">Saved layouts</a><a data-t="rep">Pictures &amp; report</a><a data-t="pres">Presentation</a><a data-t="log">Change log</a></div>
+<div id="msg"></div>
+<section id="t-std" hidden><div class="card" id="stdhost"></div></section>
+<section id="t-view" hidden>
+ <div class="wrap">
+  <div class="side">
+   <div class="card">
+    <h3>1 · Upload the layout sketch</h3>
+    <div class="drop" id="drop"><b>Drop the file here or tap to choose</b><span class="note">CAD drawing (DXF) · PDF · picture (JPG, PNG)</span></div>
+    <input type="file" id="file" accept=".dxf,.pdf,.png,.jpg,.jpeg,.webp,.dwg" hidden>
+    <p class="note" id="srcinfo" style="margin-top:6px">AutoCAD DWG: open it in AutoCAD and use <b>Save As → DXF</b>, or print it to PDF, then upload that file.</p>
+    <div id="pdfopts" hidden><div class="row"><label>PDF page<select id="pg"></select></label><label>Drawing scale 1 :<input id="sc" type="number" min="1" step="1" value="100"></label></div></div>
+    <label>Real width of the layout (metres)<input id="rw" type="number" min="1" step="0.1"></label>
+    <div class="row"><label>Shortest wall line (m)<input id="mw" type="number" min="0.2" step="0.1" value=""></label><label>&nbsp;<button class="btn o s" id="redetect" type="button">Read again</button></label></div>
+    <div class="stats" id="stats"></div>
+    <div class="row" style="margin-top:8px"><button class="btn o s" id="sample" type="button">Try a sample factory</button></div>
+   </div>
+   <div class="card">
+    <h3>2 · Camera angle</h3>
+    <div class="chips" id="views"></div>
+   </div>
+   <div class="card">
+    <h3>3 · Design theme</h3>
+    <div class="chips" id="themes"></div>
+    <div class="row"><label>Wall height (m)<input id="wh" type="number" min="1" max="30" step="0.5" value="5"></label><label>Wall thickness (m)<input id="wt" type="number" min="0.05" max="1" step="0.01" value="0.23"></label></div>
+    <label class="ck"><input type="checkbox" id="glass">Glass walls (see inside)</label>
+    <label class="ck"><input type="checkbox" id="roof">Roof and trusses</label>
+    <label class="ck"><input type="checkbox" id="sk" checked>Show the sketch on the floor</label>
+    <label>Sketch on floor — how strong<input type="range" id="sko" min="0.1" max="1" step="0.05" value="0.55"></label>
+    <label class="ck"><input type="checkbox" id="lab" checked>Names on items</label>
+    <label class="ck"><input type="checkbox" id="ppl" checked>People (for size)</label>
+   </div>
+   <div class="card">
+    <h3>4 · Lighting</h3>
+    <div class="chips" id="lights"></div>
+    <label>Sun direction<input type="range" id="saz" min="0" max="360" step="5" value="225"></label>
+    <label>Sun height<input type="range" id="sel" min="3" max="88" step="1" value="55"></label>
+    <label class="ck"><input type="checkbox" id="sh" checked>Shadows</label>
+   </div>
+  </div>
+  <div>
+   <div class="card noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px">
+    <input id="nm" placeholder="Layout name (for example Unit-2 machine shop)" style="flex:1 1 260px;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:9px">
+    <button class="btn" id="save" type="button">💾 Save layout</button><button class="btn o" id="new" type="button">New</button>
+   </div>
+   <div class="vbox" id="vbox"><div class="empty" id="empty">Upload a layout sketch (DXF, PDF or picture) or press <b>&nbsp;Try a sample factory&nbsp;</b> to see it in 3D.</div>
+    <div class="tools"><button class="btn s" id="shot" type="button">📷 Add picture to report</button><button class="btn o s" id="png" type="button">⬇ Save picture</button><button class="btn o s" id="full" type="button">⛶ Full screen</button></div>
+    <div class="hint" id="hint">Drag to turn · right-drag to move · wheel to zoom · tap an item to select it</div>
+    <div class="walk" id="walk"><span></span><button data-m="f" title="Forward">▲</button><span></span><button data-m="l" title="Turn left">⟲</button><button data-m="b" title="Back">▼</button><button data-m="r" title="Turn right">⟳</button></div>
+   </div>
+   <div class="card" style="margin-top:12px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><h2 style="flex:1">Items in the layout <span class="note" id="icount"></span></h2>
+     <label class="note" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="place"> Tap the floor to move the selected item there</label>
+     <button class="btn s" id="add" type="button">+ Add item</button></div>
+    <p class="note">Found from the drawing. Change the type, name, size or colour here and the 3D view follows. X and Y are the centre in metres from the bottom-left corner.</p>
+    <div class="sc"><table><thead><tr><th>Sl no</th><th>Name</th><th>Type</th><th>X (m)</th><th>Y (m)</th><th>Length (m)</th><th>Width (m)</th><th>Height (m)</th><th>Turn (°)</th><th>Colour</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="std">ISO 9001 7.1.3 Infrastructure · IATF 16949 7.1.3.1 Plant, facility and equipment planning · APQP 2.13 / 3.5 Floor plan layout</div>
+   </div>
+  </div>
+ </div>
+</section>
+<section id="t-list" hidden><div class="card"><h2>Saved layouts</h2><p class="note">Open a saved layout to see it in 3D again. Deleting asks twice and is written to the change log.</p><div class="sc"><table><thead><tr><th>Sl no</th><th>Layout ref</th><th>Name</th><th>Sketch file</th><th>Items</th><th>Made by</th><th>Last change</th><th></th></tr></thead><tbody id="lrows"></tbody></table></div></div></section>
+<section id="t-rep" hidden><div id="repbody"></div></section>
+<section id="t-log" hidden><div class="card"><h2>Change log</h2><p class="note">Permanent record of every new layout, change and delete — date, time, user and what changed.</p><div class="sc"><table><thead><tr><th>Sl no</th><th>Date &amp; time</th><th>Layout ref</th><th>What</th><th>By (user ID)</th><th>Details</th></tr></thead><tbody id="grows"></tbody></table></div><div class="std">ISO 9001 7.5.3 Control of documented information</div></div></section>
+<footer>Report format KMR/L3D/F-01 · Rev 00 · 02-Jan-2027 · KMR Apps · Layout 3D Viewer</footer>
+</main>
+<div id="pres"><div class="ph"><img id="pimg" alt=""></div><div class="pt"><h2 id="ptit"></h2><div class="pn"><button id="pprev">◀</button><span id="pno"></span><button id="pnext">▶</button><button id="pexit">Exit</button></div><div class="s" id="pstd"></div></div></div>
+<script src="/it/apps/kmr-ui.js"></script><script src="/it/apps/back.js"></script><script src="/it/apps/qp-core.js?v=20270102a"></script><script src="/it/apps/standards.js?v=20270102a"></script><script src="/it/apps/kmr-report.js?v=20270102a"></script>
+<script src="/it/apps/l3d-parse.js?v=20270102a"></script>
+<script type="module" src="/it/apps/l3d-3d.js?v=20270102a"></script>
+<script src="/it/apps/l3d-app.js?v=20270102a"></script>
+</body></html>

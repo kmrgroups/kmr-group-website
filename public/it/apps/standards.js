@@ -505,6 +505,18 @@ kpi:[
 ['ISO','10.2','Nonconformity and corrective action','Each missed target becomes a corrective action task in ActionTrack with owner, due date and KPI gap.'],
 ['IATF','10.2.3','Problem solving','Missed targets with repeated misses are traced to a root cause written in the action plan.'],
 ['VDA','P6 / P7','Process analysis and customer care (VDA 6.3)','Process results and customer satisfaction measures are monitored against targets.']],
+l3d:[
+['ISO','7.1.3','Infrastructure - buildings, workspace and process equipment','The layout sketch (DXF from CAD, PDF or a picture) is read at its real size and shown in 3D with the building, columns, machines, racks, tanks and doors, so the infrastructure is seen and checked before anything is built or moved.','view'],
+['ISO','7.1.4','Environment for the operation of processes','Day, morning, evening, cloudy and night lighting with LED high-bay lights show how the floor looks and where it is dark; walk-through at eye level checks aisles and working space.','view'],
+['ISO','6.3','Planning of changes','A new layout can be compared with the current one from the same camera angles before the change is approved; every saved version is kept with the change log.','view'],
+['ISO','7.5.2','Creating and updating documented information','Each saved layout has a unique reference number; the report prints the customer logo, a unique report reference number and the format number, revision and date on every page.','rep'],
+['ISO','7.5.3','Control of documented information','Every new layout, change and delete is written to a permanent log with date, time, user and what changed; deleting asks twice.','log'],
+['ISO','7.4','Communication','3D pictures from chosen angles, themes and lighting are put in the report and in full-screen presentation for customers, management and the team.','pres'],
+['IATF','7.1.3.1','Plant, facility and equipment planning','The plant layout is evaluated in 3D (material flow, machine spacing, aisles, storage) by a multidisciplinary team before it is changed; the pictures and report are kept as the record.','view'],
+['IATF','8.3.3.2','Manufacturing process design input','Floor plan and equipment sizes from the layout are available as input when a new line or cell is designed.','view'],
+['APQP','2.13 / 3.5','Floor plan layout','The floor plan layout of APQP phases 2 and 3 is shown in 3D with every machine, inspection table and storage place, so the team can check flow and space before the process is released.','view'],
+['VDA','P3.1 / P6.4','Process planning - infrastructure, workplace and storage','Workplace layout, storage racks and transport ways are shown in 3D for the process audit questions on infrastructure and material flow.','view']
+],
 rvc:[
 ['ISO','9.1.1','Monitoring, measurement, analysis and evaluation - general','Every department has a review with its check points; each point shows the live figure from the KMR apps (sales, production, breakdowns, rejection, calibration, audits, HR).'],
 ['ISO','9.1.3','Analysis and evaluation','Points outside target are marked red on the review card and counted on the dashboard.','cur'],
