@@ -65,7 +65,7 @@ window.ASN = (() => {
     const b = box(); if (!b || !D) return; const docs = D.docs || [];
     b.innerHTML = `<h3>ASN (Advance Shipping Notice) in the SEG portal</h3>
       ${docs.length ? `<div class="sc"><table class="lt"><thead><tr><th>Sl no</th><th>Part</th><th>ASN no.</th><th class="n">Qty</th><th>Packets</th><th>Status</th><th>When / by</th><th>Note</th></tr></thead><tbody>${docs.map((d, k) => `<tr><td>${k + 1}</td><td>${esc(d.item_code || '')}</td><td><b>${esc(d.asn_code || '—')}</b></td><td class="n">${esc(d.qty || '')}</td><td>${esc(d.packets || '')} ${esc(d.package_type || '')}</td><td>${stat(d)}</td><td>${at(d.at)}<br><span class="mut">${esc(d.by_user || '')} · ${esc(d.login_email || '')}</span></td><td>${esc(d.msg || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      ${logins()}${msg ? `<p class="note">${msg}</p>` : ''}
+      ${!docs.length && (inv.extra || {}).asn_no ? `<p class="note"><b>ASN in the SEG portal: ${esc(inv.extra.asn_no)}</b>${inv.extra.asn_status ? ' · ' + esc(String(inv.extra.asn_status).replace(/_/g, ' ')) : ''}${inv.extra.asn_grn ? ' · SEG GRN (Goods Receipt Note) ' + esc(inv.extra.asn_grn) : ''}</p>` : ''}${logins()}${msg ? `<p class="note">${msg}</p>` : ''}
       ${(D.logins || []).length ? (P ? planTable() : `<div class="row"><button class="btn" data-asn="check">${busy ? 'Checking with SEG…' : 'Check with SEG'}</button><span class="mut">Shows the SEG schedule, packets and weight for this invoice. Nothing is sent.</span></div>`) : ''}`;
   }
 
@@ -131,7 +131,8 @@ window.ASN = (() => {
   async function show(i) {
     if (!isSeg(i) || i.status !== 'issued') return; if (!inv || inv.id !== i.id) { P = null; pick.lines = {}; pick.veh = 'seg'; pick.invKind = 'app'; } inv = i;
     try { D = await call('kmr_asn_load', { p_inv: i.id }); } catch (e) { const b = box(); if (b) b.innerHTML = `<h3>ASN (Advance Shipping Notice) in the SEG portal</h3><p class="note">${esc(e.message)}</p>`; return; }
-    draw(); if (!P && !busy && (D.logins || []).length && !(D.docs || []).some((d) => d.status !== 'failed') && canEdit()) check();
+    draw(); if (!P && !busy && (D.logins || []).length && !(D.docs || []).some((d) => d.status !== 'failed') && !(i.extra || {}).asn_no && canEdit()) check();
   }
-  return { show, isSeg };
+  const sync = async (force) => { try { return await post({ act: 'sync', force: !!force }); } catch (e) { return null; } };
+  return { show, isSeg, sync };
 })();
