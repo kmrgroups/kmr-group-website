@@ -112,7 +112,7 @@ async function route(){const go=hashGo();if(go!==S.go){S.view=null;S.e=null;S.go
   if(go==='sr'){try{await srLoad();drawSr()}catch(e){say(e.message)}return}
   try{await load();paint()}catch(e){say(e.message)}}
 const asnm=()=>window.ASN?Promise.resolve():S.asL||(S.asL=new Promise((ok,no)=>{const c=document.createElement('script');c.src='/it/apps/inv-asn.js?v=20270102b';c.onload=ok;c.onerror=()=>{S.asL=null;no(new Error('This part could not be loaded. Please try again.'))};document.head.appendChild(c)}));
-const bzm=()=>window.BOSCH?Promise.resolve():S.bzL||(S.bzL=new Promise((ok,no)=>{const c=document.createElement('script');c.src='/it/apps/inv-bosch.js?v=20270102a';c.onload=ok;c.onerror=()=>{S.bzL=null;no(new Error('This part could not be loaded. Please try again.'))};document.head.appendChild(c)}));
+const bzm=()=>window.BOSCH?Promise.resolve():S.bzL||(S.bzL=new Promise((ok,no)=>{const c=document.createElement('script');c.src='/it/apps/inv-bosch.js?v=20270102b';c.onload=ok;c.onerror=()=>{S.bzL=null;no(new Error('This part could not be loaded. Please try again.'))};document.head.appendChild(c)}));
 const isBoschInv=(i)=>/\bBOSCH\b/i.test(i.buyer_name||'');
 const isSegInv=(i)=>/\bSEG\s+AUTOMOTIVE\b/i.test(i.buyer_name||'');
 const jsl=(u)=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${u}"]`))return ok();const c=document.createElement('script');c.src=u;c.onload=ok;c.onerror=()=>no(new Error('A part needed for the PDF could not be loaded. Please check the internet and try again.'));document.head.appendChild(c)});
