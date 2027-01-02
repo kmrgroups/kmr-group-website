@@ -55,8 +55,8 @@ window.EINV = (() => {
   async function settings() { try { await load(); setup(); eiProv(); } catch (e) { say(e.message); } }
   // the signed QR code, for the printed invoice
   const loadQr = () => window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/it/apps/qr.js'; s.onload = ok; s.onerror = () => no(new Error('The QR code could not be loaded.')); document.head.appendChild(s); });
-  async function qr(i) {
-    S.qr = S.qr || {}; if (!i.irn || S.qr[i.id]) return; const p = await call('kmr_einv_print_info', { p_inv: i.id }); if (!p || p.mode !== 'live' || !p.qr || p.irn !== i.irn || p.status === 'cancelled') return;
+  async function qr(i, test) {
+    S.qr = S.qr || {}; if (!i.irn || S.qr[i.id]) return; const p = await call('kmr_einv_print_info', { p_inv: i.id }); if (!p || (p.mode !== 'live' && !test) || !p.qr || p.irn !== i.irn || p.status === 'cancelled') return;
     await loadQr(); const q = window.qrcode(0, 'L'); q.addData(p.qr, 'Byte'); q.make(); S.qr[i.id] = q.createSvgTag({ cellSize: 2, margin: 8, scalable: true });
   }
   document.addEventListener('click', async (e) => {
@@ -83,5 +83,6 @@ window.EINV = (() => {
   });
   // the job of one invoice in the current Work mode (off: none)
   async function job(id) { await load(); if (!D.cfg || D.cfg.mode === 'off') return null; return D.jobs.find((j) => j.inv_id === id && j.mode === D.cfg.mode) || null; }
-  return { top, settings, qr, job };
+  async function mode() { await load(); return (D.cfg && D.cfg.mode) || 'off'; }
+  return { top, settings, qr, job, mode, loadQr };
 })();
