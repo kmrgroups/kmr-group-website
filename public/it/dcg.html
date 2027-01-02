@@ -318,6 +318,33 @@ const UNIT2={n:'Esbee Precision Industries (Unit - II)',a:'PLOT NO.51, 4TH PHASE
 const UNIT3={n:'Esbee Precision Industries (Unit - III)',a:'C-21, III MAIN ROAD,INDUSTRIAL ESTATE, RAJAJINAGAR,<br>BANGALORE - 560 044, KARNATAKA',a1:'C-21,III Main Road , Industrial Estate , Rajajinagar , Bangalore - 560 044',p:'',p1:''};
 /* the unit a document belongs to, from its number series (an ERP keeps some series of other units: EPI/BOM/... Bommasandra POs sit in the Unit-1 ERP) */
 const unitOf=(no)=>{const s=String(no||'').toUpperCase();if(/^EPI-III\//.test(s)||/^C21\//.test(s))return UNIT3;if(/\/BOM\//.test(s))return UNIT2;if(/^C35\//.test(s)||/\/RNR\//.test(s))return UNIT1;return null};
+// e-way bill for this challan, made through WhiteBooks from the app (Sales Invoicing > E-invoice > Settings holds the e-Way Bill keys and the Work switch)
+async function ewbBox(d,poll){const el=$('#ewbbox');if(!el)return;let g;try{g=await call('kmr_ewbdc_get',{p_dc:d.id})}catch(e){el.innerHTML='';return}if(!g||!$('#ewbbox'))return;
+  const x=d.extra||{},j=(g.jobs||[]).find(q=>q.mode===g.mode)||null,f2=(v)=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+  const need=g.value>=g.limit||g.other_state,when=(t)=>t?String(t).slice(0,16).replace('T',' ').split(' ').map((p,i)=>i?p:p.split('-').reverse().join('-')).join(' '):'';
+  let st='',btn='';
+  if(g.mode==='off'||!g.ready)st=`<p class="note">Making the e-way bill from here is not switched on yet for this unit (Sales Invoicing &gt; E-invoice &gt; Settings: Work, and the e-Way Bill keys).</p>`;
+  else{
+    const tag=g.mode==='test'?'<b style="color:#B45309">TEST AREA — nothing real</b> · ':'';
+    if(x.ewb_no&&g.mode==='live'&&!(j&&j.ewb_no))st=`<p class="note">This challan already has e-way bill <b>${esc(x.ewb_no)}</b> (made in the old portal).</p>`;
+    else if(!j)st=`<p class="note">${tag}Value ₹${f2(g.value)}. ${need?'<b>An e-way bill is needed</b> (above ₹'+f2(g.limit)+(g.other_state?' or going to another state':'')+').':'Below ₹'+f2(g.limit)+' in our state: usually not needed, but you can make one.'}</p>`;
+    else if(j.status==='waiting'||j.status==='sending')st=`<p class="note">${tag}Being made now… this takes a few seconds.</p>`;
+    else if(j.status==='done'&&j.ewb_no)st=`<p class="note">${tag}E-way bill <b>${esc(String(j.ewb_no).replace(/(\d{4})(?=\d)/g,'$1 '))}</b> · made ${esc(when(j.ewb_dt))} · valid until <b>${esc(when(j.ewb_valid))}</b>${j.msg?'<br><span style="color:#B91C1C">'+esc(j.msg)+'</span>':''}</p>`;
+    else if(j.status==='cancelled')st=`<p class="note">${tag}E-way bill ${esc(j.ewb_no||'')} is <b>cancelled</b>${j.reason?' ('+esc(j.reason)+')':''}.</p>`;
+    else st=`<p class="note" style="color:#B91C1C">${tag}Not made: ${esc(j.msg||'')}</p>`;
+    const want=j&&j.need,inp=(k,l,ph,v)=>`<div><label>${l}</label><input data-ew="${k}" placeholder="${ph||''}" value="${esc(v||'')}"></div>`;
+    const fields=(!j||j.status==='error'||j.status==='held')?`<div class="dg">${inp('vehicle','Vehicle no.','KA01AB1234',d.vehicle_no||x.vehicle)}${want==='km'?inp('km','Distance to the party (km)','e.g. 12'):''}${want==='pin'?inp('pin','PIN code of the party','6 digits',x.party_pin):''}</div>`:'';
+    if(!j||j.status==='error'||j.status==='held'||j.status==='cancelled')btn=`${fields}<div class="row"><button class="btn" data-ew-a="send">${j?'Try again':'Make e-way bill'}</button></div>`;
+    else if(j.status==='done'&&j.ewb_no&&g.can_cancel)btn=`<div class="row"><button class="btn o" data-ew-a="cancel">Cancel this e-way bill</button></div>`;
+  }
+  el.innerHTML=`<div class="box"><h3>E-way bill</h3>${st}${btn}</div>`;
+  el.onclick=async(ev)=>{const b=ev.target.closest('[data-ew-a]');if(!b)return;const a=b.dataset.ewA,p={};el.querySelectorAll('[data-ew]').forEach(i=>{if(i.value.trim())p[i.dataset.ew]=i.value.trim()});
+    try{if(a==='cancel'){if(!await yes('Cancel e-way bill '+j.ewb_no+'? It can be done only within 24 hours.'))return;const r=await ask('Reason for cancelling','');if(!r)return;if(!await yes('Please confirm again: cancel this e-way bill on the government portal? It cannot be undone.'))return;p.reason=r}
+      else if(g.mode==='live'&&!await yes('Make the REAL e-way bill for challan '+d.dc_no+' now?'))return;
+      b.disabled=true;b.textContent='Working…';await call('kmr_ewbdc_act',{p_dc:d.id,p_act:a,p});ewbPoll(d,0)}catch(e){say(e.message);b.disabled=false}};
+  if(poll!=null&&j&&(j.status==='waiting'||j.status==='sending')&&poll<15)setTimeout(()=>ewbPoll(d,poll+1),3000);
+  else if(poll!=null&&g.mode==='live'&&j&&(j.status==='done'||j.status==='cancelled')){await load();const n=dcOf(d.id);if(n&&S.view&&S.view.id===d.id)docDc(d.id)}}
+function ewbPoll(d,n){ewbBox(d,n)}
 function docDc(id){
   const d=dcOf(id);if(!d){S.view=null;return drawDc()}
   const copy=S.view.copy||'all',c=co(),x=d.extra||{},po=d.po_id?poOf(d.po_id):null;
@@ -342,7 +369,8 @@ function docDc(id){
    <div class="r" style="padding:0;border-bottom:1px solid #000;min-height:28mm"><div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:4px 6px"><div>Received in good condition,</div><div style="margin-top:20px">Receiver's Signature &amp; Seal</div></div><div class="bl" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:4px 6px"><div>For <b>${esc(pname)}</b></div><div class="c" style="margin-top:20px">Authorized Signatory</div></div></div>
    ${d.kind==='returnable'?`<div class="c b" style="border-bottom:1px solid #000;padding:2px">TO BE FILLED BY THE PROCESSOR</div>${['1 .  Date &amp; time of dispatch of finished goods to parent factory','2 .  Quantity dispatched (UOM) &amp; entered in account','3 .  Nature of processing / manufacturing done','4 .  Quantity of waste material returned if any'].map(t=>`<div class="r" style="padding:0;border-bottom:1px solid #000;min-height:8mm"><div style="flex:1.5;font-size:11px;padding-top:5px">${t}</div><div class="bl" style="flex:1"></div></div>`).join('')}<div style="flex:1;padding:6px;min-height:22mm;display:flex;flex-direction:column;justify-content:space-between"><div><b>Place :</b><br><br><b>Date :</b></div><div class="rt b" style="font-size:11px">Stamp &amp; Signature of Authorized Person of Processor</div></div>`:'<div class="fill"></div>'}</div><div class="a4form"><b>${esc(c.fdc||'F-01-02-Rev : 03')}</b></div>`;
   const ex=S.view.mode==='ewb'&&x.ewb_no?docEwbDc(d):(copy==='all'?['x']:['x']).map(()=>one()).join('');
-  $('#dc').innerHTML=`<div class="row noprint"><button class="btn o" data-a="back">← All challans</button><span class="grow"></span><label class="mut">Copies</label><select id="cps" style="width:auto"><option value="all" ${copy==='all'?'selected':''}>All three copies</option><option value="o" ${copy==='o'?'selected':''}>Original</option><option value="d" ${copy==='d'?'selected':''}>Duplicate</option><option value="t" ${copy==='t'?'selected':''}>Triplicate</option></select><button class="btn" data-a="print">Print / save PDF</button></div>${canEdit()?dcPrintBox(d):''}${ex}`;
+  $('#dc').innerHTML=`<div class="row noprint"><button class="btn o" data-a="back">← All challans</button><span class="grow"></span><label class="mut">Copies</label><select id="cps" style="width:auto"><option value="all" ${copy==='all'?'selected':''}>All three copies</option><option value="o" ${copy==='o'?'selected':''}>Original</option><option value="d" ${copy==='d'?'selected':''}>Duplicate</option><option value="t" ${copy==='t'?'selected':''}>Triplicate</option></select><button class="btn" data-a="print">Print / save PDF</button></div>${canEdit()&&d.status!=='draft'?'<div id="ewbbox" class="noprint"></div>':''}${canEdit()?dcPrintBox(d):''}${ex}`;
+  if(canEdit()&&d.status!=='draft')ewbBox(d);
   rep(S.view.mode==='ewb'?'e-Way Bill (delivery challan)':'Delivery Challan',d.dc_no||'Draft',S.view.mode==='ewb'?'06':'01');
 }
 
