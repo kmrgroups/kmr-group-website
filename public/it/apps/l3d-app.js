@@ -87,6 +87,7 @@
     chips($("#themes"), M.THEMES, "factory", (k) => { V.opt.theme = k; show(false); });
     chips($("#lights"), M.LIGHTS, "day", (k) => { V.opt.light = k; $("#sel").value = M.LIGHTS[k].elev; V.opt.sunEl = M.LIGHTS[k].elev; V.setLight(k); });
     ["wh", "wt", "glass", "roof", "sk", "sko", "lab", "ppl"].forEach((id) => ($("#" + id).oninput = rebuild));
+    $("#fx").checked = V.fx; $("#fx").onchange = () => { V.fx = $("#fx").checked; };
     ["saz", "sel", "sh"].forEach((id) => ($("#" + id).oninput = () => { Object.assign(V.opt, optsNow()); V.setLight(V.opt.light); }));
     $$("#walk button").forEach((b) => { let t = null; const go = () => { const m = b.dataset.m; if (m === "f") V.move(0.5, 0); if (m === "b") V.move(-0.5, 0); if (m === "l") V.move(0, 0, -0.08); if (m === "r") V.move(0, 0, 0.08); };
       b.onpointerdown = () => { go(); t = setInterval(go, 60); }; b.onpointerup = b.onpointerleave = () => clearInterval(t); });
@@ -132,8 +133,24 @@
   function addShot() {
     if (!V || !S.loaded) { say("Open a layout first."); return; }
     const M = M3(), o = V.opt;
-    S.shots.push({ img: V.snapshot(1.5), title: (M.VIEWS[V.view] || "3D view") + " · " + (M.THEMES[o.theme] || {}).name + " · " + (M.LIGHTS[o.light] || {}).name, view: V.view, at: new Date().toISOString() });
+    S.shots.push({ img: V.snapshot(1.5), title: (V.trace ? "Photo-real · " : "") + (M.VIEWS[V.view] || "3D view") + " · " + (M.THEMES[o.theme] || {}).name + " · " + (M.LIGHTS[o.light] || {}).name, view: V.view, at: new Date().toISOString() });
     say("Picture added to the report (" + S.shots.length + "). Open “Pictures & report” to see them.", true);
+  }
+  /* photo-real render (light tracing) */
+  async function photo() {
+    if (!V || !S.loaded) { say("Open a layout first."); return; }
+    const big = !matchMedia("(max-width: 820px)").matches, target = big ? 500 : 200;
+    $("#prog").hidden = false; $("#pshot").disabled = $("#psave").disabled = true; $("#pbar").style.width = "0"; $("#photo").disabled = true;
+    const t0 = Date.now();
+    const prog = (n, of, txt) => {
+      if (n < 0) { $("#prog").hidden = true; $("#photo").disabled = false; return; }
+      if (n === 0) { $("#ptxt").textContent = txt || "Preparing…"; return; }
+      const pc = Math.min(100, Math.round((n / of) * 100)); $("#pbar").style.width = pc + "%"; $("#pshot").disabled = $("#psave").disabled = n < 12;
+      const sec = (Date.now() - t0) / 1000, left = n > 3 ? Math.max(0, Math.round((sec / n) * (of - n))) : null;
+      $("#ptxt").textContent = txt === "done" ? "✔ Photo-real picture ready" : "Photo-real render " + pc + "%" + (left != null ? " · about " + (left > 90 ? Math.round(left / 60) + " min" : left + " s") + " left" : "");
+      $("#psub").textContent = txt === "done" ? "Add it to the report or save it. “Back to live view” to move the camera again." : "The picture gets clearer every second. You can save it at any time.";
+    };
+    try { await V.startPhoto(prog, target); } catch (e) { console.error(e); $("#prog").hidden = true; $("#photo").disabled = false; say("The photo-real render could not start on this device: " + (e.message || e)); }
   }
   function savePng() { if (!V) return; const a = document.createElement("a"); a.href = V.snapshot(2); a.download = (($("#nm").value || "layout").replace(/[^\w\- ]+/g, "") || "layout") + " 3D view.jpg"; a.click(); }
   const STD_SLIDE = { top: "ISO 9001 7.1.3 Infrastructure · APQP 2.13 Floor plan layout", walk: "ISO 9001 7.1.4 Environment for the operation of processes · VDA 6.3 P6.4 Workplace and storage", tour: "IATF 16949 7.1.3.1 Plant, facility and equipment planning", def: "IATF 16949 7.1.3.1 Plant, facility and equipment planning · ISO 9001 7.1.3 Infrastructure · APQP 3.5 Floor plan layout" };
@@ -255,6 +272,7 @@
     $("#sc").onchange = $("#pg").onchange = async () => { if (!S.pdf) return; try { S.src = await L3DParse.readPDF(S.pdf, +$("#pg").value, +$("#sc").value || 100); S.src.source = S.file.name; $("#rw").value = r2(S.src.width); build(true); } catch (e) { say(e.message || String(e)); } };
     $("#sample").onclick = () => { S.src = null; S.data = sample(); S.id = null; S.ref = null; $("#ref").textContent = "not saved yet"; $("#nm").value = "Sample factory"; $("#rw").value = S.data.width; $("#srcinfo").innerHTML = "<b>Sample factory</b> — 60 × 36 m machine shop with stores and office."; $("#stats").innerHTML = `<span>Walls: <b>${S.data.walls.length}</b></span><span>Items: <b>${S.data.items.length}</b></span>`; show(true); };
     $("#add").onclick = addItem; $("#save").onclick = save; $("#new").onclick = fresh; $("#shot").onclick = addShot; $("#png").onclick = savePng;
+    $("#photo").onclick = photo; $("#pstop").onclick = () => V && V.stopPhoto(); $("#pshot").onclick = () => { addShot(); }; $("#psave").onclick = savePng;
     $("#full").onclick = () => { const b = $("#vbox"); if (document.fullscreenElement) document.exitFullscreen(); else if (b.requestFullscreen) b.requestFullscreen(); };
     document.addEventListener("fullscreenchange", () => { const on = document.fullscreenElement === $("#vbox"); $("#vbox").style.height = on ? "100vh" : ""; if (V) setTimeout(() => V.resize(), 60); });
     $("#pprev").onclick = () => { pi = (pi + S.shots.length - 1) % S.shots.length; slide(); }; $("#pnext").onclick = () => { pi = (pi + 1) % S.shots.length; slide(); }; $("#pexit").onclick = presExit;
@@ -263,6 +281,6 @@
     if (QP.DEMO) { $("#sample").click(); }
     const h = (location.hash || "").slice(1); tab(["view", "list", "rep", "log"].includes(h) ? h : "std");
   }
-  window.L3DApp = { readFile, get state() { return S; } };
+  window.L3DApp = { readFile, get state() { return S; }, get view() { return V; } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

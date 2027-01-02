@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="/it/apps/sso.js"></script><script src="/it/company-config.js"></script>
 <title>Layout 3D Viewer · KMR Apps</title>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
 <style>
 :root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--b1:#7c3aed;--b2:#2563eb;--g:#16a34a;--a:#d97706;--r:#dc2626;--nv:#0c1a3a}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
@@ -30,6 +30,8 @@ main{width:100%;padding:0 2vw 14px}
 .vbox .hint{position:absolute;left:10px;bottom:10px;background:rgba(12,26,58,.78);color:#fff;font-size:12.5px;padding:6px 10px;border-radius:9px;pointer-events:none;max-width:70%}
 .vbox .tools{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;z-index:5}
 .vbox .tools .btn{box-shadow:0 4px 14px #0004}
+.prog{position:absolute;left:50%;top:56px;transform:translateX(-50%);z-index:6;background:rgba(12,26,58,.9);color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:94%;box-shadow:0 8px 24px #0006}
+.prog .note{color:#cbd5e1}.prog .bar{height:7px;background:#ffffff22;border-radius:9px;margin:5px 0;min-width:220px;overflow:hidden}.prog .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f59e0b,#ef4444);transition:width .3s}.prog .pbt{display:flex;gap:6px;flex-wrap:wrap}.prog .btn.o{background:#fff}
 .walk{position:absolute;right:12px;bottom:12px;display:none;grid-template-columns:repeat(3,46px);gap:5px;z-index:5}.walk.on{display:grid}.walk button{height:46px;border-radius:10px;border:0;background:rgba(255,255,255,.88);font-size:19px;cursor:pointer}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:#cbd5e1;text-align:center;padding:20px;font-size:15px}
 .l3d-lab{background:rgba(12,26,58,.78);color:#fff;font:600 12px system-ui,sans-serif;padding:2px 7px;border-radius:6px;white-space:nowrap}
@@ -90,6 +92,8 @@ footer{font-size:11.5px;color:var(--mut);text-align:center;margin:16px 0}
     <label>Sun direction<input type="range" id="saz" min="0" max="360" step="5" value="225"></label>
     <label>Sun height<input type="range" id="sel" min="3" max="88" step="1" value="55"></label>
     <label class="ck"><input type="checkbox" id="sh" checked>Shadows</label>
+    <label class="ck"><input type="checkbox" id="fx">Realistic live effects (soft contact shadows, glow)</label>
+    <p class="note">For a photo-quality picture press <b>✨ Photo-real render</b> on the 3D view: it traces real light — bounced light, soft shadows, reflections and glass.</p>
    </div>
   </div>
   <div>
@@ -98,7 +102,8 @@ footer{font-size:11.5px;color:var(--mut);text-align:center;margin:16px 0}
     <button class="btn" id="save" type="button">💾 Save layout</button><button class="btn o" id="new" type="button">New</button>
    </div>
    <div class="vbox" id="vbox"><div class="empty" id="empty">Upload a layout sketch (DXF, PDF or picture) or press <b>&nbsp;Try a sample factory&nbsp;</b> to see it in 3D.</div>
-    <div class="tools"><button class="btn s" id="shot" type="button">📷 Add picture to report</button><button class="btn o s" id="png" type="button">⬇ Save picture</button><button class="btn o s" id="full" type="button">⛶ Full screen</button></div>
+    <div class="tools"><button class="btn s" id="photo" type="button" style="background:linear-gradient(90deg,#f59e0b,#ef4444)">✨ Photo-real render</button><button class="btn s" id="shot" type="button">📷 Add picture to report</button><button class="btn o s" id="png" type="button">⬇ Save picture</button><button class="btn o s" id="full" type="button">⛶ Full screen</button></div>
+    <div class="prog" id="prog" hidden><div><b id="ptxt">Photo-real render</b><div class="bar"><i id="pbar"></i></div><span class="note" id="psub">The picture gets clearer every second. Keep the camera still.</span></div><div class="pbt"><button class="btn s" id="pshot" type="button" disabled>📷 Add to report</button><button class="btn o s" id="psave" type="button" disabled>⬇ Save picture</button><button class="btn o s" id="pstop" type="button">✕ Back to live view</button></div></div>
     <div class="hint" id="hint">Drag to turn · right-drag to move · wheel to zoom · tap an item to select it</div>
     <div class="walk" id="walk"><span></span><button data-m="f" title="Forward">▲</button><span></span><button data-m="l" title="Turn left">⟲</button><button data-m="b" title="Back">▼</button><button data-m="r" title="Turn right">⟳</button></div>
    </div>
@@ -121,6 +126,6 @@ footer{font-size:11.5px;color:var(--mut);text-align:center;margin:16px 0}
 <div id="pres"><div class="ph"><img id="pimg" alt=""></div><div class="pt"><h2 id="ptit"></h2><div class="pn"><button id="pprev">◀</button><span id="pno"></span><button id="pnext">▶</button><button id="pexit">Exit</button></div><div class="s" id="pstd"></div></div></div>
 <script src="/it/apps/kmr-ui.js"></script><script src="/it/apps/back.js?v=20270102b"></script><script src="/it/apps/qp-core.js?v=20270102a"></script><script src="/it/apps/standards.js?v=20270102a"></script><script src="/it/apps/kmr-report.js?v=20270102a"></script>
 <script src="/it/apps/l3d-parse.js?v=20270102a"></script>
-<script type="module" src="/it/apps/l3d-3d.js?v=20270102a"></script>
-<script src="/it/apps/l3d-app.js?v=20270102b"></script>
+<script type="module" src="/it/apps/l3d-3d.js?v=20270102c"></script>
+<script src="/it/apps/l3d-app.js?v=20270102c"></script>
 </body></html>

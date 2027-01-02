@@ -7,6 +7,12 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+import { Sky } from "three/addons/objects/Sky.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 /* ---------- textures drawn in the browser (no downloads) ---------- */
 const TX = {};
@@ -30,6 +36,19 @@ const TEX = {
   blueprint: () => canvasTex("blueprint", 256, (g, s) => { g.fillStyle = "#173a6b"; g.fillRect(0, 0, s, s); g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 1; for (let i = 0; i <= s; i += s / 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, s); g.moveTo(0, i); g.lineTo(s, i); g.stroke(); } g.strokeStyle = "rgba(255,255,255,.35)"; g.strokeRect(0.5, 0.5, s - 1, s - 1); }, 4)
 };
 const rep = (t, w, d) => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(w / t.userData.m, d / t.userData.m); return c; };
+const NT = new Map();
+function normalOf(t, strength) {   // surface relief from the picture's light and dark (like a real bump map)
+  if (NT.has(t)) return NT.get(t);
+  const src = t.image, s = src.width, g = src.getContext("2d"), d = g.getImageData(0, 0, s, s).data, c = document.createElement("canvas"); c.width = c.height = s;
+  const o = c.getContext("2d"), out = o.createImageData(s, s), H = (x, y) => { x = (x + s) % s; y = (y + s) % s; const i = (y * s + x) * 4; return (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; }, k = strength || 2.5;
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+    const dx = (H(x + 1, y) - H(x - 1, y)) * k, dy = (H(x, y + 1) - H(x, y - 1)) * k, l = Math.hypot(dx, dy, 1), i = (y * s + x) * 4;
+    out.data[i] = ((-dx / l) * 0.5 + 0.5) * 255; out.data[i + 1] = ((dy / l) * 0.5 + 0.5) * 255; out.data[i + 2] = ((1 / l) * 0.5 + 0.5) * 255; out.data[i + 3] = 255;
+  }
+  o.putImageData(out, 0, 0);
+  const n = new THREE.CanvasTexture(c); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.anisotropy = 8; n.userData.m = t.userData.m; NT.set(t, n); return n;
+}
+const surf = (t, w, d, k) => (t ? { map: rep(t, w, d), normalMap: rep(normalOf(t, k), w, d) } : {});
 
 /* ---------- design themes ---------- */
 export const THEMES = {
@@ -43,10 +62,10 @@ export const THEMES = {
 };
 /* ---------- lighting ---------- */
 export const LIGHTS = {
-  day: { name: "Daylight", sky: ["#8fbcec", "#e4f0fb"], sun: "#fff4e5", sunI: 3.2, elev: 55, hemi: ["#cfe4ff", "#7d7465", 0.9], env: 0.55, exposure: 1.0, fog: "#dbe8f5" },
-  morning: { name: "Morning", sky: ["#f2b98a", "#fde7cf"], sun: "#ffd1a0", sunI: 2.6, elev: 18, hemi: ["#ffe1c4", "#6d5f52", 0.7], env: 0.45, exposure: 1.05, fog: "#f5d9bd" },
-  evening: { name: "Evening", sky: ["#3c3b6e", "#f0875a"], sun: "#ff9156", sunI: 2.0, elev: 7, hemi: ["#ffb38a", "#3b3340", 0.55], env: 0.3, exposure: 1.1, fog: "#c88a78" },
-  overcast: { name: "Cloudy", sky: ["#aeb7c1", "#dfe3e7"], sun: "#ffffff", sunI: 0.7, elev: 60, hemi: ["#f0f2f5", "#8a8a88", 1.6], env: 0.7, exposure: 1.0, fog: "#d5dadf" },
+  day: { atm: [2, 1.2, 0.005, 0.8], name: "Daylight", sky: ["#8fbcec", "#e4f0fb"], sun: "#fff4e5", sunI: 3.2, elev: 55, hemi: ["#cfe4ff", "#7d7465", 0.9], env: 0.55, exposure: 1.0, fog: "#dbe8f5" },
+  morning: { atm: [3, 2.2, 0.008, 0.85], name: "Morning", sky: ["#f2b98a", "#fde7cf"], sun: "#ffd1a0", sunI: 2.6, elev: 18, hemi: ["#ffe1c4", "#6d5f52", 0.7], env: 0.45, exposure: 1.05, fog: "#f5d9bd" },
+  evening: { atm: [6, 3.2, 0.012, 0.9], name: "Evening", sky: ["#3c3b6e", "#f0875a"], sun: "#ff9156", sunI: 2.0, elev: 7, hemi: ["#ffb38a", "#3b3340", 0.55], env: 0.3, exposure: 1.1, fog: "#c88a78" },
+  overcast: { atm: [20, 0.6, 0.1, 0.7], name: "Cloudy", sky: ["#aeb7c1", "#dfe3e7"], sun: "#ffffff", sunI: 0.7, elev: 60, hemi: ["#f0f2f5", "#8a8a88", 1.6], env: 0.7, exposure: 1.0, fog: "#d5dadf" },
   night: { name: "Night · LED lights", sky: ["#04070f", "#142038"], sun: "#9fb4ff", sunI: 0.12, elev: 40, hemi: ["#3b4a78", "#111", 0.15], env: 0.08, exposure: 1.25, fog: "#0b1222", led: true },
   studio: { name: "Studio (bright)", sky: ["#ffffff", "#f1f3f6"], sun: "#ffffff", sunI: 2.4, elev: 65, hemi: ["#ffffff", "#c9c9c9", 1.3], env: 0.9, exposure: 1.0, fog: "#f4f5f7" }
 };
@@ -61,7 +80,12 @@ export class View3D {
     host.appendChild(R.domElement); R.domElement.style.display = "block"; R.domElement.style.width = "100%"; R.domElement.style.height = "100%";
     this.labels = new CSS2DRenderer(); Object.assign(this.labels.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none" }); host.appendChild(this.labels.domElement);
     this.scene = new THREE.Scene();
-    const pm = new THREE.PMREMGenerator(R); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.pm = new THREE.PMREMGenerator(R); this.roomEnv = this.pm.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environment = this.roomEnv;
+    // real sky (atmosphere scattering with the sun) → background, and the light and reflections it gives
+    this.sky = new Sky(); this.sky.scale.setScalar(10000); this.skyScene = new THREE.Scene(); this.skyScene.add(this.sky);
+    this.skyRT = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    this.skyCam = new THREE.CubeCamera(1, 20000, this.skyRT);
+    this.fx = !matchMedia("(max-width: 820px)").matches;   // realistic effects (soft contact shadows, glow) — on for computers, off for phones
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 5000);
     this.orbit = new OrbitControls(this.camera, R.domElement); this.orbit.enableDamping = true; this.orbit.maxPolarAngle = Math.PI * 0.495; this.orbit.screenSpacePanning = false;
     this.root = new THREE.Group(); this.scene.add(this.root);
@@ -71,17 +95,32 @@ export class View3D {
     this.data = { width: 40, depth: 30, walls: [], items: [], picture: null };
     this.mode = "orbit"; this.keys = {}; this.yaw = 0; this.pitch = 0; this.sel = null;
     this.ray = new THREE.Raycaster(); this.mouse = new THREE.Vector2();
+    this.makeComposer();
     const ro = new ResizeObserver(() => this.resize()); ro.observe(host); this.resize();
     this.bindInput();
     const loop = () => { this.raf = requestAnimationFrame(loop); this.tick(); }; loop();
   }
-  resize() { const w = this.host.clientWidth || 800, h = this.host.clientHeight || 500; this.renderer.setSize(w, h, false); this.labels.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  resize() { const w = this.host.clientWidth || 800, h = this.host.clientHeight || 500; this.renderer.setSize(w, h, false); this.labels.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
+    if (this.trace) this.stopPhoto(); }
+  makeComposer() {
+    const R = this.renderer, w = this.host.clientWidth || 800, h = this.host.clientHeight || 500;
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+    const C = this.composer = new EffectComposer(R, rt);
+    C.addPass(new RenderPass(this.scene, this.camera));
+    this.ao = new GTAOPass(this.scene, this.camera, w, h); this.ao.output = GTAOPass.OUTPUT.Default; this.ao.blendIntensity = 1;
+    try { this.ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.2, thickness: 1.5, scale: 1.1, samples: 16 }); this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 }); } catch (e) { /* older three */ }
+    C.addPass(this.ao);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.25, 0.5, 0.92); C.addPass(this.bloom);
+    C.addPass(new OutputPass());
+  }
   /* ---------- build ---------- */
   set(data, opt) { if (data) this.data = data; if (opt) Object.assign(this.opt, opt); this.build(); }
   clear() { const dispose = (o) => { o.traverse((c) => { if (c.geometry) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => { if (m.map && !Object.values(TX).includes(m.map) && m.map.source && m.map.userData && !m.map.userData.keep) m.map.dispose(); m.dispose(); }); if (c.isCSS2DObject && c.element) c.element.remove(); }); };
     dispose(this.root); this.scene.remove(this.root); this.root = new THREE.Group(); this.scene.add(this.root); this.pickables = []; this.leds = []; }
   mat(col, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: 0.55, metalness: 0.1 }, o || {})); }
   build() {
+    if (this.trace) this.stopPhoto();
     this.clear();
     const T = THEMES[this.opt.theme] || THEMES.factory, D = this.data, W = Math.max(1, D.width), Dp = Math.max(1, D.depth), o = this.opt;
     const cx = W / 2, cz = Dp / 2; this.center = new THREE.Vector3(cx, 0, -cz);
@@ -89,10 +128,10 @@ export class View3D {
     this.P = P;
     // outside ground
     const big = Math.max(W, Dp) * 4 + 80, ot = T.outside();
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(big, big), this.mat(ot ? "#ffffff" : T.outC, { map: ot ? rep(ot, big, big) : null, roughness: T.outR }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(big, big), this.mat(ot ? "#ffffff" : T.outC, Object.assign({ roughness: T.outR }, surf(ot, big, big, 3))));
     ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -0.02, -cz); ground.receiveShadow = true; this.root.add(ground); ground.userData.floor = true; this.pickables.push(ground);
     // building floor
-    const ft = T.floor(), fm = this.mat(ft ? "#ffffff" : T.floorC, { map: ft ? rep(ft, W, Dp) : null, roughness: T.floorR, metalness: 0.05 });
+    const ft = T.floor(), fm = this.mat(ft ? "#ffffff" : T.floorC, Object.assign({ roughness: T.floorR, metalness: 0.05, envMapIntensity: 1.2 }, surf(ft, W, Dp, 1.6)));
     const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 0.15, Dp), fm); floor.position.set(cx, -0.075 + 0.0, -cz); floor.receiveShadow = true; this.root.add(floor); floor.userData.floor = true; this.pickables.push(floor);
     // the sketch laid on the floor
     if (D.picture && o.sketch) {
@@ -112,7 +151,7 @@ export class View3D {
     if (wg.length) {
       const wt = T.wall(), glass = T.glass || o.glassWalls;
       const wm = glass ? new THREE.MeshPhysicalMaterial({ color: T.wallC, roughness: 0.08, transmission: 0.0, transparent: true, opacity: 0.32, metalness: 0, side: THREE.DoubleSide, depthWrite: false })
-        : this.mat(T.wallC, { map: wt ? (() => { const c = wt.clone(); c.needsUpdate = true; c.repeat.set(1, 1); return c; })() : null, roughness: 0.75, transparent: o.wallOp < 1, opacity: o.wallOp });
+        : this.mat(T.wallC, { ...(wt ? { map: rep(wt, wt.userData.m, wt.userData.m), normalMap: rep(normalOf(wt, 4), wt.userData.m, wt.userData.m) } : {}), roughness: 0.75, transparent: o.wallOp < 1, opacity: o.wallOp });
       const mesh = new THREE.Mesh(mergeGeometries(wg, false), wm); mesh.castShadow = !glass; mesh.receiveShadow = true; this.root.add(mesh);
       if (T.edges) this.root.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 20), new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.8 })));
       wg.forEach((g) => g.dispose());
@@ -130,7 +169,7 @@ export class View3D {
     for (const it of D.items || []) this.root.add(this.item(it, T));
     // people for scale
     if (o.people && (D.items || []).length) this.addPeople(D, T);
-    this.setLight(o.light, true);
+    this.setLight(o.light);
     if (!this.viewSet) { this.setView("iso"); this.viewSet = true; }
   }
   item(it, T) {
@@ -175,7 +214,7 @@ export class View3D {
         const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.29), new THREE.MeshBasicMaterial({ color: "#6fa8dc", toneMapped: false })); scr.position.set(0, h + 0.27, -w * 0.25 + 0.016); g.add(scr);
       } else { const sh = cast(new THREE.Mesh(new THREE.BoxGeometry(l * 0.96, 0.03, w * 0.9), lm)); sh.position.y = 0.2; g.add(sh); }
     } else if (type === "column") {
-      const ch = this.opt.wallH + (this.opt.roof ? 0.6 : 0), cm = M(col || "#b9b5ad", { roughness: 0.8, map: rep(TEX.concrete(), 1, 3) });
+      const ch = this.opt.wallH + (this.opt.roof ? 0.6 : 0), cm = M(col || "#b9b5ad", Object.assign({ roughness: 0.8 }, surf(TEX.concrete(), 1, 3, 3)));
       const c = cast(new THREE.Mesh(it.round ? new THREE.CylinderGeometry(l / 2, l / 2, ch, 24) : new THREE.BoxGeometry(l, ch, w), cm)); c.position.y = ch / 2; g.add(c);
       const band = new THREE.Mesh(it.round ? new THREE.CylinderGeometry(l / 2 + 0.01, l / 2 + 0.01, 1.2, 24) : new THREE.BoxGeometry(l + 0.02, 1.2, w + 0.02), new THREE.MeshStandardMaterial({ color: "#f2c230", roughness: 0.6 })); band.position.y = 0.6; g.add(band);
     } else if (type === "tank") {
@@ -223,32 +262,45 @@ export class View3D {
     const g = this.ledGroup; if (!g) return; while (g.children.length) { const c = g.children.pop(); if (c.geometry) c.geometry.dispose(); }
     const L = LIGHTS[this.opt.light] || LIGHTS.day; if (!L.led) return;
     const W = this.data.width, D = this.data.depth, H = this.opt.wallH - 0.5, nx = Math.max(1, Math.min(6, Math.round(W / 12))), nz = Math.max(1, Math.min(4, Math.round(D / 12)));
-    const fm = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#fff6e0", emissiveIntensity: 3, toneMapped: false });
+    const fm = new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: "#fff6e0", emissiveIntensity: 9, toneMapped: false });
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = ((i + 0.5) * W) / nx, y = ((j + 0.5) * D) / nz, p = this.P(x, y);
       const fx = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.12, 20), fm); fx.position.set(p.x, H, p.z); g.add(fx);
       const l = new THREE.PointLight("#fff1d6", 60 * Math.max(1, (W / nx) * (D / nz) / 80), Math.max(W / nx, D / nz) * 2.2, 1.6); l.position.set(p.x, H - 0.3, p.z); g.add(l);
     }
   }
-  setLight(key, noBuild) {
+  setLight(key) {
     this.opt.light = key; const L = LIGHTS[key] || LIGHTS.day, R = this.renderer, W = this.data.width, D = this.data.depth, S = Math.max(W, D);
-    // sky: vertical gradient
-    const c = document.createElement("canvas"); c.width = 2; c.height = 256; const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, L.sky[0]); gr.addColorStop(1, L.sky[1]); g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
-    if (this.scene.background && this.scene.background.dispose) this.scene.background.dispose();
-    const bt = new THREE.CanvasTexture(c); bt.colorSpace = THREE.SRGBColorSpace; this.scene.background = bt;
-    this.scene.fog = new THREE.Fog(L.fog, S * 2.5, S * 9 + 200);
-    this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemi[2];
-    this.sun.color.set(L.sun); this.sun.intensity = L.sunI; this.sun.castShadow = this.opt.shadows && L.sunI > 0.3;
     const el = ((this.opt.sunEl ?? L.elev) * Math.PI) / 180, az = (this.opt.sunAz * Math.PI) / 180, dist = S * 1.6 + 30;
-    this.sun.position.set(this.center.x + Math.cos(az) * Math.cos(el) * dist, Math.sin(el) * dist, this.center.z - Math.sin(az) * Math.cos(el) * dist);
-    this.sun.target.position.copy(this.center);
+    const dir = new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), -Math.sin(az) * Math.cos(el));
+    if (this.bgTex) { this.bgTex.dispose(); this.bgTex = null; }
+    if (this.skyEnv) { this.skyEnv.dispose(); this.skyEnv = null; }
+    if (L.atm) {
+      const u = this.sky.material.uniforms; u.turbidity.value = L.atm[0]; u.rayleigh.value = L.atm[1]; u.mieCoefficient.value = L.atm[2]; u.mieDirectionalG.value = L.atm[3]; u.sunPosition.value.copy(dir);
+      const ex = R.toneMappingExposure; R.toneMappingExposure = 0.5; this.skyCam.update(R, this.skyScene); R.toneMappingExposure = ex;
+      this.scene.background = this.skyRT.texture; this.scene.backgroundIntensity = 1;
+      this.skyEnv = this.pm.fromScene(this.skyScene, 0, 1, 20000); this.scene.environment = this.skyEnv.texture;
+      this.scene.fog = null;
+    } else {
+      // night: dark sky with a glow near the ground; studio: soft light room
+      const c = document.createElement("canvas"); c.width = 4; c.height = 256; const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, L.sky[0]); gr.addColorStop(0.5, L.sky[0]); gr.addColorStop(1, L.sky[1]); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+      const bt = this.bgTex = new THREE.CanvasTexture(c); bt.colorSpace = THREE.SRGBColorSpace; bt.mapping = THREE.EquirectangularReflectionMapping; this.scene.background = bt;
+      this.scene.environment = this.roomEnv; this.scene.fog = L.led ? new THREE.Fog(L.fog, S * 1.5, S * 6 + 150) : null;
+    }
+    this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.atm ? L.hemi[2] * 0.35 : L.hemi[2];
+    this.sun.color.set(L.sun); this.sun.intensity = L.sunI; this.sun.castShadow = this.opt.shadows && L.sunI > 0.3;
+    this.sun.position.copy(this.center).addScaledVector(dir, dist); this.sun.target.position.copy(this.center);
     const sc = this.sun.shadow.camera, half = S * 0.75 + 5; sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = dist * 2.5; sc.updateProjectionMatrix();
-    this.scene.environmentIntensity = L.env; R.toneMappingExposure = L.exposure; R.shadowMap.enabled = this.opt.shadows;
-    if (!noBuild) this.makeLeds(); else this.makeLeds();
+    this.sun.shadow.radius = 3; this.sun.shadow.blurSamples = 16;
+    this.scene.environmentIntensity = L.atm ? L.env * 0.9 : L.env; R.toneMappingExposure = L.exposure; R.shadowMap.enabled = this.opt.shadows;
+    if (this.bloom) { this.bloom.strength = L.led ? 0.7 : 0.12; this.bloom.threshold = L.led ? 3 : 6; this.bloom.radius = L.led ? 0.55 : 0.3; }   // only the lamps, screens and signal lights glow (light values are above 1 before tone mapping)
+    this.makeLeds();
     this.root.traverse((m) => { if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => (x.needsUpdate = true)); });
+    if (this.trace) this.stopPhoto();
   }
   /* ---------- cameras ---------- */
   setView(v) {
+    if (this.trace) this.stopPhoto();
     this.mode = v === "walk" ? "walk" : "orbit"; this.tour = v === "tour"; this.view = v;
     const W = this.data.width, D = this.data.depth, S = Math.max(W, D), c = this.center, cam = this.camera, O = this.orbit;
     O.enabled = this.mode === "orbit"; O.autoRotate = this.tour; O.autoRotateSpeed = 0.8; cam.fov = this.mode === "walk" ? 70 : 50; cam.updateProjectionMatrix();
@@ -277,7 +329,7 @@ export class View3D {
   }
   bindInput() {
     const el = this.renderer.domElement; let down = null, moved = false;
-    el.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; moved = false; el.setPointerCapture(e.pointerId); });
+    el.addEventListener("pointerdown", (e) => { if (this.trace) return; down = [e.clientX, e.clientY]; moved = false; el.setPointerCapture(e.pointerId); });
     el.addEventListener("pointermove", (e) => { if (!down) return; const dx = e.clientX - down[0], dy = e.clientY - down[1]; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
       if (this.mode === "walk" && moved) { this.yaw += dx * 0.004; this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch - dy * 0.004)); this.applyLook(); down = [e.clientX, e.clientY]; } });
     el.addEventListener("pointerup", (e) => { if (down && !moved) this.pick(e); down = null; });
@@ -295,12 +347,15 @@ export class View3D {
     if (this.mode === "walk") { const sp = this.keys.shift ? 0.35 : 0.14; const k = this.keys;
       if (k.w || k.arrowup) this.move(sp, 0); if (k.s || k.arrowdown) this.move(-sp, 0); if (k.a) this.move(0, -sp); if (k.d) this.move(0, sp); if (k.arrowleft || k.q) this.move(0, 0, -0.025); if (k.arrowright || k.e) this.move(0, 0, 0.025); }
     else this.orbit.update();
-    this.renderer.render(this.scene, this.camera); this.labels.render(this.scene, this.camera);
+    if (this.trace) { this.traceStep(); return; }
+    if (this.fx && this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    this.labels.render(this.scene, this.camera);
   }
   /* picture of the view (labels drawn in) */
   snapshot(scale) {
-    const R = this.renderer, c0 = R.domElement, w = c0.width, h = c0.height, s = scale || 1;
-    if (s !== 1) { const pr = R.getPixelRatio(); R.setPixelRatio(pr * s); this.resize(); this.renderer.render(this.scene, this.camera); }
+    const R = this.renderer, c0 = R.domElement, w = c0.width, h = c0.height; let s = scale || 1;
+    if (this.trace) s = 1;   // the photo-real picture is already on the screen
+    if (s !== 1) { const pr = R.getPixelRatio(); R.setPixelRatio(pr * s); this.resize(); if (this.fx && this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera); }
     const out = document.createElement("canvas"); out.width = c0.width; out.height = c0.height; const g = out.getContext("2d"); g.drawImage(c0, 0, 0);
     if (this.opt.labels) { const k = out.width / (this.host.clientWidth || 1); g.font = `600 ${Math.round(12 * k)}px system-ui,Segoe UI,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
       this.root.traverse((o) => { if (!o.isCSS2DObject || !o.element.textContent) return; const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(this.camera); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return;
@@ -309,6 +364,40 @@ export class View3D {
     const url = out.toDataURL("image/jpeg", 0.9);
     if (s !== 1) { R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); this.resize(); }
     void w; void h; return url;
+  }
+  /* ---------- photo-real render: traces light rays (bounced light, soft shadows, reflections, glass) ---------- */
+  async startPhoto(onProgress, target) {
+    if (this.trace) return;
+    if (!this.PT) { const m = await import("three-gpu-pathtracer"); this.PT = m; }
+    this.orbit.autoRotate = false; this.tour = false;
+    const R = this.renderer, pt = this.pt || (this.pt = new this.PT.WebGLPathTracer(R));
+    pt.tiles.set(2, 2); pt.bounces = 6; pt.transmissiveBounces = 6; pt.filterGlossyFactor = 0.5; pt.minSamples = 1; pt.renderDelay = 0; pt.fadeDuration = 0; pt.dynamicLowRes = false; pt.renderScale = 1; pt.rasterizeScene = false; pt.multipleImportanceSampling = true;
+    // the sky for the rays: the real sky cube (or the night / studio background); the soft room light only for studio
+    this.savedEnv = this.scene.environment; this.savedEnvI = this.scene.environmentIntensity;
+    const L = LIGHTS[this.opt.light] || LIGHTS.day;
+    if (L.atm) { this.scene.environment = this.skyRT.texture; this.scene.environmentIntensity = 0.55; }
+    else if (L.led) { this.scene.environment = this.bgTex; this.scene.environmentIntensity = 0.4; }
+    this.hemi.visible = false;   // the sky itself lights the scene now
+    this.labels.domElement.style.visibility = "hidden";
+    this.onProgress = onProgress; this.target = target || 400; this.trace = "building";
+    onProgress && onProgress(0, this.target, "Preparing the scene for photo-real render…");
+    await new Promise((r) => setTimeout(r, 60));   // let the screen show the message first
+    try { pt.setScene(this.scene, this.camera); }
+    catch (e) { this.stopPhoto(); throw e; }
+    if (!this.trace) return;
+    pt.reset(); this.trace = "on"; this.orbit.enabled = false;
+  }
+  traceStep() {
+    if (this.trace !== "on") { this.renderer.render(this.scene, this.camera); return; }
+    const pt = this.pt; if (pt.samples < this.target) pt.renderSample();
+    if (this.onProgress) this.onProgress(Math.floor(pt.samples), this.target, pt.samples >= this.target ? "done" : "");
+  }
+  stopPhoto() {
+    if (!this.trace) return; this.trace = null;
+    if (this.savedEnv !== undefined) { this.scene.environment = this.savedEnv; this.scene.environmentIntensity = this.savedEnvI; this.savedEnv = undefined; }
+    this.hemi.visible = true; this.labels.domElement.style.visibility = "";
+    this.orbit.enabled = this.mode === "orbit";
+    if (this.onProgress) this.onProgress(-1, 0, "stopped");
   }
   dispose() { cancelAnimationFrame(this.raf); this.clear(); this.renderer.dispose(); }
 }
