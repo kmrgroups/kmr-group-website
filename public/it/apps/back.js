@@ -4,6 +4,9 @@
 (function () {
   "use strict";
   { const sc = document.createElement("script"); sc.src = "/it/apps/kmr-table.js"; sc.defer = true; document.head.append(sc); }
+  /* phones: the title bar must not freeze half the screen. It becomes compact (title on one or two lines, plant on its own line) and scrolls away;
+     the menu (tab bar) stays fixed at the top instead, so it is always visible. */
+  { const m = document.createElement("style"); m.textContent = "@media (max-width:820px){body>header{position:relative!important;top:auto!important;flex-wrap:wrap;row-gap:6px;padding:8px 12px!important}body>header>div{flex:1 1 0!important;min-width:0!important}body>header h1{font-size:15.5px!important;line-height:1.25!important;margin:0!important}body>header small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body>header .clogo{width:36px!important;height:36px!important}body>header .kmr-plant{order:9;flex:1 1 100%;margin:0!important;max-width:100%!important;justify-content:center}body>header .kmr-plant select{max-width:100%}main>.tabs2,main>#tabs,body>.tabs2,body>#tabs,body>nav.tabs{position:sticky!important;top:0!important;z-index:35;background:var(--bg,#f4f6fb)}}"; document.head.append(m); }
   { const sd = document.createElement("script"); sd.src = "/it/apps/kmr-dev.js"; document.head.append(sd); }   // developer-only "Sample data" button in the footer
   { const sr = document.createElement("script"); sr.src = "/it/apps/kmr-report.js"; document.head.append(sr); }   // report frame: customer logo, unique reference, format revision footer on every printed page
   /* The saved KMR Apps portal info ("kmr-portal") is rewritten by several tools without the plant list, which made the plant name vanish from the title bar and footer.

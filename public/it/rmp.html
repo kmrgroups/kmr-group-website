@@ -364,4 +364,4 @@ function drawStart(){
 async function clearD(c){const why=await sureDel('Parts to start of '+c+' for '+S.month);if(!why)return;try{await logDel('Parts to start cleared '+c+' '+S.month,why);await call('kmr_rmp_demand_clear',{p_month:S.month,p_part:c});await load();drawStart()}catch(e){say(e.message)}}
 
 (async()=>{try{await QP.init('rmp');if(!QP.ctx)return;S.month=(QP.qs.get('month')||curMonth());$('#mon').value=S.month;await route()}catch(e){say(e.message)}})();
-</script><script src="/it/apps/back.js"></script><script src="/it/apps/kmr-present-link.js"></script></body></html>
+</script><script src="/it/apps/back.js?v=20270102b"></script><script src="/it/apps/kmr-present-link.js"></script></body></html>

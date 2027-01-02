@@ -8,7 +8,7 @@ header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var
 header h1{font-size:18px;margin:0}header small{opacity:.8;font-size:12px}header a{color:#fff;font-size:13px}
 .clogo{width:42px;height:42px;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden;color:#130a3a;font-weight:800;flex:none}.clogo img{max-width:36px;max-height:36px;object-fit:contain}
 main{width:100%;padding:0 2vw 14px}
-.tabs2{display:flex;gap:4px;flex-wrap:wrap;margin:0 -2vw 12px;padding:8px 2vw 0;border-bottom:2px solid var(--line);position:sticky;top:62px;z-index:35;background:var(--bg)}
+.tabs2{display:flex;gap:4px;flex-wrap:wrap;margin:0 -2vw 12px;padding:8px 2vw 0;border-bottom:2px solid var(--line);position:sticky;top:var(--hh,62px);z-index:35;background:var(--bg)}
 .tabs2 a{padding:9px 14px;font-weight:700;color:var(--mut);text-decoration:none;border-radius:10px 10px 0 0;cursor:pointer}.tabs2 a.on{background:var(--card);color:var(--nv);border:1px solid var(--line);border-bottom:2px solid var(--card);margin-bottom:-2px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0}
 .card h2{font-size:16px;margin:0 0 4px}.note{font-size:12.5px;color:var(--mut);margin:0 0 8px}
@@ -16,7 +16,8 @@ main{width:100%;padding:0 2vw 14px}
 .btn:disabled{opacity:.5;cursor:default}
 #msg .msg{padding:10px 12px;border-radius:12px;margin:10px 0;background:#fee2e2;color:#991b1b;font-weight:600}#msg .msg.ok{background:#dcfce7;color:#166534}
 .wrap{display:grid;grid-template-columns:330px minmax(0,1fr);gap:12px;align-items:start}
-@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.wrap>.side{order:2}.vbox{height:62vh;min-height:340px}}
+@media(max-width:820px){.tabs2{overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;margin:0 -2vw 10px}.tabs2 a{padding:8px 11px}}
 .side .card{padding:12px}.side h3{margin:0 0 6px;font-size:14px;color:var(--nv)}
 .side label{display:flex;flex-direction:column;font-size:12.5px;font-weight:700;color:#334155;gap:3px;margin:6px 0}
 .side input,.side select{font:inherit;font-weight:400;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:100%}
@@ -118,8 +119,8 @@ footer{font-size:11.5px;color:var(--mut);text-align:center;margin:16px 0}
 <footer>Report format KMR/L3D/F-01 · Rev 00 · 02-Jan-2027 · KMR Apps · Layout 3D Viewer</footer>
 </main>
 <div id="pres"><div class="ph"><img id="pimg" alt=""></div><div class="pt"><h2 id="ptit"></h2><div class="pn"><button id="pprev">◀</button><span id="pno"></span><button id="pnext">▶</button><button id="pexit">Exit</button></div><div class="s" id="pstd"></div></div></div>
-<script src="/it/apps/kmr-ui.js"></script><script src="/it/apps/back.js"></script><script src="/it/apps/qp-core.js?v=20270102a"></script><script src="/it/apps/standards.js?v=20270102a"></script><script src="/it/apps/kmr-report.js?v=20270102a"></script>
+<script src="/it/apps/kmr-ui.js"></script><script src="/it/apps/back.js?v=20270102b"></script><script src="/it/apps/qp-core.js?v=20270102a"></script><script src="/it/apps/standards.js?v=20270102a"></script><script src="/it/apps/kmr-report.js?v=20270102a"></script>
 <script src="/it/apps/l3d-parse.js?v=20270102a"></script>
 <script type="module" src="/it/apps/l3d-3d.js?v=20270102a"></script>
-<script src="/it/apps/l3d-app.js?v=20270102a"></script>
+<script src="/it/apps/l3d-app.js?v=20270102b"></script>
 </body></html>

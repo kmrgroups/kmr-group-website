@@ -57,4 +57,4 @@ async function route(){
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#go="]');if(!a||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();history.replaceState(null,'',location.pathname+location.search+a.getAttribute('href'));route()});
 window.addEventListener('hashchange',route);
 (async()=>{try{await QP.init(APP);if(!QP.ctx)return;await route()}catch(e){say(e.message)}})();
-</script><script src="/it/apps/back.js"></script><script src="/it/apps/kmr-present-link.js"></script></body></html>
+</script><script src="/it/apps/back.js?v=20270102b"></script><script src="/it/apps/kmr-present-link.js"></script></body></html>

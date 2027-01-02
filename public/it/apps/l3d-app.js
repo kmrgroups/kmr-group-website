@@ -244,6 +244,8 @@
       const mob = matchMedia("(max-width: 820px)").matches; $("#home").href = QP.DEMO ? "/it/apps.html" : mob ? "/it/m.html?co=" + encodeURIComponent(QP.slug) : "/it/app/" + encodeURIComponent(QP.slug);
     } catch (e) { say(e.message || String(e)); return; }
     $$("#tabs a").forEach((a) => (a.onclick = () => tab(a.dataset.t)));
+    const hh = () => { const h = document.querySelector("body>header"), st = h && getComputedStyle(h).position === "sticky"; document.documentElement.style.setProperty("--hh", (st ? h.offsetHeight : 0) + "px"); };   // the menu sits right under the title bar (or at the top on phones)
+    hh(); window.addEventListener("resize", hh); new ResizeObserver(hh).observe(document.querySelector("body>header"));
     const drop = $("#drop"), fi = $("#file");
     drop.onclick = () => fi.click(); fi.onchange = () => { if (fi.files[0]) readFile(fi.files[0]); fi.value = ""; };
     drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("on"); }; drop.ondragleave = () => drop.classList.remove("on");
